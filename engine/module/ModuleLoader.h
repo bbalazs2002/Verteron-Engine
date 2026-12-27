@@ -53,6 +53,8 @@ public:
 
     ModuleHandle Load(std::span<const u8> wasm, std::string_view name, std::string& error);
     // Calls vt_module_register. A trap inside the module is reported, not propagated.
+    // `host` (and the context it points to) must stay valid until the module is unloaded: the module keeps
+    // the pointer and uses it up to and including its shutdown call.
     ModuleCallResult Register(ModuleHandle module, const VtModuleHost& host);
     void Unload(ModuleHandle module);
 

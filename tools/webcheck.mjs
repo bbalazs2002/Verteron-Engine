@@ -5,7 +5,8 @@
 //
 // Usage: node tools/webcheck.mjs --chrome <path> --url <url> [--wait-for <text>] [--timeout 20000]
 //                                [--screenshot out.png] [--settle 1500] [--size 800x500]
-// Exit code: 0 if the wait-for text appeared and no uncaught exception occurred, 1 otherwise.
+// Exit code: 0 if the wait-for text appeared and no uncaught exception or console error (console.error or
+// an engine "[error]" log line) occurred, 1 otherwise.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -80,12 +81,14 @@ await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFac
 
 let found = !args.waitFor;
 let exceptions = 0;
+let errors = 0;
 let resolveFound;
 const foundPromise = new Promise((resolve) => { resolveFound = resolve; if (found) resolve(); });
 listeners.push((message) => {
   if (message.method === 'Runtime.consoleAPICalled') {
     const text = message.params.args.map((a) => a.value ?? a.description ?? '').join(' ');
     console.log(`[console.${message.params.type}] ${text}`);
+    if (message.params.type === 'error' || text.includes('[error]')) errors++;
     if (args.waitFor && text.includes(args.waitFor)) { found = true; resolveFound(); }
   } else if (message.method === 'Runtime.exceptionThrown') {
     exceptions++;
@@ -104,4 +107,5 @@ if (args.screenshot) {
   console.log(`webcheck: screenshot saved to ${args.screenshot}`);
 }
 if (!found) console.error(`webcheck: '${args.waitFor}' did not appear`);
-finish(found && exceptions === 0 ? 0 : 1);
+if (errors > 0) console.error(`webcheck: ${errors} console error(s)`);
+finish(found && exceptions === 0 && errors === 0 ? 0 : 1);

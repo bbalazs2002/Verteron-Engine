@@ -67,7 +67,7 @@ jobs:
           python3 tools/serve.py build/web-release/runtime --port 8080 &
           sleep 1
           node tools/webcheck.mjs --chrome "$CHROME" --url http://127.0.0.1:8080/ \
-            --wait-for "WebGPU ready" --screenshot runtime.png --timeout 30000
+            --wait-for "scene:" --screenshot runtime.png --timeout 30000 --settle 3000
       - name: Upload runtime and screenshot
         if: always()
         uses: actions/upload-artifact@v7

@@ -13,6 +13,7 @@ add_executable(tests_core
     serialization/FieldSerializerTests.cpp
     asset/AssetDatabaseTests.cpp
     shader/ShaderPreprocessorTests.cpp
+    scene/SceneSyncTests.cpp
     module/ModuleHeapTests.cpp
     module/ModuleLoaderTests.cpp
 )

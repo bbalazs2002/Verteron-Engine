@@ -108,21 +108,25 @@ TEST(ModuleLoader, LoaderInstancesShareTableSlots) {
 }
 
 TEST(ModuleLoader, TwoModulesAreIsolated) {
-    ModuleLoader loader(HeapFor(MemoryTag::Tests));
+    // The hosts must outlive the modules (a module's shutdown logs through its host), so they are declared
+    // before the loader, whose destructor unloads what is still loaded.
     HostLog logA;
     HostLog logB;
+    const VtModuleHost hostA = logA.Host();
+    const VtModuleHost hostB = logB.Host();
+    ModuleLoader loader(HeapFor(MemoryTag::Tests));
     std::string error;
     const ModuleHandle a = loader.Load(GoodModule(), "a", error);
     const ModuleHandle b = loader.Load(GoodModule(), "b", error);
     ASSERT_TRUE(a && b) << error;
-    const VtModuleHost hostA = logA.Host();
-    const VtModuleHost hostB = logB.Host();
     EXPECT_EQ(loader.Register(a, hostA).value, 5141);
     EXPECT_EQ(loader.Register(b, hostB).value, 5141);
     loader.Unload(a);
     EXPECT_EQ(logA.messages.size(), 3u);
     EXPECT_EQ(logB.messages.size(), 1u); // b is untouched and still loaded
     EXPECT_TRUE(loader.IsLoaded(b));
+    loader.Unload(b);
+    EXPECT_EQ(logB.messages.size(), 3u);
 }
 
 TEST(ModuleLoader, ReportsATrapInsteadOfCrashing) {

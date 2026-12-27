@@ -163,3 +163,24 @@ TEST_F(ShaderPreprocessorTest, WarningsDoNotFail) {
 
 } // namespace
 } // namespace vt
+
+#include "shader/EmbeddedShaders.h"
+
+namespace vt {
+namespace {
+
+// Every file of the engine shader library preprocesses cleanly (includes resolve, no #error).
+TEST(EngineShaderLibrary, AllFilesPreprocess) {
+    EngineShaderSource sources;
+    ShaderPreprocessor preprocessor(sources);
+    ASSERT_FALSE(EngineShaderFiles().empty());
+    for (const EmbeddedShaderFile& file : EngineShaderFiles()) {
+        const PreprocessedShader result = preprocessor.Preprocess(file.path);
+        EXPECT_TRUE(result.ok) << file.path;
+        EXPECT_TRUE(result.diagnostics.empty()) << file.path << ": " << result.diagnostics.front().message;
+        EXPECT_EQ(result.code.find('#'), std::string::npos) << file.path; // no directive survives
+    }
+}
+
+} // namespace
+} // namespace vt

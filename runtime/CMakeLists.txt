@@ -1,4 +1,4 @@
-add_executable(verteron_runtime main.cpp TriangleApp.cpp)
+add_executable(verteron_runtime main.cpp SceneDemoApp.cpp)
 target_link_libraries(verteron_runtime PRIVATE vt_core vt_platform vt_gpu)
 target_include_directories(verteron_runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 vt_target_warnings(verteron_runtime)

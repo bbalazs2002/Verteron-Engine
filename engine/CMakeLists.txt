@@ -22,8 +22,21 @@ add_library(vt_core STATIC
     core/serialization/Json.cpp
     serialization/FieldSerializer.cpp
     shader/ShaderPreprocessor.cpp
+    scene/SceneSync.cpp
 )
 add_library(vt::core ALIAS vt_core)
+
+# The engine shader library is embedded into vt_core (shaders/**.wgsl -> "engine/..." logical paths).
+file(GLOB_RECURSE VT_ENGINE_SHADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.wgsl")
+set(VT_EMBEDDED_SHADERS_CPP "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedShaders.cpp")
+add_custom_command(
+    OUTPUT "${VT_EMBEDDED_SHADERS_CPP}"
+    COMMAND "${CMAKE_COMMAND}" -DBASE=${CMAKE_CURRENT_SOURCE_DIR}/shaders -DPREFIX=engine
+            -DOUTPUT=${VT_EMBEDDED_SHADERS_CPP} -P "${PROJECT_SOURCE_DIR}/cmake/VtEmbedTextFiles.cmake"
+    DEPENDS ${VT_ENGINE_SHADERS} "${PROJECT_SOURCE_DIR}/cmake/VtEmbedTextFiles.cmake"
+    COMMENT "Embedding engine shaders"
+    VERBATIM)
+target_sources(vt_core PRIVATE "${VT_EMBEDDED_SHADERS_CPP}")
 target_include_directories(vt_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(vt_core PUBLIC vt_glm PRIVATE vt_tinyobjloader)
 if(NOT EMSCRIPTEN)
@@ -45,7 +58,7 @@ vt_target_warnings(vt_platform)
 
 # vt_gpu: WebGPU backend (web: emdawnwebgpu; native: Dawn, optional).
 if(VT_GPU_ENABLED)
-    add_library(vt_gpu STATIC gpu/GpuContext.cpp gpu/GpuResources.cpp)
+    add_library(vt_gpu STATIC gpu/GpuContext.cpp gpu/GpuResources.cpp gpu/ShaderCompiler.cpp gpu/GpuScene.cpp)
     add_library(vt::gpu ALIAS vt_gpu)
     target_link_libraries(vt_gpu PUBLIC vt_core)
     if(EMSCRIPTEN)

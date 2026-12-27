@@ -82,7 +82,8 @@ public:
     bool HasRaw(Entity entity, ComponentId id) const;
     void* GetRaw(Entity entity, ComponentId id, bool markChanged);
 
-    // The world version advances once per frame; change detection compares against it.
+    // Change counter: advances at least once per frame, and whenever a change consumer (e.g. SceneSync) has
+    // read the current state; change detection compares column versions against it.
     u32 Version() const { return m_version; }
     void AdvanceVersion() { ++m_version; }
 
@@ -186,6 +187,27 @@ public:
                 }
             }
         });
+    }
+
+    // Chunk-level iteration for change detection: fn(const Entity* entities, u32 count,
+    // const std::array<u32, N>& versions, Ts*... columns). `versions` holds each column's last-write
+    // version as it was before this call (non-const Ts mark their column as changed now).
+    template <typename Fn>
+    void EachChunk(Fn&& fn) {
+        for (const auto& archetype : m_world.m_archetypes) {
+            if ((archetype->Mask() & m_required) != m_required || archetype->EntityCount() == 0) {
+                continue;
+            }
+            for (Chunk& chunk : archetype->Chunks()) {
+                std::array<u32, sizeof...(Ts)> versions{};
+                for (usize i = 0; i < sizeof...(Ts); ++i) {
+                    versions[i] = chunk.columnVersions[static_cast<u32>(archetype->ColumnOf(m_ids[i]))];
+                }
+                const Entity* entities = archetype->Entities(chunk);
+                std::apply([&](auto*... column) { fn(entities, chunk.count, versions, column...); },
+                           Columns(*archetype, chunk));
+            }
+        }
     }
 
     usize Count() {

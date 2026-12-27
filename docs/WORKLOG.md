@@ -89,7 +89,13 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       `OnSubmittedWorkDone`, explicit `Destroy()` of retired buffers/textures), `GpuBufferArena` (one big
       buffer, suballocated, grows by GPU copy, generation counter for bind-group rebuilds)
 - [ ] Upload path: per-frame staging ring (only if `queue.writeBuffer` proves too slow; measure first)
-- [ ] GPU scene: components, object/transform buffers, delta upload, transform propagation (compute)
+- [x] GPU scene: `LocalTransform`/`Parent`/`MeshRenderer` components; `SceneSync` (dense slots with
+      reuse, chunk-level change detection via column versions, creation/removal by stamping, hierarchy
+      flattened into depth levels, parent cycles broken with a warning; 5 tests); `GpuScene` (delta upload
+      in coalesced ranges, growth by re-upload from the CPU mirror, one compute dispatch per level with a
+      dynamic-offset uniform); engine shader library embedded at build time (`engine/shaders/**` ->
+      `engine/...`), `ShaderCompiler` maps WGSL compiler messages back to source files; runtime demo scene
+      (41 nodes, 4 levels) verified by headless screenshot
 - [ ] Mesh pool (shared vertex/index buffers) + OBJ upload
 - [ ] Compute frustum culling -> indirect draws; Hi-Z occlusion
 - [ ] Blinn-Phong (shading-model strategy), lights, clustered/forward+
@@ -163,6 +169,12 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - User decision: the mockups define style only; their texts are placeholders; UI language stays English.
 - M2 started: WGSL preprocessor; headless Chrome (SwiftShader WebGPU) installed for automated render
   checks (libs via apt + `/opt/chrome-headless-shell`, logged in `/root/MAINTENANCE-LOG.md`).
+
+- Found and fixed a use-after-scope in `ModuleLoader.TwoModulesAreIsolated` (host destroyed before the
+  loader unloaded the module); surfaced as an OOB trap only with a different heap layout. The host
+  lifetime contract is now documented on `ModuleLoader::Register`.
+- `SceneSync::Sync()` advances the world version after reading (writes later in the same frame count as
+  newer); change checks use `>`.
 
 ## Next steps
 
