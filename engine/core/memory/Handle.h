@@ -89,6 +89,16 @@ public:
         }
     }
 
+    template <typename Fn>
+    void ForEach(Fn&& fn) const {
+        for (u32 i = 0; i < m_slotCount; ++i) {
+            const Slot& slot = SlotAt(i);
+            if (slot.alive) {
+                fn(HandleType{i, slot.generation}, *slot.Get());
+            }
+        }
+    }
+
     usize Size() const { return m_liveCount; }
 
     // Destroys every live object and releases all pages.

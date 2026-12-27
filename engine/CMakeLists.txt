@@ -15,6 +15,11 @@ add_library(vt_core STATIC
     geometry/MeshTopology.cpp
     asset/FileReader.cpp
     asset/ObjImporter.cpp
+    asset/AssetDatabase.cpp
+    core/Guid.cpp
+    core/memory/MemoryStats.cpp
+    core/serialization/Json.cpp
+    serialization/FieldSerializer.cpp
 )
 add_library(vt::core ALIAS vt_core)
 target_include_directories(vt_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -50,3 +55,20 @@ if(VT_GPU_ENABLED)
     endif()
     vt_target_warnings(vt_gpu)
 endif()
+
+# vt_module: loader for relocatable user modules (own heap per module, full unload).
+add_library(vt_module STATIC
+    module/ModuleHeap.cpp
+    module/ModuleLoader.cpp
+    module/TableAllocator.cpp
+    module/WasmBinary.cpp
+)
+add_library(vt::module ALIAS vt_module)
+target_link_libraries(vt_module PUBLIC vt_core)
+if(EMSCRIPTEN)
+    # The loader grows the function table and uses these runtime helpers from its EM_JS glue.
+    target_link_options(vt_module PUBLIC
+        -sALLOW_TABLE_GROWTH=1
+        -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToUTF8)
+endif()
+vt_target_warnings(vt_module)

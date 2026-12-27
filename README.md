@@ -4,7 +4,8 @@ A web-based 2D/3D game engine and editor. Games are written in **C++** (compiled
 custom **WGSL** shaders, and rendered with **WebGPU**. The editor runs in the browser; the server only
 stores projects and compiles user code.
 
-> Status: early development (milestones M0–M1: build skeleton, engine core, first WebGPU frame).
+> Status: early development. M0 (build skeleton, first WebGPU frame) and M1 (engine core, user-module
+> loader prototype) are done; M2 (GPU scene and renderer) is next.
 > Design documents (Hungarian): [docs/Architecture.md](docs/Architecture.md),
 > [docs/WebGPU_vs_WebGL2.md](docs/WebGPU_vs_WebGL2.md). Progress: [docs/WORKLOG.md](docs/WORKLOG.md).
 
@@ -30,6 +31,12 @@ cmake --build build/native-debug
 ctest --preset native-debug
 ```
 
+With AddressSanitizer and UndefinedBehaviorSanitizer (also run in CI):
+
+```bash
+cmake --preset native-asan && cmake --build --preset native-asan && ctest --preset native-asan
+```
+
 The native WebGPU backend (Dawn) is optional: `-DWG_NATIVE_GPU=ON` with Dawn installed.
 
 ### Web (WebAssembly + WebGPU)
@@ -50,9 +57,12 @@ Open <http://127.0.0.1:8080/>. The server must send cross-origin isolation heade
 
 ```
 engine/       C++ engine
-  core/         memory (arenas, pools, handles, tracking), jobs, reflection, command queue, logging
+  core/         memory (arenas, pools, handles, tracking, fragmentation stats), jobs, reflection,
+                command queue, JSON, GUIDs, logging
   ecs/          archetype ECS
-  asset/        importers (OBJ/MTL)
+  asset/        asset store (async, hot reload), asset database (GUIDs, .meta), importers (OBJ/MTL)
+  serialization/ reflection-driven component serialization
+  module/       user-module loader (relocatable WebAssembly modules, own heap, full unload)
   geometry/     mesh data and topology
   platform/     web (html5) and native (headless) platform layers
   gpu/          WebGPU context

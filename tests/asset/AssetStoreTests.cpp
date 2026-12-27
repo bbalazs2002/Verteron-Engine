@@ -99,6 +99,40 @@ TEST_F(AssetStoreTest, KeepsLoadingAssetsDuringCollection) {
     EXPECT_EQ(store.Count(), 0u);
 }
 
+TEST_F(AssetStoreTest, ReloadSwapsTheValueAndKeepsTheOldOneOnFailure) {
+    std::atomic<int> version{1};
+    std::atomic<bool> broken{false};
+    AssetStore<TextAsset> store(jobs, [&](const std::string& path, std::string& error) -> std::optional<TextAsset> {
+        if (broken) {
+            error = "syntax error";
+            return std::nullopt;
+        }
+        return TextAsset{path + " v" + std::to_string(version.load())};
+    });
+    AssetRef<TextAsset> ref = store.Load("shader.wgsl");
+    PumpUntilIdle(store);
+    ASSERT_TRUE(ref.IsReady());
+    EXPECT_EQ(ref.Get()->text, "shader.wgsl v1");
+    EXPECT_EQ(ref.Revision(), 1u);
+
+    version = 2;
+    ASSERT_TRUE(store.Reload("shader.wgsl"));
+    EXPECT_TRUE(ref.IsReady()); // the old value stays usable while reloading
+    PumpUntilIdle(store);
+    EXPECT_EQ(ref.Get()->text, "shader.wgsl v2");
+    EXPECT_EQ(ref.Revision(), 2u);
+
+    broken = true;
+    store.Reload("shader.wgsl");
+    PumpUntilIdle(store);
+    EXPECT_TRUE(ref.IsReady());
+    EXPECT_EQ(ref.Get()->text, "shader.wgsl v2"); // failed reload: previous value kept
+    EXPECT_EQ(ref.Error(), "syntax error");
+    EXPECT_EQ(ref.Revision(), 2u);
+
+    EXPECT_FALSE(store.Reload("not-loaded"));
+}
+
 TEST_F(AssetStoreTest, DestroyingTheStoreDropsUnappliedResults) {
     {
         AssetStore<TextAsset> store(jobs, MakeLoader());

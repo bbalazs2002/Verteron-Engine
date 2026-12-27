@@ -220,4 +220,20 @@ usize World::ChunkCount() const {
     return count;
 }
 
+void World::CollectMemoryStats(std::vector<AllocatorStats>& out) const {
+    out.push_back(StatsOf(m_chunkPool, "ECS chunk pool", MemoryTag::Ecs));
+    AllocatorStats rows;
+    rows.name = "ECS chunk rows";
+    rows.tag = MemoryTag::Ecs;
+    for (const auto& archetype : m_archetypes) {
+        usize rowBytes = sizeof(Entity);
+        for (usize column = 0; column < archetype->Components().size(); ++column) {
+            rowBytes += archetype->ColumnSize(static_cast<u32>(column));
+        }
+        rows.reservedBytes += archetype->Chunks().size() * kChunkSize;
+        rows.usedBytes += static_cast<usize>(archetype->EntityCount()) * rowBytes;
+    }
+    out.push_back(rows);
+}
+
 } // namespace vt

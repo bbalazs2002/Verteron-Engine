@@ -815,6 +815,33 @@ sequenceDiagram
   a mi felelősségünk, hogy minden hivatkozást elengedjünk (ezt a debug-ellenőrzés igazolja).
 - **Kockázat:** közepes-magas mérnöki munka; korai prototípus szükséges ([21. fejezet](#21-nyitott-döntések-és-kutatási-kockázatok)).
 
+#### 11.4.1 A prototípus eredményei (M1)
+
+A prototípus (`engine/module/`) működik; a tesztek WebAssembly alatt futnak (`tests/module/`).
+
+- **Fordítás:** `em++ -O2 -fno-exceptions -fno-rtti -matomics -mbulk-memory -sSIDE_MODULE=2
+  -sEXPORTED_FUNCTIONS=_vt_module_register,... -Wl,--shared-memory`. A `-pthread` kapcsoló **nem** kell:
+  az a TLS-inicializálás miatt `pthread_self` és `emscripten_builtin_memalign` importot hozna. A
+  `-matomics -mbulk-memory --shared-memory` hármas osztott memóriát importál TLS nélkül.
+- **Importok:** `env.memory` (osztott), `env.__indirect_function_table`, `__memory_base`, `__table_base`,
+  `__stack_pointer`, valamint egy rögzített C/C++ futásidejű függvénylista (`malloc`/`free`/`new`/`delete`
+  változatai, `__cxa_atexit`, `memcpy` stb.). Minden más import — a GOT-importokat is beleértve — tiltott,
+  és a betöltés előtt ellenőrizzük (allowlist, ld. a fordítóbiztonsági modellt).
+- **Saját verem:** a modul saját árnyékvermet kap (64 KB) a modulheapből; a `__stack_pointer` egy új,
+  módosítható globális. Így a motor veremmutatóját nem kell exportálni.
+- **Memória:** a statikus adat, a verem és a modul minden foglalása egy `ModuleHeap`-ben van
+  (méretosztályos lapok + nagy blokkok, 64 KB-ra igazítva). A kirakás egyben felszabadít mindent, a modul
+  által elszivárogtatott memóriát is (a teszt ezt ellenőrzi).
+- **Függvénytábla:** a slottartományokat egy folyamatszintű `TableAllocator` osztja ki és hasznosítja újra;
+  200 újratöltés után a tábla mérete és a memóriahasználat is változatlan (plató).
+- **Hibatűrés:** a modul exportjait JS-burkoló hívja `try/catch`-csel, így egy trap (pl. `unreachable`)
+  hibaként érkezik vissza, és nem viszi le a motort.
+- **Motor-API:** a `VtModuleHost` függvénymutatóin át, közvetlen `call_indirect`-tel (JS nélkül).
+- **Még hátravan (M5):** szálankénti példányosítás (a táblák szálanként külön léteznek; addig a modul csak a
+  fő szálon fut), aszinkron fordítás (`WebAssembly.compile`; a Chromium a fő szálon a nagy modulok szinkron
+  fordítását korlátozza), a libc++ által igényelt további importok, valamint a komponens- és
+  rendszerregisztráció ellenőrzése kirakáskor.
+
 ### 11.5 Hot reload
 
 Szimuláció szüneteltetése → a felhasználói komponensek szerializálása (reflexió) → kirakás (11.4) →
@@ -1213,7 +1240,7 @@ Ha a WebGPU nem érhető el, egy hibaoldal jelenik meg útmutatóval (pl. Linuxo
 
 | # | Téma | Állapot / javaslat |
 |---|---|---|
-| R1 | Saját modulbetöltő (relokáció, szálankénti táblák, teljes kirakás) | prototípus az M1-ben, mielőtt a szerkesztő ráépül |
+| R1 | Saját modulbetöltő (relokáció, szálankénti táblák, teljes kirakás) | **prototípus kész (M1)**: relokáció, saját heap és verem, teljes kirakás, táblaslot-újrahasznosítás, import-allowlist, trapkezelés ([11.4.1](#1141-a-prototípus-eredményei-m1)); a szálankénti példányosítás az M5-ben |
 | R2 | SolidMesh nagy hálózatokon; a nem zárt hálózatok kezelése; GPU-s szerkesztőműveletek | prototípus és mérés az M7 előtt |
 | R3 | CBT + SolidMesh: a szomszédsági buffer származtatása | prototípus az M7-ben |
 | R4 | GPU-szimulációk (XPBD vagy AVBD) csatolása a Jolttal | kutatás az M8–M9 között |

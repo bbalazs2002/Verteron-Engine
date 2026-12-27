@@ -16,8 +16,10 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
    source /opt/emsdk/emsdk_env.sh
    cmake --preset web-debug && cmake --build build/web-debug -j2 && ctest --preset web-debug
    ```
-4. Not a git repo with commits yet: the user creates the GitHub repo later. Do not commit unless asked;
-   the tree must stay uploadable to an empty repo (`reference/` and `build/` are git-ignored).
+   Sanitizers (native): `cmake --preset native-asan && cmake --build --preset native-asan && ctest --preset native-asan`.
+4. Git: https://github.com/bbalazs2002/Verteron-Engine (`origin`, branch `main`). The user set up `gh` with a
+   fine-grained token; pushing works. Repo-local identity: `bbalazs2002` + GitHub noreply address.
+   CI (GitHub Actions): native, native-asan, web. Check a push with `gh run list` / `gh run watch`.
 
 ## Conventions (from the user)
 
@@ -33,8 +35,9 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 
 | Milestone | Status |
 |---|---|
-| M0 — skeleton (CMake, CI, platform, WebGPU, main loop, triangle) | done (CI not run yet: no remote repo) |
-| M1 — core (memory, jobs, ECS, reflection, CommandQueue, assets OBJ/MTL, module loader prototype) | in progress |
+| M0 — skeleton (CMake, CI, platform, WebGPU, main loop, triangle) | done (verified in Chromium and Firefox) |
+| M1 — core (memory, jobs, ECS, reflection, CommandQueue, assets OBJ/MTL, module loader prototype) | done |
+| M2 — GPU scene and renderer | next |
 
 ### M1 checklist
 
@@ -51,10 +54,23 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       closed-manifold detection (`IsClosedManifold`, prerequisite for SolidMesh)
 - [x] `AssetStore<T>`: async load on workers, completion applied via CommandQueue on the main thread,
       path dedup, counted `AssetRef<T>`, release only in `CollectGarbage()` (once per frame)
-- [ ] Asset GUIDs + `.meta` files, asset database across types, hot reload hook
-- [ ] JSON serialization driven by reflection
-- [ ] User module loader prototype (Architecture 11.4: relocatable side module, arena-bound malloc, table slots)
-- [ ] Fragmentation metrics surfaced (pool `Waste()` exists; profiler view later)
+- [x] `Guid` (v4, canonical text), `AssetDatabase` (GUID <-> path, `.meta` sidecars with importer + settings,
+      move keeps GUID, copied `.meta` gets a new GUID, change listeners for hot reload), `IFileWriter`,
+      `NativeFileWriter` (atomic write via rename), `MemoryFileSystem`
+- [x] `AssetStore::Reload` (old value stays usable, swap at `ProcessCompletions`, failed reload keeps the old
+      value, `Revision()`), queued reload if the source changes during a load
+- [x] JSON: `JsonValue` (ordered objects), parser (RFC 8259, depth limit, line/column errors, surrogates),
+      writer (shortest round-trip numbers, pretty/compact)
+- [x] `FieldSerializer`: reflection-driven component JSON (`{"type","version","fields"}`), fields by name,
+      tolerant reading (missing -> default, unknown/mistyped -> warning)
+- [x] User module loader prototype (`engine/module/`, Architecture 11.4.1): `WasmBinary` (dylink.0, imports,
+      exports), import allowlist, `ModuleHeap` (size classes + large blocks, all released on unload),
+      own 64 KB shadow stack, process-wide `TableAllocator` (slot reuse), JS glue with trap reporting,
+      `VtModuleHost` C ABI, static destructors via `__cxa_atexit`. Fixtures built as real side modules.
+      Not yet (M5): per-thread instantiation, async compile, libc++ import set, registration checks.
+- [x] Fragmentation metrics: `AllocatorStats` + `IMemoryStatsSource` + `MemoryStatsRegistry` (RAII
+      registration); sources: pools, arenas, `World` (chunk pool, chunk rows), `ModuleLoader` (per module);
+      `QueryProcessHeap()` (mallinfo + WebAssembly memory size). Profiler panel comes with the editor (M3).
 
 ### M0 checklist
 
@@ -69,7 +85,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       HTML shell (WebGPU + cross-origin-isolation checks, Linux flag hint), `tools/serve.py` (COOP/COEP, wasm MIME)
 - [x] Runtime verified in Chromium by the user (2026-12-27): triangle visible, rotates counter-clockwise,
       vertex colors interpolate correctly (served via `tools/serve.py` + SSH tunnel)
-- [x] GitHub Actions CI (native + web, warnings as errors, runtime artifact) — green on the first push (run 52151701830)
+- [x] GitHub Actions CI (native, native-asan, web; warnings as errors; runtime artifact)
 - [x] README
 
 ## Session log
@@ -107,15 +123,18 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   the test pump is time-bounded (10 s). New test `DestroyingTheStoreDropsUnappliedResults`. Stress-tested:
   300 repeats under Node and 1000 natively, with CPU load, 0 failures.
 
+- Firefox re-test by the user: works (triangle visible).
+- M1 completed: module loader prototype, JSON + reflection serialization, GUID/.meta asset database,
+  asset hot reload, fragmentation metrics, ASan/UBSan preset + CI job. 71 native tests (also clean under
+  ASan/UBSan) and 77 WebAssembly tests pass.
+
 ## Next steps
 
-1. Browser check procedure (done once for M0): `python3 tools/serve.py build/web-release/runtime --port 8080`
-   on the server; on the workstation `ssh -p 917 -l <user> -i <key> -N -L 8080:127.0.0.1:8080 <server>`
-   (password login is disabled), then open http://127.0.0.1:8080/. Automate later with headless Chromium.
-2. M1 remaining: user module loader prototype (risk R1, Architecture 11.4). Planned approach to evaluate:
-   PIE/relocatable wasm (`-fPIC`, wasm-ld `-pie`/`--experimental-pic`) importing shared memory, table,
-   `__memory_base`/`__table_base`; engine API as plain function imports; `malloc`/`free`/`operator new`
-   bound to a per-module arena; per-thread instantiation with identical bases; `thread_local` forbidden.
-   Compare against Emscripten `dlopen` + custom arena to see how much of libdylink can be reused.
-3. M1 remaining: reflection-driven JSON serialization; asset GUIDs/.meta; fragmentation metrics view.
-4. Then M2 (GPU scene, culling, Blinn-Phong, WGSL preprocessor with `#ifndef`, cone step mapping).
+1. Browser check procedure: `python3 tools/serve.py build/web-release/runtime --port 8080` on the server; on
+   the workstation `ssh -p 917 -l <user> -i <key> -N -L 8080:127.0.0.1:8080 <server>` (password login is
+   disabled), then open http://127.0.0.1:8080/. Automate later with headless Chromium.
+2. M2 — GPU scene and renderer (Architecture 5.3, 6.x, 7.x): deferred GPU destruction queue
+   (`OnSubmittedWorkDone`), GPU buffer suballocator, WGSL preprocessor (`#include`, `#define`, `#if/#ifdef/
+   #ifndef`, subfolders), GPU scene buffers + transform propagation, compute culling + indirect draw,
+   Blinn-Phong forward+, shadow atlas (spot = one 2D tile), cone step mapping port from the thesis.
+3. Module loader follow-ups belong to M5 (see the M1 checklist).

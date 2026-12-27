@@ -8,6 +8,10 @@
 // When the last reference goes away the asset is released by CollectGarbage() (called once per frame),
 // never in the middle of a frame.
 //
+// Hot reload: Reload(path) loads the asset again in the background while the old value stays usable;
+// the new value replaces it atomically at the next ProcessCompletions() and Revision() increments.
+// A failed reload keeps the old value (the error is reported through Error()).
+//
 // The completion queue is owned by the store (not shared), so destroying the store can never leave a
 // command behind that points to it: the destructor waits for running loads and drops their results.
 //
@@ -62,6 +66,8 @@ public:
     // Null unless Ready.
     const T* Get() const { return m_store != nullptr ? m_store->ValueOf(m_handle) : nullptr; }
     const std::string& Error() const { return m_store->ErrorOf(m_handle); }
+    // Increments every time a (re)load delivers a new value; lets users rebuild derived data.
+    u32 Revision() const { return m_store->RevisionOf(m_handle); }
 
 private:
     friend class AssetStore<T>;
@@ -116,7 +122,7 @@ public:
         usize released = 0;
         for (auto it = m_byPath.begin(); it != m_byPath.end();) {
             Entry& entry = *m_entries.Get(it->second);
-            if (entry.references == 0 && entry.state != AssetState::Loading) {
+            if (entry.references == 0 && !entry.loading) {
                 m_entries.Destroy(it->second);
                 it = m_byPath.erase(it);
                 ++released;
@@ -125,6 +131,22 @@ public:
             }
         }
         return released;
+    }
+
+    // Starts reloading the asset at `path` if it is loaded; returns false if the store does not have it.
+    bool Reload(std::string_view path) {
+        const auto it = m_byPath.find(std::string(path));
+        if (it == m_byPath.end()) {
+            return false;
+        }
+        Entry& entry = *m_entries.Get(it->second);
+        if (entry.loading) {
+            entry.reloadQueued = true; // the source changed again during the load
+        } else {
+            entry.loading = true;
+            StartLoad(it->second, entry.path);
+        }
+        return true;
     }
 
     usize Count() const { return m_entries.Size(); }
@@ -140,6 +162,9 @@ private:
         std::optional<T> value;
         std::string error;
         u32 references = 0;
+        u32 revision = 0;
+        bool loading = true;
+        bool reloadQueued = false;
     };
 
     class CompleteCommand final : public ICommand {
@@ -173,9 +198,23 @@ private:
         --m_pendingCompletions;
         Entry* entry = m_entries.Get(handle);
         VT_ASSERT(entry != nullptr, "completion for an unknown asset");
-        entry->value = std::move(value);
-        entry->error = std::move(error);
-        entry->state = entry->value ? AssetState::Ready : AssetState::Failed;
+        entry->loading = false;
+        if (value) {
+            entry->value = std::move(value);
+            entry->error.clear();
+            entry->state = AssetState::Ready;
+            ++entry->revision;
+        } else {
+            entry->error = std::move(error);
+            if (!entry->value) {
+                entry->state = AssetState::Failed; // a failed reload keeps the previous value
+            }
+        }
+        if (entry->reloadQueued) {
+            entry->reloadQueued = false;
+            entry->loading = true;
+            StartLoad(handle, entry->path);
+        }
     }
 
     void Ref(HandleT handle) { ++m_entries.Get(handle)->references; }
@@ -190,6 +229,7 @@ private:
         return entry->state == AssetState::Ready ? &*entry->value : nullptr;
     }
     const std::string& ErrorOf(HandleT handle) const { return m_entries.Get(handle)->error; }
+    u32 RevisionOf(HandleT handle) const { return m_entries.Get(handle)->revision; }
 
     usize LiveReferences() {
         usize count = 0;

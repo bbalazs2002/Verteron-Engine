@@ -32,6 +32,7 @@ public:
     usize BlockSize() const { return m_blockStride; }
     usize BlocksPerPage() const { return m_blocksPerPage; }
     usize PageCount() const { return m_pageCount; }
+    usize PageSize() const { return m_pageSize; }
     usize LiveBlocks() const { return m_liveBlocks; }
 
     // Fraction of reserved block slots that are unused (0 = no waste); a fragmentation metric.

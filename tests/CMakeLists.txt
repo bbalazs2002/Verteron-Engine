@@ -7,14 +7,50 @@ add_executable(tests_core
     ecs/WorldTests.cpp
     asset/ObjImporterTests.cpp
     asset/AssetStoreTests.cpp
+    core/JsonTests.cpp
+    core/MemoryStatsTests.cpp
+    serialization/FieldSerializerTests.cpp
+    asset/AssetDatabaseTests.cpp
+    module/ModuleHeapTests.cpp
+    module/ModuleLoaderTests.cpp
 )
-target_link_libraries(tests_core PRIVATE vt::core GTest::gtest_main)
+target_link_libraries(tests_core PRIVATE vt::core vt::module GTest::gtest_main)
 vt_target_warnings(tests_core)
 
 if(EMSCRIPTEN)
     # Runs under Node.js (CMAKE_CROSSCOMPILING_EMULATOR is set by the Emscripten toolchain).
-    target_link_options(tests_core PRIVATE -sPTHREAD_POOL_SIZE=4 -sALLOW_MEMORY_GROWTH=1 -sGROWABLE_ARRAYBUFFERS=1 -Wno-pthreads-mem-growth -sEXIT_RUNTIME=1
+    target_link_options(tests_core PRIVATE -sPTHREAD_POOL_SIZE=4 -sALLOW_MEMORY_GROWTH=1 -Wno-pthreads-mem-growth -sEXIT_RUNTIME=1
         -sENVIRONMENT=node,worker -sSTACK_SIZE=1MB)
+endif()
+
+if(EMSCRIPTEN)
+    # User-module fixtures: built as relocatable side modules exactly like user game code will be, then
+    # embedded into the test binary as byte arrays.
+    set(_vt_module_flags -O2 -std=c++20 -fno-exceptions -fno-rtti -matomics -mbulk-memory
+        -sSIDE_MODULE=2 -Wl,--shared-memory
+        -I${PROJECT_SOURCE_DIR}/engine)
+    set(_exports_good_module "_vt_module_register,_vt_module_shutdown")
+    set(_exports_trapping_module "_vt_module_register")
+    set(_exports_forbidden_module "_vt_module_register")
+    foreach(_fixture good_module trapping_module forbidden_module)
+        set(_source "${CMAKE_CURRENT_SOURCE_DIR}/module/fixtures/${_fixture}.cpp")
+        set(_wasm "${CMAKE_CURRENT_BINARY_DIR}/fixtures/${_fixture}.wasm")
+        set(_embedded "${CMAKE_CURRENT_BINARY_DIR}/fixtures/${_fixture}_wasm.cpp")
+        add_custom_command(OUTPUT "${_wasm}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/fixtures"
+            COMMAND ${CMAKE_CXX_COMPILER} ${_vt_module_flags} "-sEXPORTED_FUNCTIONS=${_exports_${_fixture}}"
+                    "${_source}" -o "${_wasm}"
+            DEPENDS "${_source}" "${PROJECT_SOURCE_DIR}/engine/module/ModuleAbi.h"
+            COMMENT "Building user-module fixture ${_fixture}"
+            VERBATIM)
+        add_custom_command(OUTPUT "${_embedded}"
+            COMMAND ${CMAKE_COMMAND} -DINPUT=${_wasm} -DOUTPUT=${_embedded} -DSYMBOL=k_${_fixture}_wasm
+                    -P "${PROJECT_SOURCE_DIR}/cmake/VtEmbedFile.cmake"
+            DEPENDS "${_wasm}" "${PROJECT_SOURCE_DIR}/cmake/VtEmbedFile.cmake"
+            VERBATIM)
+        target_sources(tests_core PRIVATE "${_embedded}")
+    endforeach()
+    target_compile_definitions(tests_core PRIVATE VT_TEST_MODULE_FIXTURES=1)
 endif()
 
 add_test(NAME tests_core COMMAND tests_core)

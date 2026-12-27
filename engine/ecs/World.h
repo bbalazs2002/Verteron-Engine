@@ -14,6 +14,7 @@
 #include "core/Base.h"
 #include "core/jobs/JobSystem.h"
 #include "core/memory/Allocator.h"
+#include "core/memory/MemoryStats.h"
 #include "core/memory/PoolAllocator.h"
 #include "ecs/Archetype.h"
 #include "ecs/ComponentRegistry.h"
@@ -24,7 +25,7 @@ namespace vt {
 template <typename... Ts>
 class Query;
 
-class World {
+class World final : public IMemoryStatsSource {
 public:
     explicit World(ComponentRegistry& registry, IAllocator& parent = HeapFor(MemoryTag::Ecs));
     ~World();
@@ -98,6 +99,9 @@ public:
     const PoolAllocator& ChunkPool() const { return m_chunkPool; }
     ComponentRegistry& Registry() { return m_registry; }
     const std::vector<std::unique_ptr<Archetype>>& Archetypes() const { return m_archetypes; }
+
+    // "ECS chunk pool": pool pages vs chunks in use; "ECS chunk rows": chunk bytes vs occupied rows.
+    void CollectMemoryStats(std::vector<AllocatorStats>& out) const override;
 
 private:
     template <typename...>
