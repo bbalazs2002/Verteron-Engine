@@ -1,0 +1,43 @@
+# Third-party dependencies, pinned to exact versions and fetched at configure time.
+include(FetchContent)
+set(FETCHCONTENT_QUIET ON)
+
+# GLM: header-only math library (used internally; the SDK exposes its own types).
+FetchContent_Declare(glm
+    GIT_REPOSITORY https://github.com/g-truc/glm.git
+    GIT_TAG 1.0.1
+    GIT_SHALLOW ON)
+
+# tinyobjloader: OBJ/MTL parsing (OBJ is the default model format).
+FetchContent_Declare(tinyobjloader
+    GIT_REPOSITORY https://github.com/tinyobjloader/tinyobjloader.git
+    GIT_TAG v2.0.0rc13
+    GIT_SHALLOW ON)
+
+# GLM is header-only: expose it through our own target with SYSTEM includes so its warnings never
+# reach our targets (warnings are errors in CI).
+FetchContent_GetProperties(glm)
+if(NOT glm_POPULATED)
+    FetchContent_Populate(glm)
+endif()
+add_library(vt_glm INTERFACE)
+target_include_directories(vt_glm SYSTEM INTERFACE "${glm_SOURCE_DIR}")
+
+# tinyobjloader is used as a single header (compiled in one engine source file).
+FetchContent_GetProperties(tinyobjloader)
+if(NOT tinyobjloader_POPULATED)
+    FetchContent_Populate(tinyobjloader)
+endif()
+add_library(vt_tinyobjloader INTERFACE)
+target_include_directories(vt_tinyobjloader SYSTEM INTERFACE "${tinyobjloader_SOURCE_DIR}")
+
+if(VT_BUILD_TESTS)
+    FetchContent_Declare(googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG v1.15.2
+        GIT_SHALLOW ON)
+    set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+    set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googletest)
+endif()

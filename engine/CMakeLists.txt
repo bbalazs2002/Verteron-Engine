@@ -1,0 +1,52 @@
+# vt_core: GPU-independent engine code (memory, jobs, reflection, ECS, assets, geometry).
+add_library(vt_core STATIC
+    core/Assert.cpp
+    core/Log.cpp
+    core/memory/Allocator.cpp
+    core/memory/LinearArena.cpp
+    core/memory/MemoryTracker.cpp
+    core/memory/PoolAllocator.cpp
+    core/jobs/JobSystem.cpp
+    core/reflection/Reflection.cpp
+    core/command/CommandQueue.cpp
+    ecs/Archetype.cpp
+    ecs/ComponentRegistry.cpp
+    ecs/World.cpp
+    geometry/MeshTopology.cpp
+    asset/FileReader.cpp
+    asset/ObjImporter.cpp
+)
+add_library(vt::core ALIAS vt_core)
+target_include_directories(vt_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(vt_core PUBLIC vt_glm PRIVATE vt_tinyobjloader)
+if(NOT EMSCRIPTEN)
+    target_link_libraries(vt_core PUBLIC Threads::Threads)
+endif()
+target_compile_definitions(vt_core PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE GLM_ENABLE_EXPERIMENTAL)
+vt_target_warnings(vt_core)
+
+
+# vt_platform: window/input/main-loop adapter (web: html5 API, native: headless until SDL3 + Dawn).
+if(EMSCRIPTEN)
+    add_library(vt_platform STATIC platform/WebPlatform.cpp)
+else()
+    add_library(vt_platform STATIC platform/HeadlessPlatform.cpp)
+endif()
+add_library(vt::platform ALIAS vt_platform)
+target_link_libraries(vt_platform PUBLIC vt_core)
+vt_target_warnings(vt_platform)
+
+# vt_gpu: WebGPU backend (web: emdawnwebgpu; native: Dawn, optional).
+if(VT_GPU_ENABLED)
+    add_library(vt_gpu STATIC gpu/GpuContext.cpp)
+    add_library(vt::gpu ALIAS vt_gpu)
+    target_link_libraries(vt_gpu PUBLIC vt_core)
+    if(EMSCRIPTEN)
+        target_compile_options(vt_gpu PUBLIC --use-port=emdawnwebgpu)
+        target_link_options(vt_gpu PUBLIC --use-port=emdawnwebgpu)
+    else()
+        find_package(Dawn CONFIG REQUIRED)
+        target_link_libraries(vt_gpu PUBLIC dawn::webgpu_dawn)
+    endif()
+    vt_target_warnings(vt_gpu)
+endif()

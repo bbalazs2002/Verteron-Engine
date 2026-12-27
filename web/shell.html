@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verteron Engine</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0d0d12; color: #d7d7e0; font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
+    #canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+    #status { position: fixed; left: 16px; bottom: 12px; opacity: 0.7; pointer-events: none; }
+    #error { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; background: #0d0d12; }
+    #error .box { max-width: 640px; padding: 24px 28px; border: 1px solid #3a3a48; border-radius: 8px; background: #16161d; }
+    #error h1 { margin: 0 0 8px; font-size: 20px; color: #ff8a65; }
+    #error code { background: #24242e; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="status">Loading…</div>
+  <div id="error"><div class="box">
+    <h1 id="error-title">WebGPU is not available</h1>
+    <div id="error-body"></div>
+  </div></div>
+
+  <script>
+    // Shows a full-page error. Also called from C++ (window.verteronShowError).
+    function verteronShowError(message, detailsHtml) {
+      document.getElementById('error-title').textContent = message;
+      document.getElementById('error-body').innerHTML = detailsHtml || '';
+      document.getElementById('error').style.display = 'flex';
+      document.getElementById('status').style.display = 'none';
+    }
+    window.verteronShowError = verteronShowError;
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    // Any uncaught error stops the frame loop, so it is shown as a fatal error instead of a frozen canvas.
+    var fatalShown = false;
+    function showFatal(error) {
+      if (fatalShown) return;
+      fatalShown = true;
+      var message = (error && error.message) ? error.message : String(error);
+      var details = '<p><code>' + escapeHtml(message) + '</code></p>';
+      if (error && error.stack) {
+        details += '<details><summary>Stack trace</summary><pre style="white-space:pre-wrap;font-size:12px">' +
+                   escapeHtml(error.stack) + '</pre></details>';
+      }
+      details += '<p>Browser: ' + escapeHtml(navigator.userAgent) + '</p>';
+      verteronShowError('The application stopped unexpectedly', details);
+    }
+    window.addEventListener('error', function (e) { showFatal(e.error || e.message); });
+    window.addEventListener('unhandledrejection', function (e) { showFatal(e.reason); });
+
+    function webGpuHelpHtml() {
+      const linux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
+      let html = '<p>This application needs a browser with WebGPU support (Chrome, Edge or another Chromium-based browser is recommended).</p>';
+      if (linux) {
+        html += '<p>On Linux, WebGPU may be disabled by default. In Chrome open <code>chrome://flags</code>, enable ' +
+                '<code>#enable-unsafe-webgpu</code> and <code>#enable-vulkan</code>, then restart the browser.</p>';
+      }
+      return html;
+    }
+
+    var Module = {
+      canvas: document.getElementById('canvas'),
+      setStatus: function (text) { document.getElementById('status').textContent = text; },
+      onRuntimeInitialized: function () { document.getElementById('status').style.display = 'none'; },
+      onAbort: function (what) { showFatal(what); }
+    };
+
+    (async function checkEnvironment() {
+      if (!window.crossOriginIsolated) {
+        verteronShowError('The page is not cross-origin isolated',
+          '<p>The server must send <code>Cross-Origin-Opener-Policy: same-origin</code> and ' +
+          '<code>Cross-Origin-Embedder-Policy: require-corp</code> (needed for threads).</p>');
+        return false;
+      }
+      if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) {
+        verteronShowError('WebGPU is not available', webGpuHelpHtml());
+        return false;
+      }
+      return true;
+    })();
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

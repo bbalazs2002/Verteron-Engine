@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: Native (GCC, no GPU)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: cmake --preset native-debug -DWG_WARNINGS_AS_ERRORS=ON
+      - name: Build
+        run: cmake --build build/native-debug -j"$(nproc)"
+      - name: Test
+        run: ctest --preset native-debug
+
+  web:
+    name: Web (Emscripten, WebGPU)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Read pinned Emscripten version
+        id: emsdk
+        run: echo "version=$(cat toolchain/emsdk-version)" >> "$GITHUB_OUTPUT"
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install "${{ steps.emsdk.outputs.version }}"
+          "$HOME/emsdk/emsdk" activate "${{ steps.emsdk.outputs.version }}"
+      - name: Configure, build and test (tests run under Node.js)
+        run: |
+          source "$HOME/emsdk/emsdk_env.sh"
+          cmake --preset web-release -DWG_WARNINGS_AS_ERRORS=ON
+          cmake --build build/web-release -j"$(nproc)"
+          ctest --preset web-release
+      - name: Upload runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: verteron-runtime-web
+          path: build/web-release/runtime/index.*

@@ -1,0 +1,14 @@
+# Build output
+/build/
+/out/
+CMakeUserPresets.json
+
+# Reference repositories (cloned separately, not part of this project)
+/reference/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+compile_commands.json

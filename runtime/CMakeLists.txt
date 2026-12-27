@@ -1,0 +1,22 @@
+add_executable(verteron_runtime main.cpp TriangleApp.cpp)
+target_link_libraries(verteron_runtime PRIVATE vt_core vt_platform vt_gpu)
+target_include_directories(verteron_runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+vt_target_warnings(verteron_runtime)
+
+if(EMSCRIPTEN)
+    set_target_properties(verteron_runtime PROPERTIES OUTPUT_NAME "index" SUFFIX ".html")
+    target_link_options(verteron_runtime PRIVATE
+        "--shell-file=${PROJECT_SOURCE_DIR}/web/shell.html"
+        -sENVIRONMENT=web,worker
+        -sALLOW_MEMORY_GROWTH=1
+        # No GROWABLE_ARRAYBUFFERS: WebGPU (Firefox) rejects views of resizable buffers in writeBuffer & co.
+        # The pthreads + growth overhead only affects JS-side heap access, which is minimal here.
+        -Wno-pthreads-mem-growth
+        -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency
+        -sEXIT_RUNTIME=0
+        $<$<CONFIG:Debug>:-sASSERTIONS=2>
+        $<$<CONFIG:Debug>:-gsource-map>
+        $<$<CONFIG:Release>:-O3>
+        $<$<CONFIG:Release>:-flto>)
+    set_property(TARGET verteron_runtime APPEND PROPERTY LINK_DEPENDS "${PROJECT_SOURCE_DIR}/web/shell.html")
+endif()
