@@ -111,7 +111,11 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       `MaterialTable` (one storage buffer, per-instance material index), `Light` component + `LightSync`
       (positions/directions read from GPU world matrices, so moving lights cost no upload; max 256),
       `ForwardRenderer` (bind groups 1 = lights, 2 = materials), adjugate normal matrix, sRGB output
-- [ ] Light clustering (forward+) once scenes have many lights; HDR target + tone mapping
+- [x] HDR: the forward pass renders linear radiance into an rgba16float target; `ToneMapper`
+      (`post/tonemap.wgsl`: exposure, ACES fit, sRGB encoding) writes the swap chain. `SceneRenderer`
+      facade owns the GPU scene, mesh pool, draw queue, shadows, cone maps, forward pass, tone mapping,
+      frame uniforms and targets; the runtime demo (and later the editor viewport) only drives it
+- [ ] Light clustering (forward+)
 - [x] Shadow atlas: one Depth32Float atlas (4096²), quadtree buddy tile allocator, `ShadowPlanner`
       (directional = up to 4 cascades with practical split scheme, spot = one tile, directional first,
       graceful "atlas full"); light matrices computed on the GPU (`shadow_setup.wgsl`: spot perspective

@@ -1,0 +1,102 @@
+#pragma once
+
+// Facade over the GPU scene renderer (Architecture 2.x "Renderer"): owns the GPU scene, mesh pool, draw
+// queue, shadows, cone maps, forward pass and tone mapping, plus the frame uniforms and the HDR/depth
+// targets, and records a whole frame. Callers (runtime, editor viewport) keep the ECS side: they run
+// SceneSync/LightSync and hand the results over.
+//
+// Frame: Update() (uploads, batches, shadow plan) -> Render() (compute: propagate, shadow setup, cull;
+// shadow tiles; forward into HDR; tone mapping into the target) -> submit -> AfterSubmit().
+
+#include <memory>
+#include <optional>
+
+#include <glm/glm.hpp>
+#include <webgpu/webgpu_cpp.h>
+
+#include "gpu/ConemapLibrary.h"
+#include "gpu/ForwardRenderer.h"
+#include "gpu/GpuDrawQueue.h"
+#include "gpu/GpuMeshPool.h"
+#include "gpu/GpuScene.h"
+#include "gpu/ShadowRenderer.h"
+#include "gpu/ToneMapper.h"
+#include "render/MaterialTable.h"
+#include "render/ShadingModel.h"
+#include "render/ShadowAtlas.h"
+#include "scene/LightSync.h"
+#include "scene/SceneSync.h"
+
+namespace vt {
+
+struct RenderView {
+    glm::mat4 view{1.0f};
+    glm::mat4 projection{1.0f}; // perspective, depth 0..1 (glm::perspective with GLM_FORCE_DEPTH_ZERO_TO_ONE)
+    u32 width = 1;
+    u32 height = 1;
+    f32 seconds = 0.0f;
+    f32 delta = 0.0f;
+    u32 frameIndex = 0;
+    glm::vec3 ambient{0.02f};
+    f32 exposure = 1.0f;
+    glm::vec4 clearColor{0.0f, 0.0f, 0.0f, 1.0f}; // linear HDR background
+};
+
+struct SceneRendererSettings {
+    ShadowSettings shadows{};
+    u32 conemapSize = 256;
+};
+
+class SceneRenderer {
+public:
+    SceneRenderer(GpuResources& resources, ShaderCompiler& shaders, const IShadingModel& shadingModel,
+                  wgpu::TextureFormat outputFormat, const SceneRendererSettings& settings = {});
+    ~SceneRenderer();
+    VT_NON_MOVABLE(SceneRenderer);
+
+    bool IsValid() const;
+
+    GpuMeshPool& Meshes() { return *m_meshes; }
+    ConemapLibrary& Conemaps() { return *m_conemaps; }
+    ToneMapper& Tone() { return *m_tone; }
+
+    // Uploads the frame's changes. `lights` may be re-planned (shadow tiles are written into it).
+    void Update(const SceneSync& sync, LightSync& lights, MaterialTable& materials, bool lightsChanged,
+                const RenderView& view);
+    void Render(const wgpu::CommandEncoder& encoder, const RenderView& view, const wgpu::TextureView& target);
+    // After the encoder passed to Render was submitted: starts pending statistics readbacks.
+    void AfterSubmit();
+
+    // Requests the culling statistics of the next Render (asynchronous; see LastVisibleCount).
+    void RequestStatistics() { m_statisticsRequested = true; }
+    std::optional<u32> LastVisibleCount() const { return m_drawQueue->LastVisibleCount(); }
+
+    u32 RenderableCount() const { return m_scene->RenderableCount(); }
+    u32 BatchCount() const { return m_drawQueue->BatchCount(); }
+    u32 ShadowViewCount() const { return m_shadows->ViewCount(); }
+    const IShadingModel& ShadingModel() const { return m_forward->ShadingModel(); }
+
+private:
+    void EnsureTargets(u32 width, u32 height);
+
+    GpuResources& m_resources;
+    ShadowPlanner m_shadowPlanner;
+    f32 m_plannedNear = 0.0f;
+    std::unique_ptr<GpuScene> m_scene;
+    std::unique_ptr<GpuMeshPool> m_meshes;
+    std::unique_ptr<GpuDrawQueue> m_drawQueue;
+    std::unique_ptr<ShadowRenderer> m_shadows;
+    std::unique_ptr<ConemapLibrary> m_conemaps;
+    std::unique_ptr<ForwardRenderer> m_forward;
+    std::unique_ptr<ToneMapper> m_tone;
+    wgpu::Buffer m_frameUniforms;
+    wgpu::Texture m_hdr;
+    wgpu::TextureView m_hdrView;
+    wgpu::Texture m_depth;
+    wgpu::TextureView m_depthView;
+    u32 m_width = 0;
+    u32 m_height = 0;
+    bool m_statisticsRequested = false;
+};
+
+} // namespace vt

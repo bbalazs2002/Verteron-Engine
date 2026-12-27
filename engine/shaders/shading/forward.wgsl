@@ -1,6 +1,5 @@
 // Forward scene shading: vertices from the mesh pool, instance data from the GPU scene, lights from the
 // light buffer, materials from the material table. The shading model is a permutation (IShadingModel).
-#include "common/color.wgsl"
 #include "scene/frame.wgsl"
 #include "scene/scene_types.wgsl"
 #include "shading/lighting.wgsl"
@@ -105,6 +104,6 @@ fn fs_main(input : VertexOut) -> @location(0) vec4f {
         }
         color = color + shade_light(surface, sample);
     }
-    // No HDR target yet: clamp, then encode for the (non-sRGB) swap chain.
-    return vec4f(linear_to_srgb(clamp(color, vec3f(0.0), vec3f(1.0))), surface.material.diffuse.a);
+    // Linear HDR radiance; exposure, tone curve and output encoding happen in post/tonemap.wgsl.
+    return vec4f(color, surface.material.diffuse.a);
 }

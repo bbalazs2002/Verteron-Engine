@@ -10,7 +10,6 @@
 #include "core/Log.h"
 #include "geometry/PrimitiveShapes.h"
 #include "render/Conemap.h"
-#include "render/FrameUniforms.h"
 #include "scene/SceneComponents.h"
 
 #if VT_PLATFORM_WEB
@@ -21,7 +20,6 @@ namespace vt {
 
 namespace {
 
-constexpr wgpu::TextureFormat kDepthFormat = wgpu::TextureFormat::Depth24Plus;
 constexpr f32 kCameraNear = 0.1f;
 
 #if VT_PLATFORM_WEB
@@ -79,12 +77,12 @@ std::vector<f32> BrickHeights(u32 size) {
 } // namespace
 
 u32 SceneDemoApp::CreateBrickRelief() {
-    const u32 size = m_conemaps->LayerSize();
+    const u32 size = m_renderer->Conemaps().LayerSize();
     std::vector<f32> heights = BrickHeights(size);
     const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
-    const u32 layer = m_conemaps->Add(encoder, heights);
+    const u32 layer = m_renderer->Conemaps().Add(encoder, heights);
     // Verify the WGSL generator against the CPU reference on this very map.
-    m_conemaps->Readback(encoder, layer, [heights, size](std::vector<f32> gpu) {
+    m_renderer->Conemaps().Readback(encoder, layer, [heights, size](std::vector<f32> gpu) {
         const std::vector<f32> reference = GenerateConemap(heights, size, size);
         f32 maxHeightError = 0.0f;
         f32 maxTangentError = 0.0f;
@@ -106,7 +104,7 @@ u32 SceneDemoApp::CreateBrickRelief() {
     });
     const wgpu::CommandBuffer commands = encoder.Finish();
     m_resources->Submit(&commands, 1);
-    m_conemaps->BeginReadbacks();
+    m_renderer->Conemaps().BeginReadbacks();
     return layer;
 }
 
@@ -202,46 +200,18 @@ bool SceneDemoApp::CreateRenderer() {
     const wgpu::Device& device = m_gpu.Device();
     m_resources = std::make_unique<GpuResources>(device, m_gpu.Queue());
     m_shaders = std::make_unique<ShaderCompiler>(device, m_shaderSource);
-    m_scene = std::make_unique<GpuScene>(*m_resources, *m_shaders);
-    m_meshes = std::make_unique<GpuMeshPool>(*m_resources);
-    m_drawQueue = std::make_unique<GpuDrawQueue>(*m_resources, *m_shaders);
-    m_shadows = std::make_unique<ShadowRenderer>(*m_resources, *m_shaders, *m_drawQueue, m_shadowPlanner.Settings());
-    m_conemaps = std::make_unique<ConemapLibrary>(*m_resources, *m_shaders, 256);
-    m_forward = std::make_unique<ForwardRenderer>(*m_resources, *m_shaders, *m_drawQueue, *m_shadows, *m_conemaps,
-                                                  m_shadingModel, m_gpu.SurfaceFormat(), kDepthFormat);
-    if (!m_scene->IsValid() || !m_drawQueue->IsValid() || !m_shadows->IsValid() || !m_conemaps->IsValid() ||
-        !m_forward->IsValid()) {
+    m_renderer = std::make_unique<SceneRenderer>(*m_resources, *m_shaders, m_shadingModel, m_gpu.SurfaceFormat());
+    if (!m_renderer->IsValid()) {
         return false;
     }
-    const MeshUploadResult sphere = m_meshes->AddMesh(CreateUvSphere(0.5f, 40, 20));
-    const MeshUploadResult box = m_meshes->AddMesh(CreateBox());
+    const MeshUploadResult sphere = m_renderer->Meshes().AddMesh(CreateUvSphere(0.5f, 40, 20));
+    const MeshUploadResult box = m_renderer->Meshes().AddMesh(CreateBox());
     if (!sphere.ok || !box.ok) {
         VT_LOG_ERROR("demo meshes: {}{}", sphere.error, box.error);
         return false;
     }
     BuildScene(sphere.primitives[0], box.primitives[0], CreateBrickRelief());
-
-    wgpu::BufferDescriptor uniforms;
-    uniforms.label = "frame uniforms";
-    uniforms.size = sizeof(FrameUniforms);
-    uniforms.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
-    m_frameUniforms = device.CreateBuffer(&uniforms);
     return true;
-}
-
-void SceneDemoApp::EnsureDepthTarget() {
-    if (m_depth && m_depthWidth == m_gpu.Width() && m_depthHeight == m_gpu.Height()) {
-        return;
-    }
-    m_resources->Retire(std::move(m_depth));
-    wgpu::TextureDescriptor descriptor;
-    descriptor.label = "depth";
-    descriptor.size = {m_gpu.Width(), m_gpu.Height(), 1};
-    descriptor.format = kDepthFormat;
-    descriptor.usage = wgpu::TextureUsage::RenderAttachment;
-    m_depth = m_gpu.Device().CreateTexture(&descriptor);
-    m_depthWidth = m_gpu.Width();
-    m_depthHeight = m_gpu.Height();
 }
 
 bool SceneDemoApp::Frame(const FrameInfo& frame) {
@@ -275,77 +245,47 @@ bool SceneDemoApp::Frame(const FrameInfo& frame) {
     Animate(static_cast<f32>(m_frameIndex) / 60.0f);
     const SceneSyncStats stats = m_sync->Sync();
     const bool lightsChanged = m_lightSync->Sync(*m_sync);
-    if (lightsChanged) {
-        m_shadowPlanner.Plan(m_lightSync->MutableLights(), kCameraNear);
-        m_shadows->SetPlan(m_shadowPlanner.Views(), m_lightSync->Lights());
-    }
-    m_scene->Upload(*m_sync);
-    m_meshes->Flush();
-    m_drawQueue->Update(*m_sync, *m_scene, *m_meshes, m_frameUniforms, m_shadows->Views(), m_shadows->ViewCount());
-    m_shadows->Update(*m_scene, m_frameUniforms);
-    m_forward->Update(m_lightSync->Lights(), lightsChanged, m_materials);
+
+    RenderView view;
+    view.width = m_gpu.Width();
+    view.height = m_gpu.Height();
+    const f32 aspect = static_cast<f32>(view.width) / static_cast<f32>(view.height);
+    view.view = glm::lookAt(glm::vec3(0, 9.0f, 14.0f), glm::vec3(0, 0, -1.5f), glm::vec3(0, 1, 0));
+    view.projection = glm::perspective(glm::radians(50.0f), aspect, kCameraNear, 200.0f);
+    view.seconds = static_cast<f32>(frame.timeSeconds);
+    view.delta = static_cast<f32>(frame.timeSeconds - m_lastTime);
+    view.frameIndex = m_frameIndex++;
+    view.ambient = glm::vec3(0.02f);
+    view.exposure = 1.0f;
+    // --verteron-bg #0b0d12, linear (the tone curve maps it back to roughly the same shade).
+    view.clearColor = {SrgbToLinear(0x0b / 255.0f), SrgbToLinear(0x0d / 255.0f), SrgbToLinear(0x12 / 255.0f), 1.0f};
+    m_lastTime = frame.timeSeconds;
+
+    m_renderer->Update(*m_sync, *m_lightSync, m_materials, lightsChanged, view);
     if (!m_loggedScene) {
         m_loggedScene = true;
         VT_LOG_INFO("scene: {} nodes, {} levels, {} renderables, {} draw batches, {} lights, {} shadow views, "
                     "shading: {}",
-                    stats.nodes, stats.levels, m_scene->RenderableCount(), m_drawQueue->BatchCount(),
-                    m_lightSync->Lights().size(), m_shadows->ViewCount(), m_forward->ShadingModel().Name());
+                    stats.nodes, stats.levels, m_renderer->RenderableCount(), m_renderer->BatchCount(),
+                    m_lightSync->Lights().size(), m_renderer->ShadowViewCount(), m_renderer->ShadingModel().Name());
     }
 
     const wgpu::Texture target = m_gpu.AcquireSurfaceTexture();
     if (!target) {
         return true;
     }
-    EnsureDepthTarget();
-
-    const f32 aspect = static_cast<f32>(m_gpu.Width()) / static_cast<f32>(m_gpu.Height());
-    const glm::mat4 view = glm::lookAt(glm::vec3(0, 9.0f, 14.0f), glm::vec3(0, 0, -1.5f), glm::vec3(0, 1, 0));
-    const glm::mat4 projection = glm::perspective(glm::radians(50.0f), aspect, kCameraNear, 200.0f);
-    const f32 delta = static_cast<f32>(frame.timeSeconds - m_lastTime);
-    m_lastTime = frame.timeSeconds;
-    const FrameUniforms uniforms = FrameUniforms::Make(
-        view, projection, {static_cast<f32>(m_gpu.Width()), static_cast<f32>(m_gpu.Height())},
-        static_cast<f32>(frame.timeSeconds), delta, static_cast<f32>(m_frameIndex++), glm::vec3(0.02f));
-    m_gpu.Queue().WriteBuffer(m_frameUniforms, 0, &uniforms, sizeof(uniforms));
-
-    const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
-    {
-        const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
-        m_scene->Propagate(compute);
-        m_shadows->Setup(compute);
-        m_drawQueue->Cull(compute);
-        compute.End();
-    }
-    m_shadows->Render(encoder, *m_drawQueue, *m_meshes);
     if (m_frameIndex == 30) {
-        m_drawQueue->RequestVisibleCount(encoder);
+        m_renderer->RequestStatistics();
     }
-    wgpu::RenderPassColorAttachment color;
-    color.view = target.CreateView();
-    color.loadOp = wgpu::LoadOp::Clear;
-    color.storeOp = wgpu::StoreOp::Store;
-    color.clearValue = {0.043, 0.051, 0.071, 1.0}; // --vt-bg #0b0d12
-    wgpu::RenderPassDepthStencilAttachment depth;
-    depth.view = m_depth.CreateView();
-    depth.depthLoadOp = wgpu::LoadOp::Clear;
-    depth.depthStoreOp = wgpu::StoreOp::Discard;
-    depth.depthClearValue = 1.0f;
-    wgpu::RenderPassDescriptor pass;
-    pass.colorAttachmentCount = 1;
-    pass.colorAttachments = &color;
-    pass.depthStencilAttachment = &depth;
-    {
-        const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&pass);
-        m_forward->Render(render, *m_drawQueue, *m_meshes);
-        render.End();
-    }
+    const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
+    m_renderer->Render(encoder, view, target.CreateView());
     const wgpu::CommandBuffer commands = encoder.Finish();
     m_resources->Submit(&commands, 1);
-    m_drawQueue->BeginReadback();
-    if (!m_loggedVisible && m_drawQueue->LastVisibleCount()) {
+    m_renderer->AfterSubmit();
+    if (!m_loggedVisible && m_renderer->LastVisibleCount()) {
         m_loggedVisible = true;
-        VT_LOG_INFO("culling: {} of {} renderables visible", *m_drawQueue->LastVisibleCount(),
-                    m_scene->RenderableCount());
+        VT_LOG_INFO("culling: {} of {} renderables visible", *m_renderer->LastVisibleCount(),
+                    m_renderer->RenderableCount());
     }
     m_gpu.Present();
     m_resources->CollectGarbage();
@@ -363,16 +303,7 @@ void SceneDemoApp::OnEvent(const Event& event) {
 }
 
 void SceneDemoApp::Shutdown() {
-    if (m_resources) {
-        m_resources->Retire(std::move(m_depth));
-        m_resources->Retire(std::move(m_frameUniforms));
-    }
-    m_forward.reset();
-    m_conemaps.reset();
-    m_shadows.reset();
-    m_drawQueue.reset();
-    m_meshes.reset();
-    m_scene.reset();
+    m_renderer.reset();
     m_shaders.reset();
     m_resources.reset(); // destroys everything retired
     m_lightSync.reset();

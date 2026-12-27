@@ -12,19 +12,13 @@
 
 #include "ecs/ComponentRegistry.h"
 #include "ecs/World.h"
-#include "gpu/ConemapLibrary.h"
-#include "gpu/ForwardRenderer.h"
 #include "gpu/GpuContext.h"
-#include "gpu/GpuDrawQueue.h"
-#include "gpu/GpuMeshPool.h"
 #include "gpu/GpuResources.h"
-#include "gpu/GpuScene.h"
+#include "gpu/SceneRenderer.h"
 #include "gpu/ShaderCompiler.h"
-#include "gpu/ShadowRenderer.h"
 #include "platform/Application.h"
 #include "render/MaterialTable.h"
 #include "render/ShadingModel.h"
-#include "render/ShadowAtlas.h"
 #include "scene/LightSync.h"
 #include "scene/SceneSync.h"
 #include "shader/EmbeddedShaders.h"
@@ -49,7 +43,6 @@ private:
     void BuildScene(u32 sphere, u32 box, u32 brickRelief);
     u32 CreateBrickRelief();
     void Animate(f32 time);
-    void EnsureDepthTarget();
 
     GpuContext m_gpu;
     ComponentRegistry m_registry;
@@ -63,17 +56,7 @@ private:
     EngineShaderSource m_shaderSource;
     std::unique_ptr<GpuResources> m_resources;
     std::unique_ptr<ShaderCompiler> m_shaders;
-    std::unique_ptr<GpuScene> m_scene;
-    std::unique_ptr<GpuMeshPool> m_meshes;
-    std::unique_ptr<GpuDrawQueue> m_drawQueue;
-    std::unique_ptr<ShadowRenderer> m_shadows;
-    std::unique_ptr<ConemapLibrary> m_conemaps;
-    std::unique_ptr<ForwardRenderer> m_forward;
-    ShadowPlanner m_shadowPlanner;
-    wgpu::Buffer m_frameUniforms;
-    wgpu::Texture m_depth;
-    u32 m_depthWidth = 0;
-    u32 m_depthHeight = 0;
+    std::unique_ptr<SceneRenderer> m_renderer;
     f64 m_lastTime = 0.0;
     u32 m_frameIndex = 0;
     bool m_failureReported = false;

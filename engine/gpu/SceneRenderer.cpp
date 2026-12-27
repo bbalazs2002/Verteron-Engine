@@ -1,0 +1,146 @@
+#include "gpu/SceneRenderer.h"
+
+#include "render/FrameUniforms.h"
+
+namespace vt {
+
+namespace {
+constexpr wgpu::TextureFormat kHdrFormat = wgpu::TextureFormat::RGBA16Float;
+constexpr wgpu::TextureFormat kDepthFormat = wgpu::TextureFormat::Depth32Float;
+
+f32 NearPlane(const glm::mat4& projection) {
+    return projection[3][2] / projection[2][2];
+}
+} // namespace
+
+SceneRenderer::SceneRenderer(GpuResources& resources, ShaderCompiler& shaders, const IShadingModel& shadingModel,
+                             wgpu::TextureFormat outputFormat, const SceneRendererSettings& settings)
+    : m_resources(resources), m_shadowPlanner(settings.shadows) {
+    m_scene = std::make_unique<GpuScene>(resources, shaders);
+    m_meshes = std::make_unique<GpuMeshPool>(resources);
+    m_drawQueue = std::make_unique<GpuDrawQueue>(resources, shaders);
+    m_shadows = std::make_unique<ShadowRenderer>(resources, shaders, *m_drawQueue, m_shadowPlanner.Settings());
+    m_conemaps = std::make_unique<ConemapLibrary>(resources, shaders, settings.conemapSize);
+    m_forward = std::make_unique<ForwardRenderer>(resources, shaders, *m_drawQueue, *m_shadows, *m_conemaps,
+                                                  shadingModel, kHdrFormat, kDepthFormat);
+    m_tone = std::make_unique<ToneMapper>(resources, shaders, outputFormat);
+
+    wgpu::BufferDescriptor uniforms;
+    uniforms.label = "frame uniforms";
+    uniforms.size = sizeof(FrameUniforms);
+    uniforms.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
+    m_frameUniforms = resources.Device().CreateBuffer(&uniforms);
+}
+
+SceneRenderer::~SceneRenderer() {
+    m_hdrView = nullptr;
+    m_depthView = nullptr;
+    m_resources.Retire(std::move(m_hdr));
+    m_resources.Retire(std::move(m_depth));
+    m_resources.Retire(std::move(m_frameUniforms));
+    m_tone.reset();
+    m_forward.reset();
+    m_conemaps.reset();
+    m_shadows.reset();
+    m_drawQueue.reset();
+    m_meshes.reset();
+    m_scene.reset();
+}
+
+bool SceneRenderer::IsValid() const {
+    return m_scene->IsValid() && m_drawQueue->IsValid() && m_shadows->IsValid() && m_conemaps->IsValid() &&
+           m_forward->IsValid() && m_tone->IsValid();
+}
+
+void SceneRenderer::EnsureTargets(u32 width, u32 height) {
+    if (m_hdr && width == m_width && height == m_height) {
+        return;
+    }
+    m_hdrView = nullptr;
+    m_depthView = nullptr;
+    m_resources.Retire(std::move(m_hdr));
+    m_resources.Retire(std::move(m_depth));
+    const wgpu::Device& device = m_resources.Device();
+    wgpu::TextureDescriptor descriptor;
+    descriptor.size = {width, height, 1};
+    descriptor.label = "scene hdr";
+    descriptor.format = kHdrFormat;
+    descriptor.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
+    m_hdr = device.CreateTexture(&descriptor);
+    m_hdrView = m_hdr.CreateView();
+    descriptor.label = "scene depth";
+    descriptor.format = kDepthFormat;
+    descriptor.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
+    m_depth = device.CreateTexture(&descriptor);
+    m_depthView = m_depth.CreateView();
+    m_width = width;
+    m_height = height;
+}
+
+void SceneRenderer::Update(const SceneSync& sync, LightSync& lights, MaterialTable& materials, bool lightsChanged,
+                           const RenderView& view) {
+    const f32 nearPlane = NearPlane(view.projection);
+    if (lightsChanged || nearPlane != m_plannedNear) {
+        m_shadowPlanner.Plan(lights.MutableLights(), nearPlane);
+        m_shadows->SetPlan(m_shadowPlanner.Views(), lights.Lights());
+        m_plannedNear = nearPlane;
+        lightsChanged = true;
+    }
+    m_scene->Upload(sync);
+    m_meshes->Flush();
+    m_drawQueue->Update(sync, *m_scene, *m_meshes, m_frameUniforms, m_shadows->Views(), m_shadows->ViewCount());
+    m_shadows->Update(*m_scene, m_frameUniforms);
+    m_forward->Update(lights.Lights(), lightsChanged, materials);
+}
+
+void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView& view,
+                           const wgpu::TextureView& target) {
+    EnsureTargets(view.width, view.height);
+    const FrameUniforms uniforms = FrameUniforms::Make(
+        view.view, view.projection, {static_cast<f32>(view.width), static_cast<f32>(view.height)}, view.seconds,
+        view.delta, static_cast<f32>(view.frameIndex), view.ambient);
+    m_resources.Queue().WriteBuffer(m_frameUniforms, 0, &uniforms, sizeof(uniforms));
+    m_tone->SetExposure(view.exposure);
+
+    {
+        const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
+        m_scene->Propagate(compute);
+        m_shadows->Setup(compute);
+        m_drawQueue->Cull(compute);
+        compute.End();
+    }
+    m_shadows->Render(encoder, *m_drawQueue, *m_meshes);
+    if (m_statisticsRequested) {
+        m_drawQueue->RequestVisibleCount(encoder);
+        m_statisticsRequested = false;
+    }
+
+    wgpu::RenderPassColorAttachment color;
+    color.view = m_hdrView;
+    color.loadOp = wgpu::LoadOp::Clear;
+    color.storeOp = wgpu::StoreOp::Store;
+    color.clearValue = {static_cast<f64>(view.clearColor.r), static_cast<f64>(view.clearColor.g),
+                        static_cast<f64>(view.clearColor.b), static_cast<f64>(view.clearColor.a)};
+    wgpu::RenderPassDepthStencilAttachment depth;
+    depth.view = m_depthView;
+    depth.depthLoadOp = wgpu::LoadOp::Clear;
+    depth.depthStoreOp = wgpu::StoreOp::Store;
+    depth.depthClearValue = 1.0f;
+    wgpu::RenderPassDescriptor pass;
+    pass.label = "forward";
+    pass.colorAttachmentCount = 1;
+    pass.colorAttachments = &color;
+    pass.depthStencilAttachment = &depth;
+    {
+        const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&pass);
+        m_forward->Render(render, *m_drawQueue, *m_meshes);
+        render.End();
+    }
+    m_tone->Render(encoder, m_hdrView, target);
+}
+
+void SceneRenderer::AfterSubmit() {
+    m_drawQueue->BeginReadback();
+}
+
+} // namespace vt
