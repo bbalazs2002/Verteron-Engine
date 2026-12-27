@@ -9,7 +9,7 @@ namespace vt {
 namespace {
 
 TEST(DrawBatches, GroupsRenderablesByPrimitive) {
-    std::vector<GpuNodeRender> renders(6, GpuNodeRender{kNoMesh, 0, 0, 0});
+    std::vector<GpuNodeRender> renders(6, GpuNodeRender{kNoMesh, 0, 0, 0, 0});
     renders[0].mesh = 2;
     renders[1].mesh = 0;
     renders[2].mesh = 2;

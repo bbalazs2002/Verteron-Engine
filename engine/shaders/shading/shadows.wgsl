@@ -5,6 +5,26 @@
 
 const SHADOW_SPOT : u32 = 0u;
 const SHADOW_CASCADE : u32 = 1u;
+const SHADOW_POINT : u32 = 2u; // one view per cube face: +X -X +Y -Y +Z -Z
+
+// Cube face whose view covers `direction` (from the light): the major axis.
+fn cube_face(direction : vec3f) -> u32 {
+    let a = abs(direction);
+    if (a.x >= a.y && a.x >= a.z) {
+        return select(1u, 0u, direction.x >= 0.0);
+    }
+    if (a.y >= a.z) {
+        return select(3u, 2u, direction.y >= 0.0);
+    }
+    return select(5u, 4u, direction.z >= 0.0);
+}
+
+// View direction of cube face `face`.
+fn cube_face_axis(face : u32) -> vec3f {
+    var axes = array<vec3f, 6>(vec3f(1.0, 0.0, 0.0), vec3f(-1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0),
+                               vec3f(0.0, -1.0, 0.0), vec3f(0.0, 0.0, 1.0), vec3f(0.0, 0.0, -1.0));
+    return axes[min(face, 5u)];
+}
 
 struct ShadowView {
     view_projection : mat4x4f, // GPU
@@ -14,7 +34,7 @@ struct ShadowView {
     kind : u32,                // SHADOW_SPOT or SHADOW_CASCADE
     split_near : f32,          // cascade: camera distance range
     split_far : f32,
-    params : vec4f,            // spot: range, cos_outer; x/y unused for cascades; z: texel world size (GPU)
+    params : vec4f,            // spot/point: range, cos_outer; z: texel world size (GPU); w: cube face (point)
 }
 
 // Shadow factor (1 = lit) for a light with shadow views [first, first + count). 3x3 PCF with hardware
@@ -29,7 +49,10 @@ fn shadow_factor(first : u32, count : u32, frame : Frame, position : vec3f, norm
         return 1.0;
     }
     var index = first;
-    if (count > 1u) {
+    let kind = shadow_views[first].kind;
+    if (kind == SHADOW_POINT) {
+        index = first + cube_face(-to_light);
+    } else if (count > 1u) {
         // Cascades: pick by distance along the camera's view axis.
         let depth = dot(position - frame.camera_position.xyz, camera_forward(frame));
         var cascade = 0u;
@@ -46,7 +69,7 @@ fn shadow_factor(first : u32, count : u32, frame : Frame, position : vec3f, norm
     }
     let view = shadow_views[index];
     var texel_world = view.params.z;
-    if (view.kind == SHADOW_SPOT) {
+    if (view.kind != SHADOW_CASCADE) {
         // Perspective: the texel footprint grows with the distance to the light.
         let w = (view.view_projection * vec4f(position, 1.0)).w;
         texel_world = view.params.z * w;

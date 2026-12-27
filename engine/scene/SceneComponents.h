@@ -29,6 +29,7 @@ struct Parent {
 struct MeshRenderer {
     u32 mesh = 0;
     u32 material = 0;
+    bool castShadows = true; // rendered into shadow maps
 };
 
 enum class LightType : u32 { Directional = 0, Point = 1, Spot = 2 };
@@ -49,7 +50,7 @@ struct Light {
 
 VT_COMPONENT(vt::LocalTransform, 1, VT_FIELD(position), VT_FIELD(rotation), VT_FIELD(scale));
 VT_COMPONENT(vt::Parent, 1, VT_FIELD(entity));
-VT_COMPONENT(vt::MeshRenderer, 1, VT_FIELD(mesh), VT_FIELD(material));
+VT_COMPONENT(vt::MeshRenderer, 2, VT_FIELD(mesh), VT_FIELD(material), VT_FIELD(castShadows));
 VT_COMPONENT(vt::Light, 2, VT_FIELD(type), VT_FIELD(color), VT_FIELD(intensity, vt::Range(0.0f, 1000.0f)),
              VT_FIELD(range, vt::Range(0.0f, 10000.0f)), VT_FIELD(innerConeDegrees, vt::Range(0.0f, 89.0f)),
              VT_FIELD(outerConeDegrees, vt::Range(0.0f, 89.0f)), VT_FIELD(castShadows),

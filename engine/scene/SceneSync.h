@@ -31,14 +31,17 @@ struct GpuNodeTransform {
 };
 static_assert(sizeof(GpuNodeTransform) == 48);
 
-// Matches `struct NodeRender` (16 bytes).
+constexpr u32 kRenderCastsShadows = 1u << 0;
+
+// Matches `struct NodeRender` (20 bytes).
 struct GpuNodeRender {
     u32 mesh; // kNoMesh: transform-only node
     u32 material;
     u32 entityIndex; // for picking
     u32 entityGeneration;
+    u32 flags; // kRender* bits
 };
-static_assert(sizeof(GpuNodeRender) == 16);
+static_assert(sizeof(GpuNodeRender) == 20);
 
 struct SceneSyncStats {
     u32 nodes = 0;

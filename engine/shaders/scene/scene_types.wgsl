@@ -12,11 +12,14 @@ struct NodeTransform {
     depth : u32,
 }
 
+const RENDER_CASTS_SHADOWS : u32 = 1u;
+
 struct NodeRender {
     mesh : u32,        // NO_MESH: transform-only node
     material : u32,
     entity_index : u32,
     entity_generation : u32,
+    flags : u32,       // RENDER_* bits
 }
 
 // Mesh pool draw range and object-space bounding sphere (engine/gpu/GpuMeshPool.h).

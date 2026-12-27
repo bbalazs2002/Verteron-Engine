@@ -146,8 +146,14 @@ void SceneDemoApp::BuildScene(u32 sphere, u32 box, u32 brickRelief) {
         return e;
     };
 
-    const Entity sun = renderable(node({0, 0, 0}, 1.6f, kNullEntity), sphere, sunMaterial);
-    world.Add(sun, Light{static_cast<u32>(LightType::Point), {1.0f, 0.86f, 0.62f}, 32.0f, 40.0f, 0.0f, 0.0f});
+    // The sun: an emissive sphere with a point light (cube shadows) inside; the sphere itself casts no shadow,
+    // otherwise it would block its own light.
+    // It hovers above the orbital plane so that the planets' shadows fall onto the ground.
+    const Entity sun = renderable(node({0, 4.0f, 0}, 1.6f, kNullEntity), sphere, sunMaterial);
+    world.Get<MeshRenderer>(sun)->castShadows = false;
+    Light sunLight{static_cast<u32>(LightType::Point), {1.0f, 0.86f, 0.62f}, 100.0f, 40.0f, 0.0f, 0.0f};
+    sunLight.castShadows = true;
+    world.Add(sun, sunLight);
     m_spinners.push_back({sun, {0, 1, 0}, 0.3f});
     // Key light from above with cascaded shadows onto the ground plane.
     const Entity key = node({0, 0, 0}, 1.0f, kNullEntity);

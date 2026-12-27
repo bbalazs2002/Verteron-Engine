@@ -32,7 +32,7 @@ void SceneSync::ReleaseSlot(u32 slot) {
     m_slotEntity[slot] = kNullEntity;
     // A free slot is uploaded as a transform-only root so that stale data never draws.
     m_transforms[slot] = GpuNodeTransform{{0, 0, 0}, kNoSlot, {0, 0, 0, 1}, {0, 0, 0}, 0};
-    m_renders[slot] = GpuNodeRender{kNoMesh, 0, 0, 0};
+    m_renders[slot] = GpuNodeRender{kNoMesh, 0, 0, 0, 0};
     m_freeSlots.push_back(slot);
     MarkChanged(slot);
 }
@@ -80,7 +80,8 @@ SceneSyncStats SceneSync::Sync() {
         if (mesh != r.mesh) { // presence or primitive changed: draw batches must be rebuilt
             renderDirty = true;
         }
-        r = GpuNodeRender{mesh, renderer != nullptr ? renderer->material : 0, entity.index, entity.generation};
+        const u32 flags = renderer != nullptr && renderer->castShadows ? kRenderCastsShadows : 0u;
+        r = GpuNodeRender{mesh, renderer != nullptr ? renderer->material : 0, entity.index, entity.generation, flags};
         MarkChanged(node.slot);
     };
 

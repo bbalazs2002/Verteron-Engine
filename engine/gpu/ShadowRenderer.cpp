@@ -146,11 +146,14 @@ void ShadowRenderer::SetPlan(const std::vector<ShadowViewRequest>& requests, con
         view.tile[2] = static_cast<f32>(request.tile.size) / atlasSize;
         view.tile[3] = 1.0f / static_cast<f32>(request.tile.size);
         view.lightSlot = light.slot;
-        view.kind = light.type == static_cast<u32>(LightType::Directional) ? 1u : 0u;
+        view.kind = light.type == static_cast<u32>(LightType::Directional) ? 1u
+                    : light.type == static_cast<u32>(LightType::Point)     ? 2u
+                                                                           : 0u;
         view.splitNear = request.splitNear;
         view.splitFar = request.splitFar;
         view.params[0] = light.range;
         view.params[1] = light.cosOuter;
+        view.params[3] = static_cast<f32>(request.cascade);
         m_tiles.push_back(request.tile);
     }
     m_resources.Queue().WriteBuffer(m_views, 0, views.data(), views.size() * sizeof(GpuShadowView));

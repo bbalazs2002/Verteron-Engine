@@ -129,7 +129,8 @@ u32 ShadowAtlasAllocator::FreeArea() const {
 
 ShadowPlanner::ShadowPlanner(const ShadowSettings& settings)
     : m_settings(settings),
-      m_atlas(settings.atlasSize, std::min({settings.spotTileSize, settings.cascadeTileSize, settings.atlasSize})) {
+      m_atlas(settings.atlasSize, std::min({settings.spotTileSize, settings.cascadeTileSize, settings.pointTileSize,
+                                                settings.atlasSize})) {
     m_settings.cascadeCount = std::clamp(m_settings.cascadeCount, 1u, 4u);
 }
 
@@ -150,8 +151,10 @@ void ShadowPlanner::Plan(std::vector<GpuLight>& lights, f32 cameraNear) {
     m_atlas.Reset();
     m_views.clear();
     bool full = false;
-    // Directional lights first: their cascades cover the whole view and matter most.
-    for (const u32 pass : {static_cast<u32>(LightType::Directional), static_cast<u32>(LightType::Spot)}) {
+    // Directional lights first: their cascades cover the whole view and matter most. Point lights last:
+    // they need six tiles.
+    for (const u32 pass : {static_cast<u32>(LightType::Directional), static_cast<u32>(LightType::Spot),
+                           static_cast<u32>(LightType::Point)}) {
         for (u32 index = 0; index < lights.size(); ++index) {
             GpuLight& light = lights[index];
             if (light.type != pass) {
@@ -163,8 +166,11 @@ void ShadowPlanner::Plan(std::vector<GpuLight>& lights, f32 cameraNear) {
                 continue;
             }
             const bool directional = pass == static_cast<u32>(LightType::Directional);
-            const u32 count = directional ? m_settings.cascadeCount : 1;
-            const u32 tileSize = directional ? m_settings.cascadeTileSize : m_settings.spotTileSize;
+            const bool point = pass == static_cast<u32>(LightType::Point);
+            const u32 count = directional ? m_settings.cascadeCount : point ? 6u : 1u;
+            const u32 tileSize = directional ? m_settings.cascadeTileSize
+                                 : point     ? m_settings.pointTileSize
+                                             : m_settings.spotTileSize;
             std::vector<ShadowTile> tiles;
             for (u32 i = 0; i < count; ++i) {
                 if (auto tile = m_atlas.Allocate(tileSize)) {
@@ -181,7 +187,7 @@ void ShadowPlanner::Plan(std::vector<GpuLight>& lights, f32 cameraNear) {
             const std::vector<f32> splits =
                 directional ? CascadeSplits(count, std::max(cameraNear, 0.01f), m_settings.cascadeDistance,
                                             m_settings.cascadeSplitLambda)
-                            : std::vector<f32>{0.0f, 0.0f};
+                            : std::vector<f32>(count + 1, 0.0f);
             light.shadowView = static_cast<u32>(m_views.size());
             light.shadowCount = count;
             for (u32 i = 0; i < count; ++i) {

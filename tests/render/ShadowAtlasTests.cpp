@@ -87,7 +87,7 @@ TEST(ShadowPlanner, AssignsCascadesAndSpotTiles) {
     EXPECT_EQ(lights[2].shadowCount, 4u);
     EXPECT_EQ(lights[0].shadowCount, 1u);
     EXPECT_EQ(lights[0].shadowView, 4u);
-    EXPECT_EQ(lights[1].shadowView, kNoShadow); // point lights: not yet
+    EXPECT_EQ(lights[1].shadowView, kNoShadow); // point lights come last and need six tiles: atlas full
     EXPECT_EQ(lights[3].shadowView, kNoShadow); // shadows disabled
     EXPECT_EQ(lights[4].shadowCount, 1u);
     EXPECT_EQ(lights[5].shadowCount, 1u);
@@ -98,6 +98,29 @@ TEST(ShadowPlanner, AssignsCascadesAndSpotTiles) {
     EXPECT_FLOAT_EQ(planner.Views()[3].splitFar, settings.cascadeDistance);
     for (usize i = 1; i < 4; ++i) {
         EXPECT_FLOAT_EQ(planner.Views()[i].splitNear, planner.Views()[i - 1].splitFar);
+    }
+}
+
+TEST(ShadowPlanner, PointLightsGetSixCubeFaces) {
+    ShadowSettings settings;
+    settings.atlasSize = 2048;
+    settings.pointTileSize = 512;
+    settings.spotTileSize = 1024;
+    ShadowPlanner planner(settings);
+    std::vector<GpuLight> lights = {MakeLight(LightType::Point, true), MakeLight(LightType::Spot, true),
+                                    MakeLight(LightType::Point, true), MakeLight(LightType::Point, true)};
+    planner.Plan(lights, 0.1f);
+    // Spot first (one 1024 quadrant); the other three quadrants hold 12 faces of 512: two point lights.
+    EXPECT_EQ(lights[1].shadowView, 0u);
+    EXPECT_EQ(lights[0].shadowView, 1u);
+    EXPECT_EQ(lights[0].shadowCount, 6u);
+    EXPECT_EQ(lights[2].shadowView, 7u);
+    EXPECT_EQ(lights[3].shadowView, kNoShadow);
+    ASSERT_EQ(planner.Views().size(), 13u);
+    for (u32 face = 0; face < 6; ++face) {
+        EXPECT_EQ(planner.Views()[1 + face].light, 0u);
+        EXPECT_EQ(planner.Views()[1 + face].cascade, face);
+        EXPECT_EQ(planner.Views()[1 + face].tile.size, 512u);
     }
 }
 

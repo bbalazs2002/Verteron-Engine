@@ -1,7 +1,8 @@
 // Computes the view-projection matrix and frustum planes of every shadow view on the GPU, where the light
-// transforms live. Spot: perspective along the light's -Z covering the cone. Cascade: an orthographic box
-// around a bounding sphere of the camera frustum slice (rotation-invariant size), snapped to whole texels
-// so that shadows do not shimmer when the camera moves.
+// transforms live. Spot: perspective along the light's -Z covering the cone. Point: six 90-degree
+// perspective views (cube faces). Cascade: an orthographic box around a bounding sphere of the camera
+// frustum slice (rotation-invariant size), snapped to whole texels so that shadows do not shimmer when the
+// camera moves.
 #include "scene/frame.wgsl"
 #include "shading/shadows.wgsl"
 
@@ -56,6 +57,19 @@ fn main(@builtin(global_invocation_id) id : vec3u) {
         let near = max(range * 0.005, 0.02);
         view_projection = perspective(fov, near, range) * look_at(eye, eye - backward, vec3f(0.0, 1.0, 0.0));
         view.params.z = 2.0 * tan(fov * 0.5) * view.tile.w; // texel size at distance 1
+    } else if (view.kind == SHADOW_POINT) {
+        // Cube face: 90 degrees plus a margin so the PCF taps at face edges stay inside the tile.
+        let eye = light_world[3].xyz;
+        let range = view.params.x;
+        let axis = cube_face_axis(u32(view.params.w));
+        var up = vec3f(0.0, 1.0, 0.0);
+        if (abs(axis.y) > 0.5) {
+            up = vec3f(0.0, 0.0, 1.0);
+        }
+        let fov = 2.0 * atan(1.0 + 4.0 * view.tile.w);
+        let near = max(range * 0.005, 0.02);
+        view_projection = perspective(fov, near, range) * look_at(eye, eye + axis, up);
+        view.params.z = 2.0 * tan(fov * 0.5) * view.tile.w;
     } else {
         // Bounding sphere of the camera frustum slice [split_near, split_far].
         let tx = frame.projection.x;

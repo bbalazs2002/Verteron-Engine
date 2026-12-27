@@ -20,10 +20,10 @@ struct GpuShadowView {
     f32 frustum[24];        // written by the GPU
     f32 tile[4];            // uv offset xy, uv scale, 1 / tile texels
     u32 lightSlot;
-    u32 kind; // 0 = spot, 1 = cascade
+    u32 kind; // 0 = spot, 1 = cascade, 2 = point (cube face)
     f32 splitNear;
     f32 splitFar;
-    f32 params[4]; // range, cos_outer, texel world size (GPU), unused
+    f32 params[4]; // range, cos_outer, texel world size (GPU), cube face (point)
 };
 static_assert(sizeof(GpuShadowView) == 208);
 

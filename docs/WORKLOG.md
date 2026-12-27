@@ -122,7 +122,11 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       from the light node, cascades from a rotation-invariant bounding sphere of the camera frustum slice,
       texel-snapped); culling handles all views in one 2D dispatch (`args[view][batch]`); depth-only pass
       per tile (viewport + scissor); 3x3 hardware-compare PCF clamped to the tile, normal offset +
-      slope bias. Point-light (cube) shadows are not implemented yet
+      slope bias
+- [x] Point-light shadows: six atlas tiles per light (cube faces, 90 degrees plus a PCF margin, computed
+      on the GPU), face chosen by the major axis of the light-to-surface direction; planner priority
+      directional > spot > point. `MeshRenderer::castShadows` (NodeRender flags) keeps e.g. a light's own
+      emissive mesh out of the shadow views
 - [x] First uncaptured WebGPU error is shown on the page and rendering stops (no error flood)
 - [x] Demo animates with a fixed step per frame, so the CI culling check is deterministic
 - [x] Cone step mapping (port of the thesis): `GenerateConemap` CPU reference (tested against brute force

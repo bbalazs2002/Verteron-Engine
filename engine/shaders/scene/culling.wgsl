@@ -38,6 +38,9 @@ fn cull(@builtin(global_invocation_id) id : vec3u) {
         return;
     }
     let slot = renderable[id.x];
+    if (id.y > 0u && (renders[slot].flags & RENDER_CASTS_SHADOWS) == 0u) {
+        return; // not a shadow caster
+    }
     let primitive_id = renders[slot].mesh;
     if (primitive_id >= arrayLength(&primitives)) {
         return;

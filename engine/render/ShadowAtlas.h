@@ -1,7 +1,7 @@
 #pragma once
 
 // Shadow atlas planning (CPU side). One depth texture holds every shadow map as a square tile: a spot
-// light uses one tile, a directional light one tile per cascade. Tiles are allocated with a quadtree
+// light uses one tile, a directional light one tile per cascade, a point light six (cube faces). Tiles are allocated with a quadtree
 // buddy allocator (power-of-two sizes, so freeing merges back into larger tiles without fragmentation).
 
 #include <optional>
@@ -49,6 +49,7 @@ struct ShadowSettings {
     u32 atlasSize = 4096;
     u32 spotTileSize = 1024;
     u32 cascadeTileSize = 1024;
+    u32 pointTileSize = 512;       // per cube face (6 tiles per point light)
     u32 cascadeCount = 4;          // directional lights (1..4)
     f32 cascadeDistance = 60.0f;   // shadows end this far from the camera
     f32 cascadeSplitLambda = 0.75f; // 0 = uniform splits, 1 = logarithmic
@@ -58,7 +59,7 @@ struct ShadowSettings {
 // Matches the CPU-written part of `struct ShadowView` in engine/shaders/shading/shadows.wgsl.
 struct ShadowViewRequest {
     u32 light = 0;
-    u32 cascade = 0; // cascade index for directional lights, 0 for spots
+    u32 cascade = 0; // cascade index for directional lights, cube face (0..5: +X -X +Y -Y +Z -Z) for points
     ShadowTile tile;
     f32 splitNear = 0.0f; // directional: camera distance range of the cascade
     f32 splitFar = 0.0f;
@@ -69,7 +70,7 @@ public:
     explicit ShadowPlanner(const ShadowSettings& settings = {});
 
     // Assigns tiles to the lights that cast shadows and writes each light's shadowView/shadowCount.
-    // Lights that do not fit get no shadow (reported once). Point lights do not cast shadows yet.
+    // Lights that do not fit get no shadow (reported once). Priority: directional, spot, point.
     void Plan(std::vector<GpuLight>& lights, f32 cameraNear);
 
     const std::vector<ShadowViewRequest>& Views() const { return m_views; }
