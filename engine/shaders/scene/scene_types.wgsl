@@ -29,7 +29,8 @@ struct Primitive {
     bounds_radius : f32,
 }
 
-// Per-draw constants of a batch (bind group 3, dynamic offset).
+// Per-draw constants of a (view, batch) pair (bind group 3, dynamic offset).
 struct DrawBatch {
-    instance_base : u32,
+    instance_base : u32, // already includes the view's offset into the visible list
+    view : u32,          // 0 = camera, 1.. = shadow view (index + 1)
 }

@@ -20,6 +20,7 @@ namespace vt {
 namespace {
 
 constexpr wgpu::TextureFormat kDepthFormat = wgpu::TextureFormat::Depth24Plus;
+constexpr f32 kCameraNear = 0.1f;
 
 #if VT_PLATFORM_WEB
 // Shows a message in the page (the HTML shell provides window.verteronShowError).
@@ -69,6 +70,7 @@ void SceneDemoApp::BuildScene(u32 sphere, u32 box) {
         m_materials.Add(MakeMaterial(0xe2e8f0, 0.2f, 16.0f)),
     };
     const u32 moonMaterial = m_materials.Add(MakeMaterial(0x8b95a7, 0.1f, 8.0f));
+    const u32 groundMaterial = m_materials.Add(MakeMaterial(0x273046, 0.15f, 12.0f)); // border token
 
     auto node = [&](glm::vec3 position, f32 scale, Entity parent) {
         const Entity e = world.Create();
@@ -86,11 +88,24 @@ void SceneDemoApp::BuildScene(u32 sphere, u32 box) {
     const Entity sun = renderable(node({0, 0, 0}, 1.6f, kNullEntity), sphere, sunMaterial);
     world.Add(sun, Light{static_cast<u32>(LightType::Point), {1.0f, 0.86f, 0.62f}, 32.0f, 40.0f, 0.0f, 0.0f});
     m_spinners.push_back({sun, {0, 1, 0}, 0.3f});
-    // Faint blue fill light from above so the night sides are not black.
-    const Entity fill = node({0, 0, 0}, 1.0f, kNullEntity);
-    world.Get<LocalTransform>(fill)->rotation = glm::quatLookAt(glm::normalize(glm::vec3(0.3f, -1.0f, -0.4f)),
-                                                                glm::vec3(0, 0, -1));
-    world.Add(fill, Light{static_cast<u32>(LightType::Directional), {0.35f, 0.45f, 0.8f}, 0.25f, 0.0f, 0.0f, 0.0f});
+    // Key light from above with cascaded shadows onto the ground plane.
+    const Entity key = node({0, 0, 0}, 1.0f, kNullEntity);
+    world.Get<LocalTransform>(key)->rotation =
+        glm::quatLookAt(glm::normalize(glm::vec3(0.35f, -1.0f, -0.3f)), glm::vec3(0, 0, -1));
+    Light keyLight{static_cast<u32>(LightType::Directional), {0.85f, 0.9f, 1.0f}, 0.9f, 0.0f, 0.0f, 0.0f};
+    keyLight.castShadows = true;
+    world.Add(key, keyLight);
+    // Spot light (sky blue) with a shadow tile.
+    const Entity spot = node({-6.0f, 5.0f, 3.0f}, 1.0f, kNullEntity);
+    world.Get<LocalTransform>(spot)->rotation =
+        glm::quatLookAt(glm::normalize(glm::vec3(-3.0f, -3.2f, 0.0f) - glm::vec3(-6.0f, 5.0f, 3.0f)),
+                        glm::vec3(0, 1, 0));
+    Light spotLight{static_cast<u32>(LightType::Spot), {0.22f, 0.74f, 0.97f}, 40.0f, 30.0f, 22.0f, 32.0f};
+    spotLight.castShadows = true;
+    world.Add(spot, spotLight);
+    // Ground plane that receives the shadows.
+    const Entity ground = renderable(node({0, -3.4f, -1.0f}, 1.0f, kNullEntity), box, groundMaterial);
+    world.Get<LocalTransform>(ground)->scale = glm::vec3(34.0f, 0.2f, 26.0f);
     // Behind the camera: the culling pass must drop it (checked through the visible-count readback).
     renderable(node({0, 9.0f, 30.0f}, 1.0f, kNullEntity), sphere, planetMaterials[1]);
 
@@ -127,9 +142,10 @@ bool SceneDemoApp::CreateRenderer() {
     m_scene = std::make_unique<GpuScene>(*m_resources, *m_shaders);
     m_meshes = std::make_unique<GpuMeshPool>(*m_resources);
     m_drawQueue = std::make_unique<GpuDrawQueue>(*m_resources, *m_shaders);
-    m_forward = std::make_unique<ForwardRenderer>(*m_resources, *m_shaders, *m_drawQueue, m_shadingModel,
+    m_shadows = std::make_unique<ShadowRenderer>(*m_resources, *m_shaders, *m_drawQueue, m_shadowPlanner.Settings());
+    m_forward = std::make_unique<ForwardRenderer>(*m_resources, *m_shaders, *m_drawQueue, *m_shadows, m_shadingModel,
                                                   m_gpu.SurfaceFormat(), kDepthFormat);
-    if (!m_scene->IsValid() || !m_drawQueue->IsValid() || !m_forward->IsValid()) {
+    if (!m_scene->IsValid() || !m_drawQueue->IsValid() || !m_shadows->IsValid() || !m_forward->IsValid()) {
         return false;
     }
     const MeshUploadResult sphere = m_meshes->AddMesh(CreateUvSphere(0.5f, 40, 20));
@@ -177,24 +193,38 @@ bool SceneDemoApp::Frame(const FrameInfo& frame) {
     default:
         return true; // still initializing
     }
+    if (!m_gpu.FirstError().empty()) {
+        if (!m_failureReported) {
+            m_failureReported = true;
+            ShowPageError("WebGPU error: " + m_gpu.FirstError());
+        }
+        return true; // stop rendering, keep the message visible
+    }
     if (!m_resources && !CreateRenderer()) {
         ShowPageError("Failed to create the renderer (see the browser console for shader errors).");
         return false;
     }
 
-    // Game logic, then the change upload.
-    Animate(static_cast<f32>(frame.timeSeconds));
+    // Game logic, then the change upload. The demo animates with a fixed step per frame (not wall-clock
+    // time) so that a given frame always looks the same: screenshots and the CI check are reproducible.
+    Animate(static_cast<f32>(m_frameIndex) / 60.0f);
     const SceneSyncStats stats = m_sync->Sync();
     const bool lightsChanged = m_lightSync->Sync(*m_sync);
+    if (lightsChanged) {
+        m_shadowPlanner.Plan(m_lightSync->MutableLights(), kCameraNear);
+        m_shadows->SetPlan(m_shadowPlanner.Views(), m_lightSync->Lights());
+    }
     m_scene->Upload(*m_sync);
     m_meshes->Flush();
-    m_drawQueue->Update(*m_sync, *m_scene, *m_meshes, m_frameUniforms);
+    m_drawQueue->Update(*m_sync, *m_scene, *m_meshes, m_frameUniforms, m_shadows->Views(), m_shadows->ViewCount());
+    m_shadows->Update(*m_scene, m_frameUniforms);
     m_forward->Update(m_lightSync->Lights(), lightsChanged, m_materials);
     if (!m_loggedScene) {
         m_loggedScene = true;
-        VT_LOG_INFO("scene: {} nodes, {} levels, {} renderables, {} draw batches, {} lights, shading: {}", stats.nodes,
-                    stats.levels, m_scene->RenderableCount(), m_drawQueue->BatchCount(),
-                    m_lightSync->Lights().size(), m_forward->ShadingModel().Name());
+        VT_LOG_INFO("scene: {} nodes, {} levels, {} renderables, {} draw batches, {} lights, {} shadow views, "
+                    "shading: {}",
+                    stats.nodes, stats.levels, m_scene->RenderableCount(), m_drawQueue->BatchCount(),
+                    m_lightSync->Lights().size(), m_shadows->ViewCount(), m_forward->ShadingModel().Name());
     }
 
     const wgpu::Texture target = m_gpu.AcquireSurfaceTexture();
@@ -205,7 +235,7 @@ bool SceneDemoApp::Frame(const FrameInfo& frame) {
 
     const f32 aspect = static_cast<f32>(m_gpu.Width()) / static_cast<f32>(m_gpu.Height());
     const glm::mat4 view = glm::lookAt(glm::vec3(0, 9.0f, 14.0f), glm::vec3(0, 0, -1.5f), glm::vec3(0, 1, 0));
-    const glm::mat4 projection = glm::perspective(glm::radians(50.0f), aspect, 0.1f, 200.0f);
+    const glm::mat4 projection = glm::perspective(glm::radians(50.0f), aspect, kCameraNear, 200.0f);
     const f32 delta = static_cast<f32>(frame.timeSeconds - m_lastTime);
     m_lastTime = frame.timeSeconds;
     const FrameUniforms uniforms = FrameUniforms::Make(
@@ -217,9 +247,11 @@ bool SceneDemoApp::Frame(const FrameInfo& frame) {
     {
         const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
         m_scene->Propagate(compute);
+        m_shadows->Setup(compute);
         m_drawQueue->Cull(compute);
         compute.End();
     }
+    m_shadows->Render(encoder, *m_drawQueue, *m_meshes);
     if (m_frameIndex == 30) {
         m_drawQueue->RequestVisibleCount(encoder);
     }
@@ -271,6 +303,7 @@ void SceneDemoApp::Shutdown() {
         m_resources->Retire(std::move(m_frameUniforms));
     }
     m_forward.reset();
+    m_shadows.reset();
     m_drawQueue.reset();
     m_meshes.reset();
     m_scene.reset();

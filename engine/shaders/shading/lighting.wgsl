@@ -13,6 +13,10 @@ struct Light {
     range : f32,
     cos_inner : f32,
     cos_outer : f32,
+    casts_shadows : u32,
+    shadow_view : u32,  // first shadow view, 0xFFFFFFFF: none
+    shadow_count : u32,
+    shadow_bias : f32,  // in shadow-map texels
 }
 
 struct Material {

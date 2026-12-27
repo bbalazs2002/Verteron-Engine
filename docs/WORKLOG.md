@@ -112,7 +112,15 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       (positions/directions read from GPU world matrices, so moving lights cost no upload; max 256),
       `ForwardRenderer` (bind groups 1 = lights, 2 = materials), adjugate normal matrix, sRGB output
 - [ ] Light clustering (forward+) once scenes have many lights; HDR target + tone mapping
-- [ ] Shadow atlas (directional + spot)
+- [x] Shadow atlas: one Depth32Float atlas (4096²), quadtree buddy tile allocator, `ShadowPlanner`
+      (directional = up to 4 cascades with practical split scheme, spot = one tile, directional first,
+      graceful "atlas full"); light matrices computed on the GPU (`shadow_setup.wgsl`: spot perspective
+      from the light node, cascades from a rotation-invariant bounding sphere of the camera frustum slice,
+      texel-snapped); culling handles all views in one 2D dispatch (`args[view][batch]`); depth-only pass
+      per tile (viewport + scissor); 3x3 hardware-compare PCF clamped to the tile, normal offset +
+      slope bias. Point-light (cube) shadows are not implemented yet
+- [x] First uncaptured WebGPU error is shown on the page and rendering stops (no error flood)
+- [x] Demo animates with a fixed step per frame, so the CI culling check is deterministic
 - [ ] Cone step mapping (conemap generation compute + relief shading)
 - [ ] Demo scene in the runtime, verified by screenshot
 

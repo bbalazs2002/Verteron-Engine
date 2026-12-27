@@ -69,9 +69,14 @@ void GpuContext::OnAdapter(wgpu::RequestAdapterStatus status, wgpu::Adapter adap
 
     wgpu::DeviceDescriptor descriptor;
     descriptor.label = "Verteron device";
-    descriptor.SetUncapturedErrorCallback([](const wgpu::Device&, wgpu::ErrorType type, wgpu::StringView text) {
-        VT_LOG_ERROR("WebGPU error ({}): {}", static_cast<u32>(type), ToStringView(text));
-    });
+    descriptor.SetUncapturedErrorCallback(
+        [](const wgpu::Device&, wgpu::ErrorType type, wgpu::StringView text, GpuContext* context) {
+            VT_LOG_ERROR("WebGPU error ({}): {}", static_cast<u32>(type), ToStringView(text));
+            if (context->m_firstError.empty()) {
+                context->m_firstError = std::string(ToStringView(text));
+            }
+        },
+        this);
     descriptor.SetDeviceLostCallback(
         wgpu::CallbackMode::AllowSpontaneous,
         [this](const wgpu::Device&, wgpu::DeviceLostReason reason, wgpu::StringView text) {

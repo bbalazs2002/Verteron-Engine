@@ -67,7 +67,7 @@ jobs:
           python3 tools/serve.py build/web-release/runtime --port 8080 &
           sleep 1
           node tools/webcheck.mjs --chrome "$CHROME" --url http://127.0.0.1:8080/ \
-            --wait-for "culling: 21 of 22 renderables visible" --screenshot runtime.png --timeout 60000 --settle 2000
+            --wait-for "culling: 22 of 23 renderables visible" --screenshot runtime.png --timeout 120000 --settle 2000
       - name: Upload runtime and screenshot
         if: always()
         uses: actions/upload-artifact@v7

@@ -16,7 +16,10 @@ struct FrameUniforms {
     glm::vec4 ambient;
     glm::vec4 viewport;
     glm::vec4 time;
+    glm::mat4 inverseView;
+    glm::vec4 projection; // tan(fov_x / 2), tan(fov_y / 2), near, far
 
+    // `projection` must be a perspective projection (glm::perspective with depth 0..1).
     static FrameUniforms Make(const glm::mat4& view, const glm::mat4& projection, glm::vec2 viewportSize,
                               float seconds, float delta, float frameIndex,
                               glm::vec3 ambient = glm::vec3(0.03f)) {
@@ -31,9 +34,15 @@ struct FrameUniforms {
         f.ambient = glm::vec4(ambient, 0.0f);
         f.viewport = {viewportSize.x, viewportSize.y, 1.0f / viewportSize.x, 1.0f / viewportSize.y};
         f.time = {seconds, delta, frameIndex, 0.0f};
+        f.inverseView = glm::inverse(view);
+        // glm::perspectiveRH_ZO: m[0][0] = 1 / (aspect tan), m[1][1] = 1 / tan, m[2][2] = f / (n - f),
+        // m[3][2] = -f n / (f - n).
+        const float nearPlane = projection[3][2] / projection[2][2];
+        const float farPlane = projection[3][2] / (projection[2][2] + 1.0f);
+        f.projection = {1.0f / projection[0][0], 1.0f / projection[1][1], nearPlane, farPlane};
         return f;
     }
 };
-static_assert(sizeof(FrameUniforms) == 288);
+static_assert(sizeof(FrameUniforms) == 368);
 
 } // namespace vt

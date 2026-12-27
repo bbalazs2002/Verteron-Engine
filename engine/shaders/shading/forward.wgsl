@@ -4,6 +4,8 @@
 #include "scene/frame.wgsl"
 #include "scene/scene_types.wgsl"
 #include "shading/lighting.wgsl"
+#define SHADOW_SAMPLING
+#include "shading/shadows.wgsl"
 
 #define BLINN_PHONG 0
 #pragma permutation SHADING_MODEL BLINN_PHONG
@@ -23,6 +25,9 @@ struct PassUniforms {
 @group(0) @binding(3) var<storage, read> visible : array<u32>;
 @group(1) @binding(0) var<uniform> pass_uniforms : PassUniforms;
 @group(1) @binding(1) var<storage, read> lights : array<Light>;
+@group(1) @binding(2) var<storage, read> shadow_views : array<ShadowView>;
+@group(1) @binding(3) var shadow_atlas : texture_depth_2d;
+@group(1) @binding(4) var shadow_compare : sampler_comparison;
 @group(2) @binding(0) var<storage, read> materials : array<Material>;
 @group(3) @binding(0) var<uniform> batch : DrawBatch;
 
@@ -74,7 +79,13 @@ fn fs_main(input : VertexOut) -> @location(0) vec4f {
     var color = surface.material.emission.rgb + shade_ambient(surface, frame.ambient.rgb);
     for (var i = 0u; i < pass_uniforms.light_count; i = i + 1u) {
         let light = lights[i];
-        color = color + shade_light(surface, sample_light(light, world_matrices[light.slot], surface.position));
+        var sample = sample_light(light, world_matrices[light.slot], surface.position);
+        if (light.shadow_count > 0u && any(sample.radiance > vec3f(0.0))) {
+            sample.radiance = sample.radiance *
+                shadow_factor(light.shadow_view, light.shadow_count, frame, surface.position, surface.normal,
+                              sample.direction, light.shadow_bias);
+        }
+        color = color + shade_light(surface, sample);
     }
     // No HDR target yet: clamp, then encode for the (non-sRGB) swap chain.
     return vec4f(linear_to_srgb(clamp(color, vec3f(0.0), vec3f(1.0))), surface.material.diffuse.a);

@@ -39,6 +39,9 @@ public:
     GpuState State() const { return m_state; }
     bool IsReady() const { return m_state == GpuState::Ready; }
     const std::string& FailureReason() const { return m_failureReason; }
+    // The first uncaptured WebGPU error (validation, out of memory), empty if none. Applications stop
+    // rendering and show it: after a validation error every later frame would fail the same way.
+    const std::string& FirstError() const { return m_firstError; }
 
     const wgpu::Device& Device() const { return m_device; }
     const wgpu::Queue& Queue() const { return m_queue; }
@@ -54,6 +57,7 @@ private:
 
     GpuState m_state = GpuState::Uninitialized;
     std::string m_failureReason;
+    std::string m_firstError;
     wgpu::Instance m_instance;
     wgpu::Surface m_surface;
     wgpu::Adapter m_adapter;

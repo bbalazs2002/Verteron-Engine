@@ -28,13 +28,16 @@ public:
     bool IsValid() const { return static_cast<bool>(m_cullPipeline) && static_cast<bool>(m_resetPipeline); }
 
     // Rebuilds batches and bindings as needed. Call after GpuScene::Upload and GpuMeshPool::Flush.
+    // Views: 0 = camera, 1..shadowViewCount = shadow views (frusta in `shadowViews`, written on the GPU).
     void Update(const SceneSync& sync, const GpuScene& scene, const GpuMeshPool& meshes,
-                const wgpu::Buffer& frameUniforms);
-    // Records the reset and culling dispatches (after the transform propagation in the same pass).
+                const wgpu::Buffer& frameUniforms, const wgpu::Buffer& shadowViews, u32 shadowViewCount);
+    // Records the reset and culling dispatches for every view (after transform propagation and shadow
+    // setup in the same pass).
     void Cull(const wgpu::ComputePassEncoder& pass) const;
-    // Issues the batches. The caller has set the pipeline (built with DrawLayout/BatchLayout) and bind
-    // groups 1 and 2.
-    void Draw(const wgpu::RenderPassEncoder& pass, const GpuMeshPool& meshes) const;
+    // Issues the batches of `view`. The caller has set the pipeline (built with DrawLayout/BatchLayout)
+    // and bind groups 1 and 2.
+    void Draw(const wgpu::RenderPassEncoder& pass, const GpuMeshPool& meshes, u32 view = 0) const;
+    u32 ViewCount() const { return m_viewCount; }
 
     // Statistics readback: copies the indirect arguments after culling (call after the compute pass was
     // recorded, at most one request in flight) and later reports the number of visible instances.
@@ -65,6 +68,8 @@ private:
 
     DrawBatches m_batches;
     u32 m_renderableCount = 0;
+    u32 m_viewCount = 1;
+    wgpu::Buffer m_shadowViews; // not owned
     u32 m_meshContentVersion = 0xFFFFFFFFu;
     u32 m_sceneGeneration = 0xFFFFFFFFu;
     u32 m_meshGeneration = 0xFFFFFFFFu;

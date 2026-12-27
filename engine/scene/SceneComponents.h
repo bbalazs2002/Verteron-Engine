@@ -41,6 +41,8 @@ struct Light {
     f32 range = 10.0f;                              // point/spot: distance where the light fades to zero
     f32 innerConeDegrees = 20.0f;                   // spot: full intensity inside
     f32 outerConeDegrees = 30.0f;                   // spot: zero outside
+    bool castShadows = false;                       // directional and spot lights
+    f32 shadowBias = 1.5f;                          // in shadow-map texels (slope-scaled in the shader)
 };
 
 } // namespace vt
@@ -48,6 +50,7 @@ struct Light {
 VT_COMPONENT(vt::LocalTransform, 1, VT_FIELD(position), VT_FIELD(rotation), VT_FIELD(scale));
 VT_COMPONENT(vt::Parent, 1, VT_FIELD(entity));
 VT_COMPONENT(vt::MeshRenderer, 1, VT_FIELD(mesh), VT_FIELD(material));
-VT_COMPONENT(vt::Light, 1, VT_FIELD(type), VT_FIELD(color), VT_FIELD(intensity, vt::Range(0.0f, 1000.0f)),
+VT_COMPONENT(vt::Light, 2, VT_FIELD(type), VT_FIELD(color), VT_FIELD(intensity, vt::Range(0.0f, 1000.0f)),
              VT_FIELD(range, vt::Range(0.0f, 10000.0f)), VT_FIELD(innerConeDegrees, vt::Range(0.0f, 89.0f)),
-             VT_FIELD(outerConeDegrees, vt::Range(0.0f, 89.0f)));
+             VT_FIELD(outerConeDegrees, vt::Range(0.0f, 89.0f)), VT_FIELD(castShadows),
+             VT_FIELD(shadowBias, vt::Range(0.0f, 10.0f)));

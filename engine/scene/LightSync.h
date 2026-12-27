@@ -13,8 +13,9 @@
 namespace vt {
 
 constexpr u32 kMaxLights = 256;
+constexpr u32 kNoShadow = 0xFFFFFFFFu;
 
-// Matches `struct Light` in engine/shaders/shading/lighting.wgsl (32 bytes).
+// Matches `struct Light` in engine/shaders/shading/lighting.wgsl (48 bytes).
 struct GpuLight {
     f32 color[3]; // color * intensity, linear
     u32 type;     // LightType
@@ -22,8 +23,12 @@ struct GpuLight {
     f32 range;
     f32 cosInner;
     f32 cosOuter;
+    u32 castsShadows;  // from the component; the shadow planner fills the two fields below
+    u32 shadowView;    // first shadow view (kNoShadow: unshadowed)
+    u32 shadowCount;   // number of views (cascades)
+    f32 shadowBias;    // depth bias in shadow-map texels
 };
-static_assert(sizeof(GpuLight) == 32);
+static_assert(sizeof(GpuLight) == 48);
 
 class LightSync {
 public:
@@ -33,6 +38,8 @@ public:
     bool Sync(const SceneSync& scene);
 
     const std::vector<GpuLight>& Lights() const { return m_lights; }
+    // For the shadow planner, which fills shadowView/shadowCount after a change.
+    std::vector<GpuLight>& MutableLights() { return m_lights; }
 
 private:
     World& m_world;

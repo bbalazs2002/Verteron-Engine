@@ -1,11 +1,13 @@
 #pragma once
 
-// Forward scene pass: draws the draw queue's batches with the selected shading model, the scene lights
-// and the material table. Owns the pass (group 1) and material (group 2) resources.
+// Forward scene pass: draws the draw queue's camera batches with the selected shading model, the scene
+// lights, their shadows and the material table. Owns the pass (group 1: uniforms, lights, shadow views,
+// shadow atlas, compare sampler) and material (group 2) resources.
 
 #include <webgpu/webgpu_cpp.h>
 
 #include "gpu/GpuDrawQueue.h"
+#include "gpu/ShadowRenderer.h"
 #include "render/MaterialTable.h"
 #include "render/ShadingModel.h"
 #include "scene/LightSync.h"
@@ -15,7 +17,7 @@ namespace vt {
 class ForwardRenderer {
 public:
     ForwardRenderer(GpuResources& resources, ShaderCompiler& shaders, const GpuDrawQueue& drawQueue,
-                    const IShadingModel& shadingModel, wgpu::TextureFormat colorFormat,
+                    const ShadowRenderer& shadows, const IShadingModel& shadingModel, wgpu::TextureFormat colorFormat,
                     wgpu::TextureFormat depthFormat);
     ~ForwardRenderer();
     VT_NON_MOVABLE(ForwardRenderer);
@@ -31,6 +33,8 @@ private:
     void EnsureBuffer(wgpu::Buffer& buffer, u64& capacity, u64 required, const char* label);
 
     GpuResources& m_resources;
+    const ShadowRenderer& m_shadows;
+    u32 m_shadowGeneration = 0xFFFFFFFFu;
     const IShadingModel& m_shadingModel;
     wgpu::BindGroupLayout m_passLayout;
     wgpu::BindGroupLayout m_materialLayout;

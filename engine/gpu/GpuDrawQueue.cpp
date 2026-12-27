@@ -48,7 +48,8 @@ GpuDrawQueue::GpuDrawQueue(GpuResources& resources, ShaderCompiler& shaders) : m
                                  BufferEntry(4, S::Compute, B::ReadOnlyStorage),
                                  BufferEntry(5, S::Compute, B::ReadOnlyStorage),
                                  BufferEntry(6, S::Compute, B::ReadOnlyStorage), BufferEntry(7, S::Compute, B::Storage),
-                                 BufferEntry(8, S::Compute, B::Storage)});
+                                 BufferEntry(8, S::Compute, B::Storage),
+                                 BufferEntry(9, S::Compute, B::ReadOnlyStorage)});
     m_drawLayout = CreateLayout(device, "scene draw",
                                 {BufferEntry(0, S::Vertex | S::Fragment, B::Uniform),
                                  BufferEntry(1, S::Vertex | S::Fragment, B::ReadOnlyStorage),
@@ -159,21 +160,22 @@ void GpuDrawQueue::RebuildBatches(const SceneSync& sync, const GpuMeshPool& mesh
         m_primitiveDraw = CreateBuffer("primitive draw table", m_primitiveDrawCapacity, U::Storage);
         m_bindingsDirty = true;
     }
-    const u64 argsBytes = std::max<u64>(batches.size(), 1) * 20;
+    const u64 views = m_viewCount;
+    const u64 argsBytes = std::max<u64>(batches.size(), 1) * views * 20;
     if (argsBytes > m_drawArgsCapacity) {
         m_drawArgsCapacity = Grow(argsBytes, 1280);
         m_resources.Retire(std::move(m_drawArgs));
         m_drawArgs = CreateBuffer("indirect draw args", m_drawArgsCapacity, U::Storage | U::Indirect | U::CopySrc);
         m_bindingsDirty = true;
     }
-    const u64 visibleBytes = std::max<u64>(m_batches.InstanceCapacity(), 1) * 4;
+    const u64 visibleBytes = std::max<u64>(m_batches.InstanceCapacity(), 1) * views * 4;
     if (visibleBytes > m_visibleCapacity) {
         m_visibleCapacity = Grow(visibleBytes, 1024);
         m_resources.Retire(std::move(m_visible));
         m_visible = CreateBuffer("visible instances", m_visibleCapacity, U::Storage);
         m_bindingsDirty = true;
     }
-    const u64 batchBytes = std::max<u64>(batches.size(), 1) * kBatchStride;
+    const u64 batchBytes = std::max<u64>(batches.size(), 1) * views * kBatchStride;
     if (batchBytes > m_batchUniformCapacity) {
         m_batchUniformCapacity = Grow(batchBytes, 16 * kBatchStride);
         m_resources.Retire(std::move(m_batchUniforms));
@@ -182,19 +184,24 @@ void GpuDrawQueue::RebuildBatches(const SceneSync& sync, const GpuMeshPool& mesh
     }
 
     std::vector<u32> primitiveDraw(static_cast<usize>(meshes.PrimitiveCount()) * 2, 0);
-    std::vector<u32> args(batches.size() * 5, 0);
-    std::vector<u32> batchUniforms(batches.size() * (kBatchStride / 4), 0);
+    std::vector<u32> args(batches.size() * views * 5, 0);
+    std::vector<u32> batchUniforms(batches.size() * views * (kBatchStride / 4), 0);
+    const u32 capacity = m_batches.InstanceCapacity();
     for (u32 b = 0; b < batches.size(); ++b) {
         const DrawBatch& batch = batches[b];
         const GpuPrimitive& primitive = meshes.Primitive(batch.primitive);
         primitiveDraw[batch.primitive * 2] = b;
         primitiveDraw[batch.primitive * 2 + 1] = batch.instanceBase;
-        args[b * 5 + 0] = primitive.indexCount;
-        args[b * 5 + 1] = 0; // instanceCount: written by the culling pass
-        args[b * 5 + 2] = primitive.firstIndex;
-        args[b * 5 + 3] = static_cast<u32>(primitive.baseVertex);
-        args[b * 5 + 4] = 0; // firstInstance must be 0 without the indirect-first-instance feature
-        batchUniforms[b * (kBatchStride / 4)] = batch.instanceBase;
+        for (u32 view = 0; view < views; ++view) {
+            const usize entry = static_cast<usize>(view) * batches.size() + b;
+            args[entry * 5 + 0] = primitive.indexCount;
+            args[entry * 5 + 1] = 0; // instanceCount: written by the culling pass
+            args[entry * 5 + 2] = primitive.firstIndex;
+            args[entry * 5 + 3] = static_cast<u32>(primitive.baseVertex);
+            args[entry * 5 + 4] = 0; // firstInstance must be 0 without the indirect-first-instance feature
+            batchUniforms[entry * (kBatchStride / 4)] = view * capacity + batch.instanceBase;
+            batchUniforms[entry * (kBatchStride / 4) + 1] = view;
+        }
     }
     if (!primitiveDraw.empty()) {
         queue.WriteBuffer(m_primitiveDraw, 0, primitiveDraw.data(), primitiveDraw.size() * 4);
@@ -204,17 +211,25 @@ void GpuDrawQueue::RebuildBatches(const SceneSync& sync, const GpuMeshPool& mesh
         queue.WriteBuffer(m_batchUniforms, 0, batchUniforms.data(), batchUniforms.size() * 4);
     }
     m_renderableCount = static_cast<u32>(sync.RenderableSlots().size());
-    const u32 params[4] = {m_renderableCount, static_cast<u32>(batches.size()), 0, 0};
+    const u32 params[4] = {m_renderableCount, static_cast<u32>(batches.size()), m_viewCount, capacity};
     queue.WriteBuffer(m_params, 0, params, sizeof(params));
 }
 
 void GpuDrawQueue::Update(const SceneSync& sync, const GpuScene& scene, const GpuMeshPool& meshes,
-                          const wgpu::Buffer& frameUniforms) {
+                          const wgpu::Buffer& frameUniforms, const wgpu::Buffer& shadowViews, u32 shadowViewCount) {
     if (!IsValid()) {
         return;
     }
+    const u32 viewCount = 1 + shadowViewCount;
+    const bool viewsChanged = viewCount != m_viewCount;
+    m_viewCount = viewCount;
+    if (shadowViews.Get() != m_shadowViews.Get()) {
+        m_shadowViews = shadowViews;
+        m_bindingsDirty = true;
+    }
     // Draw ranges are baked into the indirect arguments, so any mesh add/remove rebuilds the batches.
-    if (sync.RenderablesChanged() || meshes.ContentVersion() != m_meshContentVersion || !m_drawArgs) {
+    if (sync.RenderablesChanged() || meshes.ContentVersion() != m_meshContentVersion || !m_drawArgs ||
+        viewsChanged) {
         RebuildBatches(sync, meshes);
         m_meshContentVersion = meshes.ContentVersion();
     }
@@ -235,6 +250,7 @@ void GpuDrawQueue::Update(const SceneSync& sync, const GpuScene& scene, const Gp
         {.binding = 6, .buffer = m_primitiveDraw},
         {.binding = 7, .buffer = m_drawArgs},
         {.binding = 8, .buffer = m_visible},
+        {.binding = 9, .buffer = m_shadowViews},
     };
     wgpu::BindGroupDescriptor cull;
     cull.label = "culling";
@@ -275,22 +291,23 @@ void GpuDrawQueue::Cull(const wgpu::ComputePassEncoder& pass) const {
     }
     pass.SetBindGroup(0, m_cullGroup);
     pass.SetPipeline(m_resetPipeline);
-    pass.DispatchWorkgroups((BatchCount() + kWorkgroupSize - 1) / kWorkgroupSize);
+    pass.DispatchWorkgroups((BatchCount() + kWorkgroupSize - 1) / kWorkgroupSize, m_viewCount);
     pass.SetPipeline(m_cullPipeline);
-    pass.DispatchWorkgroups((m_renderableCount + kWorkgroupSize - 1) / kWorkgroupSize);
+    pass.DispatchWorkgroups((m_renderableCount + kWorkgroupSize - 1) / kWorkgroupSize, m_viewCount);
 }
 
-void GpuDrawQueue::Draw(const wgpu::RenderPassEncoder& pass, const GpuMeshPool& meshes) const {
-    if (!IsValid() || !m_drawGroup || m_batches.Batches().empty()) {
+void GpuDrawQueue::Draw(const wgpu::RenderPassEncoder& pass, const GpuMeshPool& meshes, u32 view) const {
+    if (!IsValid() || !m_drawGroup || m_batches.Batches().empty() || view >= m_viewCount) {
         return;
     }
     pass.SetBindGroup(0, m_drawGroup); // groups 1 (pass) and 2 (material) are set by the caller
     pass.SetVertexBuffer(0, meshes.Vertices());
     pass.SetIndexBuffer(meshes.Indices(), wgpu::IndexFormat::Uint32);
     for (u32 b = 0; b < BatchCount(); ++b) {
-        const u32 offset = b * kBatchStride;
+        const u32 entry = view * BatchCount() + b;
+        const u32 offset = entry * kBatchStride;
         pass.SetBindGroup(3, m_batchGroup, 1, &offset);
-        pass.DrawIndexedIndirect(m_drawArgs, u64{b} * 20);
+        pass.DrawIndexedIndirect(m_drawArgs, u64{entry} * 20);
     }
 }
 

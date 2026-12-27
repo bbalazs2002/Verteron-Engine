@@ -26,7 +26,11 @@ bool LightSync::Sync(const SceneSync& scene) {
                                          slot,
                                          std::max(light.range, 1e-3f),
                                          std::cos(inner * degreesToRadians),
-                                         std::cos(outer * degreesToRadians)});
+                                         std::cos(outer * degreesToRadians),
+                                         light.castShadows ? 1u : 0u,
+                                         kNoShadow,
+                                         0,
+                                         light.shadowBias});
         });
     if (m_scratch.size() > kMaxLights) {
         if (!m_warnedOverflow) {
@@ -34,6 +38,13 @@ bool LightSync::Sync(const SceneSync& scene) {
             VT_LOG_WARN("lights: {} lights in the scene, only the first {} are used", m_scratch.size(), kMaxLights);
         }
         m_scratch.resize(kMaxLights);
+    }
+    // The shadow fields are owned by the shadow planner: carry them over so they do not count as a change.
+    if (m_scratch.size() == m_lights.size()) {
+        for (usize i = 0; i < m_scratch.size(); ++i) {
+            m_scratch[i].shadowView = m_lights[i].shadowView;
+            m_scratch[i].shadowCount = m_lights[i].shadowCount;
+        }
     }
     const bool changed = m_scratch.size() != m_lights.size() ||
                          std::memcmp(m_scratch.data(), m_lights.data(), m_scratch.size() * sizeof(GpuLight)) != 0;

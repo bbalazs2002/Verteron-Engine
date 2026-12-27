@@ -45,3 +45,22 @@ TEST(Frustum, ClassifiesSpheres) {
 
 } // namespace
 } // namespace vt
+
+#include "render/FrameUniforms.h"
+
+namespace vt {
+namespace {
+
+TEST(FrameUniforms, RecoversProjectionParameters) {
+    const glm::mat4 view = glm::lookAt(glm::vec3(1, 2, 3), glm::vec3(0), glm::vec3(0, 1, 0));
+    const glm::mat4 projection = glm::perspective(glm::radians(60.0f), 2.0f, 0.25f, 300.0f);
+    const FrameUniforms f = FrameUniforms::Make(view, projection, {800, 400}, 0, 0, 0);
+    EXPECT_NEAR(f.projection.y, std::tan(glm::radians(30.0f)), 1e-5f);
+    EXPECT_NEAR(f.projection.x, 2.0f * std::tan(glm::radians(30.0f)), 1e-5f);
+    EXPECT_NEAR(f.projection.z, 0.25f, 1e-4f);
+    EXPECT_NEAR(f.projection.w, 300.0f, 0.05f);
+    EXPECT_NEAR(f.cameraPosition.z, 3.0f, 1e-5f);
+}
+
+} // namespace
+} // namespace vt

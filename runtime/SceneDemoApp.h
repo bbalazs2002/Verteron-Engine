@@ -2,7 +2,8 @@
 
 // M2 demo: an animated scene hierarchy (orbiting pivots, planets, moons) kept in the ECS, synchronized
 // to the GPU scene as deltas; world matrices, culling and indirect draws on the GPU; Blinn-Phong forward
-// shading with a point light (the sun) and a directional fill light.
+// shading with a point light (the sun), a directional key light with cascaded shadows and a spot light
+// with a shadow tile, over a ground plane that receives the shadows.
 
 #include <memory>
 #include <vector>
@@ -18,9 +19,11 @@
 #include "gpu/GpuResources.h"
 #include "gpu/GpuScene.h"
 #include "gpu/ShaderCompiler.h"
+#include "gpu/ShadowRenderer.h"
 #include "platform/Application.h"
 #include "render/MaterialTable.h"
 #include "render/ShadingModel.h"
+#include "render/ShadowAtlas.h"
 #include "scene/LightSync.h"
 #include "scene/SceneSync.h"
 #include "shader/EmbeddedShaders.h"
@@ -61,7 +64,9 @@ private:
     std::unique_ptr<GpuScene> m_scene;
     std::unique_ptr<GpuMeshPool> m_meshes;
     std::unique_ptr<GpuDrawQueue> m_drawQueue;
+    std::unique_ptr<ShadowRenderer> m_shadows;
     std::unique_ptr<ForwardRenderer> m_forward;
+    ShadowPlanner m_shadowPlanner;
     wgpu::Buffer m_frameUniforms;
     wgpu::Texture m_depth;
     u32 m_depthWidth = 0;
