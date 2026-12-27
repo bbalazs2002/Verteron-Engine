@@ -18,6 +18,7 @@ add_library(vt_core STATIC
     asset/AssetDatabase.cpp
     core/Guid.cpp
     core/memory/MemoryStats.cpp
+    core/memory/RangeAllocator.cpp
     core/serialization/Json.cpp
     serialization/FieldSerializer.cpp
     shader/ShaderPreprocessor.cpp
@@ -44,7 +45,7 @@ vt_target_warnings(vt_platform)
 
 # vt_gpu: WebGPU backend (web: emdawnwebgpu; native: Dawn, optional).
 if(VT_GPU_ENABLED)
-    add_library(vt_gpu STATIC gpu/GpuContext.cpp)
+    add_library(vt_gpu STATIC gpu/GpuContext.cpp gpu/GpuResources.cpp)
     add_library(vt::gpu ALIAS vt_gpu)
     target_link_libraries(vt_gpu PUBLIC vt_core)
     if(EMSCRIPTEN)

@@ -84,7 +84,11 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       warning); `#error/#warning`; circular-include detection; source map (`MapLine`); 10 tests
 - [x] Headless browser verification: Chrome headless shell + SwiftShader WebGPU, `tools/webcheck.mjs`
       (DevTools protocol: console, exceptions, wait-for text, screenshot); also in CI (web job)
-- [ ] Deferred GPU destruction queue (`OnSubmittedWorkDone`), GPU buffer suballocator, upload ring
+- [x] `RangeAllocator` (best fit, coalescing, aligned, growable; fragmentation metric),
+      `DeferredReleaseQueue` (serial-tagged releases), `GpuResources` (submission serials via
+      `OnSubmittedWorkDone`, explicit `Destroy()` of retired buffers/textures), `GpuBufferArena` (one big
+      buffer, suballocated, grows by GPU copy, generation counter for bind-group rebuilds)
+- [ ] Upload path: per-frame staging ring (only if `queue.writeBuffer` proves too slow; measure first)
 - [ ] GPU scene: components, object/transform buffers, delta upload, transform propagation (compute)
 - [ ] Mesh pool (shared vertex/index buffers) + OBJ upload
 - [ ] Compute frustum culling -> indirect draws; Hi-Z occlusion

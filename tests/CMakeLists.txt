@@ -9,6 +9,7 @@ add_executable(tests_core
     asset/AssetStoreTests.cpp
     core/JsonTests.cpp
     core/MemoryStatsTests.cpp
+    core/RangeAllocatorTests.cpp
     serialization/FieldSerializerTests.cpp
     asset/AssetDatabaseTests.cpp
     shader/ShaderPreprocessorTests.cpp
