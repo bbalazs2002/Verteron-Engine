@@ -19,7 +19,11 @@ fn cotangent_frame(normal : vec3f, dp_dx : vec3f, dp_dy : vec3f, duv_dx : vec2f,
     let dp1perp = cross(normal, dp_dx);
     let t = dp2perp * duv_dx.x + dp1perp * duv_dy.x;
     let b = dp2perp * duv_dx.y + dp1perp * duv_dy.y;
-    let scale = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
+    // The construction is scaled by det = dot(normal, cross(dp_dx, dp_dy)), whose sign depends on the
+    // screen y convention (up in OpenGL, down in WebGPU); normalizing by the length alone would flip
+    // T and B (and so invert the relief) under one of them. Keep the sign of det explicitly.
+    let orientation = select(-1.0, 1.0, dot(normal, cross(dp_dx, dp_dy)) >= 0.0);
+    let scale = orientation * inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
     return mat3x3f(t * scale, b * scale, normal);
 }
 

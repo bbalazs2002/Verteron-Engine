@@ -154,3 +154,23 @@ Style: `WindowRounding 0`, `ChildRounding 6`, `FrameRounding 4` (buttons via a `
 - Accessibility: text/background pairs meet WCAG AA (text on bg ≈ 17:1, text-muted on surface ≈ 7:1,
   text-dim on surface ≈ 3.6:1, so text-dim is only for labels and non-essential text); focus is always
   visible (2 px particle-hover outline).
+
+## 5. Logos
+
+The logo files live in [logos/](logos/) (by the project owner) and are the single source: build steps
+copy them, nobody redraws them.
+
+| File | Use |
+| --- | --- |
+| `verteron-logo-dark.svg` | Full logo (mark + wordmark, white text) on dark backgrounds: website hero title, error pages, about dialogs |
+| `verteron-logo-light.svg` | Full logo with dark text for light backgrounds (print, light-themed pages) |
+| `verteron-mark.svg` | Symbol only, for small brand slots next to a text label: editor title bar (20 px), compact headers |
+| `verteron-icon.svg` | Framed symbol: favicon of every web surface, app icon |
+| `verteron-mark-1024.png` | Raster mark for places that need a bitmap (social previews, store listings, native icon generation) |
+| `*-animated.svg` | Intro animation (CSS keyframes, about 4 s) followed by an endless idle loop (glow, hover, particles; disabled under `prefers-reduced-motion`): reserved for loading screens (runtime and editor start-up) |
+
+Current uses: favicon (`verteron-icon.svg`) in the runtime shell and in both mockups; the runtime
+shell's error page shows `verteron-logo-dark.svg` (both copied into `brand/` next to `index.html` by
+`runtime/CMakeLists.txt`); the landing hero title is `verteron-logo-dark.svg`; the editor mockup's brand
+slot is `verteron-mark.svg` + "VERTERON". The ImGui editor (M3) rasterizes `verteron-mark.svg` for its
+title bar.

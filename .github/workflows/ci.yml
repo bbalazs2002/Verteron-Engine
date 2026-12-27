@@ -75,4 +75,5 @@ jobs:
           name: verteron-runtime-web
           path: |
             build/web-release/runtime/index.*
+            build/web-release/runtime/brand/
             runtime.png

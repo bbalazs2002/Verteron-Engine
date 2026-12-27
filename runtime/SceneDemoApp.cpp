@@ -66,7 +66,10 @@ std::vector<f32> BrickHeights(u32 size) {
             const f32 fv = v - row;
             const f32 edge = std::min(std::min(fu, 1.0f - fu) * 2.0f, std::min(fv, 1.0f - fv)); // to the mortar
             const f32 bevel = std::clamp((edge - 0.03f) / 0.08f, 0.0f, 1.0f);
-            const f32 noise = 0.03f * std::sin(static_cast<f32>(x) * 0.71f) * std::sin(static_cast<f32>(y) * 0.53f);
+            // Gentle, low-frequency unevenness of the brick faces (periods of 1/2 and 1/3 tile).
+            const f32 tau = 6.2831853f;
+            const f32 noise = 0.04f * std::sin((static_cast<f32>(x) / static_cast<f32>(size) * 2.0f + row * 0.37f) * tau) *
+                              std::sin((static_cast<f32>(y) / static_cast<f32>(size) * 3.0f) * tau);
             heights[static_cast<usize>(y) * size + x] = std::clamp(0.1f + 0.8f * bevel + noise * bevel, 0.0f, 1.0f);
         }
     }

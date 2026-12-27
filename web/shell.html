@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Verteron Engine</title>
+  <link rel="icon" type="image/svg+xml" href="brand/verteron-icon.svg">
   <style>
     /* Verteron design tokens (docs/design/VisualDesign.md). Fonts fall back to system fonts here:
        the shell must not wait for web fonts before showing loading or error states. */
@@ -37,9 +38,7 @@
     #error .box { max-width: 680px; padding: 22px 26px; border: 1px solid var(--verteron-border);
                   border-top: 2px solid var(--verteron-err); border-radius: 8px; background: var(--verteron-surface);
                   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
-    #error .brand { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px;
-                    color: var(--verteron-beam-hover); font-weight: 700; font-size: 12px; letter-spacing: 0.06em; }
-    #error .brand::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--verteron-beam); }
+    #error .brand { display: block; height: 40px; width: auto; margin-bottom: 14px; }
     #error h1 { margin: 0 0 10px; font-size: 20px; letter-spacing: -0.01em; color: var(--verteron-text); }
     #error p { color: var(--verteron-text-muted); }
     #error code { padding: 1px 6px; border-radius: 4px; border: 1px solid var(--verteron-border);
@@ -54,7 +53,7 @@
   <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
   <div id="status">Loading…</div>
   <div id="error"><div class="box" role="alert">
-    <div class="brand">VERTERON</div>
+    <img class="brand" src="brand/verteron-logo-dark.svg" alt="Verteron Engine">
     <h1 id="error-title">WebGPU is not available</h1>
     <div id="error-body"></div>
   </div></div>
@@ -76,9 +75,12 @@
     }
 
     // Any uncaught error stops the frame loop, so it is shown as a fatal error instead of a frozen canvas.
+    // An environment problem (no WebGPU, no isolation) is the root cause of whatever fails afterwards, so a
+    // later crash of main() must not replace its explanation.
     var fatalShown = false;
+    var environmentFailed = false;
     function showFatal(error) {
-      if (fatalShown) return;
+      if (fatalShown || environmentFailed) return;
       fatalShown = true;
       var message = (error && error.message) ? error.message : String(error);
       var details = '<p><code>' + escapeHtml(message) + '</code></p>';
@@ -111,12 +113,14 @@
 
     (async function checkEnvironment() {
       if (!window.crossOriginIsolated) {
+        environmentFailed = true;
         verteronShowError('The page is not cross-origin isolated',
           '<p>The server must send <code>Cross-Origin-Opener-Policy: same-origin</code> and ' +
           '<code>Cross-Origin-Embedder-Policy: require-corp</code> (needed for threads).</p>');
         return false;
       }
       if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) {
+        environmentFailed = true;
         verteronShowError('WebGPU is not available', webGpuHelpHtml());
         return false;
       }

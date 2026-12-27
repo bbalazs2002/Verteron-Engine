@@ -80,8 +80,10 @@
   letter-spacing: -0.03em;
 }
 
-.verteron-hero__title span {
-  color: var(--verteron-beam);
+.verteron-hero__logo {
+  display: block;
+  width: min(100%, 30rem);
+  height: auto;
 }
 
 .verteron-hero__lead {

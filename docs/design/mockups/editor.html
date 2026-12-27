@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Verteron Engine Editor</title>
+  <link rel="icon" type="image/svg+xml" href="../logos/verteron-icon.svg" />
   <style>
     :root {
       --verteron-bg: #0b0d12;
@@ -94,12 +95,10 @@
       white-space: nowrap;
     }
 
-    .brand__pip {
-      width: 10px;
-      height: 10px;
-      border-radius: 2px;
-      background: var(--verteron-beam);
-      box-shadow: 0 0 12px rgba(245, 158, 11, 0.75);
+    .brand__mark {
+      width: 20px;
+      height: 20px;
+      display: block;
     }
 
     .tool-btn {
@@ -451,7 +450,7 @@
   <div class="editor">
     <header class="topbar">
       <div class="topbar__group">
-        <div class="brand"><span class="brand__pip"></span>VERTERON</div>
+        <div class="brand"><img class="brand__mark" src="../logos/verteron-mark.svg" alt="" />VERTERON</div>
         <button class="tool-btn" type="button">File</button>
         <button class="tool-btn" type="button">Edit</button>
         <button class="tool-btn is-active" type="button" data-gizmo="select">Select</button>

@@ -207,6 +207,15 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - Cone step mapping ported; the shader embedder now emits `unsigned char` arrays (non-ASCII bytes in a
   shader comment broke the build).
 
+- Relief fix (user report: mortar looked raised): the derivative-based cotangent frame lost the sign of
+  `dot(N, cross(dpdx, dpdy))`, which flips between OpenGL (y up) and WebGPU (y down) screen space, so T
+  and B were negated and the relief was inverted. Brick height noise made low-frequency.
+- Logos (`docs/design/logos/`, by the user) in use: favicons, landing hero title, editor mockup brand,
+  runtime error page (`brand/` copied next to `index.html`); usage table in VisualDesign.md section 5;
+  animated variants are reserved for loading screens.
+- Shell fix: when the environment check fails (no WebGPU / no isolation) the crash of `main()` that
+  follows no longer replaces the explanation.
+
 ## Next steps
 
 1. Browser check procedure: `python3 tools/serve.py build/web-release/runtime --port 8080` on the server; on

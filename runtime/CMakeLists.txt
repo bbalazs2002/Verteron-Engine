@@ -19,4 +19,12 @@ if(EMSCRIPTEN)
         $<$<CONFIG:Release>:-O3>
         $<$<CONFIG:Release>:-flto>)
     set_property(TARGET verteron_runtime APPEND PROPERTY LINK_DEPENDS "${PROJECT_SOURCE_DIR}/web/shell.html")
+    # Brand files used by the shell (favicon, error page logo); single source: docs/design/logos.
+    set(VT_BRAND_DIR "${PROJECT_SOURCE_DIR}/docs/design/logos")
+    add_custom_command(TARGET verteron_runtime POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:verteron_runtime>/brand"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${VT_BRAND_DIR}/verteron-icon.svg" "${VT_BRAND_DIR}/verteron-logo-dark.svg"
+                "$<TARGET_FILE_DIR:verteron_runtime>/brand/"
+        VERBATIM)
 endif()
