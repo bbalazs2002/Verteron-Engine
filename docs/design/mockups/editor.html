@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verteron Engine Editor</title>
+  <style>
+    :root {
+      --verteron-bg: #0b0d12;
+      --verteron-surface: #121620;
+      --verteron-elevated: #1a2030;
+      --verteron-border: #273046;
+      --verteron-border-beam: rgba(245, 158, 11, 0.36);
+
+      --verteron-text: #f1f5f9;
+      --verteron-text-muted: #9aa6bd;
+      --verteron-text-dim: #64708a;
+
+      --verteron-beam: #f59e0b;
+      --verteron-beam-hover: #fbbf24;
+      --verteron-beam-soft: rgba(245, 158, 11, 0.16);
+      --verteron-particle: #7c6cf0;
+      --verteron-particle-hover: #9a8df7;
+      --verteron-accent-sky: #38bdf8;
+
+      --verteron-ok: #10b981;
+      --verteron-warn: #eab308;
+      --verteron-err: #ef4444;
+
+      --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+
+      --topbar-h: 44px;
+      --statusbar-h: 26px;
+      --left-w: 260px;
+      --right-w: 310px;
+      --bottom-h: 220px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--verteron-bg);
+      color: var(--verteron-text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      user-select: none;
+    }
+
+    .editor {
+      display: grid;
+      grid-template-rows: var(--topbar-h) minmax(0, 1fr) var(--statusbar-h);
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* Felső sáv */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 10px;
+      background:
+        linear-gradient(90deg, rgba(245, 158, 11, 0.08), transparent 38%),
+        var(--verteron-surface);
+      border-bottom: 1px solid var(--verteron-border-beam);
+      min-width: 0;
+    }
+
+    .topbar__group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--verteron-beam-hover);
+      padding-right: 10px;
+      border-right: 1px solid var(--verteron-border);
+      white-space: nowrap;
+    }
+
+    .brand__pip {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      background: var(--verteron-beam);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.75);
+    }
+
+    .tool-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--verteron-border);
+      background: var(--verteron-elevated);
+      color: var(--verteron-text);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--verteron-beam);
+    }
+
+    .tool-btn.is-active {
+      border-color: var(--verteron-beam);
+      background: var(--verteron-beam-soft);
+      color: var(--verteron-beam-hover);
+    }
+
+    .tool-btn--play {
+      background: var(--verteron-beam);
+      border-color: var(--verteron-beam);
+      color: var(--verteron-bg);
+      font-weight: 700;
+    }
+
+    .tool-btn--play:hover {
+      background: var(--verteron-beam-hover);
+    }
+
+    /* Fő dokkolt munkaterület */
+    .workspace {
+      display: grid;
+      grid-template-columns: var(--left-w) 4px minmax(0, 1fr) 4px var(--right-w);
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .resizer-v {
+      background: transparent;
+      cursor: col-resize;
+      position: relative;
+    }
+
+    .resizer-v:hover, .resizer-v.is-dragging {
+      background: var(--verteron-beam);
+    }
+
+    .resizer-h {
+      height: 4px;
+      background: transparent;
+      cursor: row-resize;
+      flex: 0 0 4px;
+    }
+
+    .resizer-h:hover, .resizer-h.is-dragging {
+      background: var(--verteron-beam);
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--verteron-surface);
+      overflow: hidden;
+    }
+
+    .panel__tabs {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 32px;
+      padding: 0 6px;
+      background: var(--verteron-bg);
+      border-bottom: 1px solid var(--verteron-border);
+      flex: 0 0 auto;
+      overflow: hidden;
+    }
+
+    .tab {
+      height: 26px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 5px 5px 0 0;
+      background: transparent;
+      color: var(--verteron-text-muted);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tab.is-active {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.14), var(--verteron-surface) 80%);
+      color: var(--verteron-beam-hover);
+      border-top: 2px solid var(--verteron-beam);
+    }
+
+    .panel__body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      padding: 8px;
+    }
+
+    /* Bal oszlop */
+    .left-stack {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .left-top {
+      flex: 1 1 62%;
+      min-height: 110px;
+    }
+
+    .left-bottom {
+      flex: 1 1 38%;
+      min-height: 90px;
+    }
+
+    .tree-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      color: var(--verteron-text-muted);
+    }
+
+    .tree-item:hover {
+      background: var(--verteron-elevated);
+      color: var(--verteron-text);
+    }
+
+    .tree-item.is-selected {
+      background: var(--verteron-beam-soft);
+      color: var(--verteron-text);
+      outline: 1px solid rgba(245, 158, 11, 0.55);
+    }
+
+    .tree-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--verteron-beam);
+    }
+
+    .tree-tag--compute {
+      color: var(--verteron-particle-hover);
+    }
+
+    /* Középső oszlop */
+    .center-stack {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .viewport-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 160px;
+      background:
+        radial-gradient(ellipse 68% 52% at 32% 68%, rgba(245, 158, 11, 0.16), transparent 65%),
+        radial-gradient(ellipse 52% 44% at 78% 24%, rgba(124, 108, 240, 0.14), transparent 70%),
+        var(--verteron-bg);
+      overflow: hidden;
+    }
+
+    #viewport-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .vp-hud {
+      position: absolute;
+      inset: 10px 10px auto 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      gap: 8px;
+    }
+
+    .vp-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--verteron-border-beam);
+      background: rgba(18, 22, 32, 0.88);
+      backdrop-filter: blur(6px);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--verteron-text-muted);
+    }
+
+    .vp-fps {
+      color: var(--verteron-beam-hover);
+      font-weight: 700;
+    }
+
+    .bottom-dock {
+      height: var(--bottom-h);
+      min-height: 120px;
+      flex: 0 0 auto;
+    }
+
+    .asset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 8px;
+    }
+
+    .asset-card {
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--verteron-border);
+      background: var(--verteron-elevated);
+      cursor: pointer;
+    }
+
+    .asset-card:hover {
+      border-color: var(--verteron-border-beam);
+    }
+
+    .asset-card__thumb {
+      height: 44px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.36), rgba(124, 108, 240, 0.24));
+    }
+
+    .asset-card__name {
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .asset-card__type {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--verteron-beam);
+    }
+
+    .log-line {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: var(--verteron-text-muted);
+    }
+    .log-line--ok { color: var(--verteron-ok); }
+    .log-line--warn { color: var(--verteron-beam-hover); }
+    .log-line--err { color: var(--verteron-err); }
+
+    /* Jobb oszlop */
+    .prop-section {
+      border: 1px solid var(--verteron-border-beam);
+      border-radius: 6px;
+      background: var(--verteron-elevated);
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+
+    .prop-section__title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--verteron-beam-hover);
+      margin-bottom: 8px;
+    }
+
+    .vec3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .field label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--verteron-text-dim);
+      margin-bottom: 2px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 4px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--verteron-border);
+      background: var(--verteron-bg);
+      color: var(--verteron-text);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: var(--verteron-beam);
+    }
+
+    /* Státuszsor */
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      background:
+        linear-gradient(90deg, rgba(245, 158, 11, 0.07), transparent 45%),
+        var(--verteron-bg);
+      border-top: 1px solid var(--verteron-border-beam);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--verteron-text-muted);
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--verteron-beam);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="editor">
+    <header class="topbar">
+      <div class="topbar__group">
+        <div class="brand"><span class="brand__pip"></span>VERTERON</div>
+        <button class="tool-btn" type="button">File</button>
+        <button class="tool-btn" type="button">Edit</button>
+        <button class="tool-btn is-active" type="button" data-gizmo="select">Select</button>
+        <button class="tool-btn" type="button" data-gizmo="move">Move</button>
+        <button class="tool-btn" type="button" data-gizmo="rotate">Rotate</button>
+        <button class="tool-btn" type="button" data-gizmo="scale">Scale</button>
+      </div>
+      <div class="topbar__group">
+        <button class="tool-btn tool-btn--play" type="button" id="play-btn">Play</button>
+        <button class="tool-btn" type="button">WGSL Hot-Reload</button>
+      </div>
+    </header>
+
+    <main class="workspace" id="workspace">
+      <section class="left-stack">
+        <div class="panel left-top">
+          <div class="panel__tabs">
+            <button class="tab is-active" type="button">Outliner</button>
+          </div>
+          <div class="panel__body" id="outliner-list">
+            <div class="tree-item is-selected" data-entity="Verteron Emitter">
+              <span>Verteron Emitter</span><span class="tree-tag tree-tag--compute">COMPUTE</span>
+            </div>
+            <div class="tree-item" data-entity="Subspace Prism">
+              <span>Subspace Prism</span><span class="tree-tag">MESH</span>
+            </div>
+            <div class="tree-item" data-entity="Beam Light">
+              <span>Beam Light</span><span class="tree-tag">LIGHT</span>
+            </div>
+            <div class="tree-item" data-entity="Main Camera">
+              <span>Main Camera</span><span class="tree-tag">CAM</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="resizer-h" data-resize="left-split"></div>
+
+        <div class="panel left-bottom">
+          <div class="panel__tabs">
+            <button class="tab is-active" type="button">Compute Passes</button>
+          </div>
+          <div class="panel__body">
+            <div class="tree-item"><span>phase_shift.wgsl</span><span class="tree-tag tree-tag--compute">256</span></div>
+            <div class="tree-item"><span>cone_step_map.wgsl</span><span class="tree-tag">FRAG</span></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="resizer-v" data-resize="left-col"></div>
+
+      <section class="center-stack">
+        <div class="viewport-wrap">
+          <canvas id="viewport-canvas"></canvas>
+          <div class="vp-hud">
+            <div class="vp-pill">
+              <span>Perspective · WebGPU</span>
+              <span class="vp-fps" id="fps-readout">120 FPS</span>
+            </div>
+            <div class="vp-pill" id="active-gizmo">Gizmo: SELECT</div>
+          </div>
+        </div>
+
+        <div class="resizer-h" data-resize="bottom-dock"></div>
+
+        <div class="panel bottom-dock" id="bottom-dock">
+          <div class="panel__tabs" id="bottom-tabs">
+            <button class="tab is-active" data-dock-tab="assets" type="button">Content Browser</button>
+            <button class="tab" data-dock-tab="log" type="button">Output Log</button>
+            <button class="tab" data-dock-tab="wgsl" type="button">WGSL Preview</button>
+          </div>
+          <div class="panel__body" data-dock-panel="assets">
+            <div class="asset-grid">
+              <div class="asset-card"><div class="asset-card__thumb"></div><div class="asset-card__name">verteron_beam.mat</div><div class="asset-card__type">MATERIAL</div></div>
+              <div class="asset-card"><div class="asset-card__thumb"></div><div class="asset-card__name">emitter_core.obj</div><div class="asset-card__type">STATIC MESH</div></div>
+              <div class="asset-card"><div class="asset-card__thumb"></div><div class="asset-card__name">phase_step.wgsl</div><div class="asset-card__type">COMPUTE</div></div>
+            </div>
+          </div>
+          <div class="panel__body" data-dock-panel="log" hidden>
+            <div class="log-line log-line--ok">[OK] WebGPU adapter initialized (WGSL subgroup exp).</div>
+            <div class="log-line log-line--warn">[WARN] Experimental frame-graph barrier merged.</div>
+            <div class="log-line">[INFO] Scene loaded: Verteron_Testbed.vscene</div>
+          </div>
+          <div class="panel__body" data-dock-panel="wgsl" hidden>
+            <pre class="log-line" style="margin:0;">@compute @workgroup_size(256)
+fn main(@builtin(global_invocation_id) id: vec3&lt;u32&gt;) {
+  // Verteron részecske-fázis léptetés
+}</pre>
+          </div>
+        </div>
+      </section>
+
+      <div class="resizer-v" data-resize="right-col"></div>
+
+      <aside class="panel">
+        <div class="panel__tabs">
+          <button class="tab is-active" type="button">Details</button>
+        </div>
+        <div class="panel__body">
+          <div class="prop-section">
+            <div class="prop-section__title" id="inspector-title">Verteron Emitter</div>
+            <div class="vec3">
+              <div class="field"><label>X</label><input type="number" step="0.1" value="0.0" /></div>
+              <div class="field"><label>Y</label><input type="number" step="0.1" value="1.5" /></div>
+              <div class="field"><label>Z</label><input type="number" step="0.1" value="-4.0" /></div>
+            </div>
+          </div>
+          <div class="prop-section">
+            <div class="prop-section__title">WGSL Parameters</div>
+            <div class="field"><label>Beam Intensity</label><input type="number" step="0.05" value="1.45" /></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="statusbar">
+      <div><span class="status-dot"></span>WebGPU Ready · Zero-Overflow Dock</div>
+      <div id="status-selection">Selected: Verteron Emitter</div>
+    </footer>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const workspace = document.getElementById("workspace");
+    const bottomDock = document.getElementById("bottom-dock");
+
+    const dockTabs = [...document.querySelectorAll("[data-dock-tab]")];
+    const dockPanels = [...document.querySelectorAll("[data-dock-panel]")];
+    dockTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const key = tab.dataset.dockTab;
+        dockTabs.forEach((t) => t.classList.toggle("is-active", t === tab));
+        dockPanels.forEach((p) => (p.hidden = p.dataset.dockPanel !== key));
+      });
+    });
+
+    const gizmoBtns = [...document.querySelectorAll("[data-gizmo]")];
+    const gizmoHud = document.getElementById("active-gizmo");
+    gizmoBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        gizmoBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
+        gizmoHud.textContent = `Gizmo: ${btn.dataset.gizmo.toUpperCase()}`;
+      });
+    });
+
+    const outlinerItems = [...document.querySelectorAll("#outliner-list .tree-item")];
+    const inspectorTitle = document.getElementById("inspector-title");
+    const statusSelection = document.getElementById("status-selection");
+    outlinerItems.forEach((item) => {
+      item.addEventListener("click", () => {
+        outlinerItems.forEach((i) => i.classList.remove("is-selected"));
+        item.classList.add("is-selected");
+        const name = item.dataset.entity;
+        inspectorTitle.textContent = name;
+        statusSelection.textContent = `Selected: ${name}`;
+      });
+    });
+
+    const playBtn = document.getElementById("play-btn");
+    let playing = false;
+    playBtn.addEventListener("click", () => {
+      playing = !playing;
+      playBtn.textContent = playing ? "Stop" : "Play";
+    });
+
+    let dragMode = null;
+    document.addEventListener("mousedown", (e) => {
+      const target = e.target.closest("[data-resize]");
+      if (!target) return;
+      dragMode = target.dataset.resize;
+      target.classList.add("is-dragging");
+      e.preventDefault();
+    });
+
+    document.addEventListener("mousemove", (e) => {
+      if (!dragMode) return;
+      const rect = workspace.getBoundingClientRect();
+      if (dragMode === "left-col") {
+        const w = Math.max(190, Math.min(rect.width * 0.32, e.clientX - rect.left));
+        root.style.setProperty("--left-w", `${Math.round(w)}px`);
+      } else if (dragMode === "right-col") {
+        const w = Math.max(220, Math.min(rect.width * 0.35, rect.right - e.clientX));
+        root.style.setProperty("--right-w", `${Math.round(w)}px`);
+      } else if (dragMode === "bottom-dock") {
+        const dockRect = bottomDock.getBoundingClientRect();
+        const maxH = Math.max(140, rect.height - 200);
+        const h = Math.max(120, Math.min(maxH, dockRect.bottom - e.clientY));
+        root.style.setProperty("--bottom-h", `${Math.round(h)}px`);
+      }
+    });
+
+    document.addEventListener("mouseup", () => {
+      if (!dragMode) return;
+      document.querySelectorAll(".is-dragging").forEach((el) => el.classList.remove("is-dragging"));
+      dragMode = null;
+    });
+
+    const canvas = document.getElementById("viewport-canvas");
+    const ctx = canvas.getContext("2d");
+    function drawGrid() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.08)";
+      ctx.lineWidth = 1;
+      const step = 36;
+      for (let x = (w / 2) % step; x < w; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = (h / 2) % step; y < h; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Arany verteron-sugár + lilás-kék részecske mag
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.22, h * 0.68);
+      ctx.lineTo(w * 0.5, h * 0.5);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.5, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#7c6cf0";
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.5, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    new ResizeObserver(drawGrid).observe(canvas);
+    drawGrid();
+  </script>
+</body>
+</html>

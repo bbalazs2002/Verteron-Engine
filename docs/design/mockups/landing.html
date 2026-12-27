@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verteron Engine — Kísérleti WebGPU motor</title>
+  <link rel="stylesheet" href="landing.css" />
+</head>
+<body>
+  <section class="verteron-hero" aria-labelledby="verteron-hero-title">
+    <div class="verteron-hero__inner">
+      <div>
+        <div class="verteron-badge">
+          <span class="verteron-badge__dot" aria-hidden="true"></span>
+          <span>WebGPU · WGSL Compute · Experimental</span>
+        </div>
+
+        <h1 id="verteron-hero-title" class="verteron-hero__title">
+          Verteron <span>Engine</span>
+        </h1>
+
+        <p class="verteron-hero__lead">
+          Kísérleti, GPU-vezérelt játékmotor böngészőre és natív WebGPU-ra — compute-alapú
+          részecskékkel, frame-graph ütemezéssel és alacsony overheadű WGSL pipeline-okkal.
+        </p>
+
+        <div class="verteron-actions">
+          <a class="btn-beam" href="#quickstart">Gyors indítás</a>
+          <a class="btn-ghost" href="#docs">Dokumentáció</a>
+        </div>
+      </div>
+
+      <aside class="wgsl-card" aria-label="WGSL compute shader példa">
+        <div class="wgsl-card__header">
+          <span class="wgsl-card__file">shaders/verteron_step.wgsl</span>
+          <span class="wgsl-card__tag">WGSL</span>
+        </div>
+
+        <pre class="wgsl-code"><code><span class="attr">@group(0) @binding(0)</span> <span class="kw">var&lt;storage, read_write&gt;</span> particles: <span class="kw">array&lt;vec4&lt;f32&gt;&gt;</span>;
+
+<span class="attr">@compute @workgroup_size(256)</span>
+<span class="kw">fn</span> <span class="fn">main</span>(<span class="attr">@builtin(global_invocation_id)</span> id: <span class="kw">vec3&lt;u32&gt;</span>) {
+  <span class="kw">let</span> i = id.x;
+  <span class="kw">if</span> (i &gt;= <span class="fn">arrayLength</span>(&amp;particles)) { <span class="kw">return</span>; }
+
+  <span class="cmt">// Kísérleti fáziseltolás a compute pass-ban</span>
+  <span class="kw">var</span> p = particles[i];
+  p.y += <span class="warn">0.016</span>;
+  particles[i] = p;
+}</code></pre>
+      </aside>
+    </div>
+  </section>
+</body>
+</html>

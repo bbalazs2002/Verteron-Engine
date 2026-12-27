@@ -78,7 +78,7 @@
   A szerveren csak a perzisztencia és a C++ fordítás (feladatsorból, korlátozott párhuzamossággal).
 - A motor **az online szerkesztőtől függetlenül is használható** (SDK a GitHub release-ekben).
 - Kódszerkesztés a **natív IDE-ben** (File System Access API), mellette mindig elérhető a minimalista Monaco.
-- UE5-szerű, **bővíthető** szerkesztőfelület (ImGui).
+- UE5-szerű elrendezésű, **bővíthető** szerkesztőfelület (ImGui), saját Verteron arculattal ([design/VisualDesign.md](design/VisualDesign.md)).
 - Telepítés az Installerrel, a közös Postgres konténer használatával.
 
 ### Nem-célok (első körben)
@@ -871,7 +871,10 @@ VT_REGISTER_EDITOR_PANEL(ContentBrowserPanel);
 - Az `EditorContext` homlokzat adja a szolgáltatásokat (kijelölés, parancssor, asset-adatbázis, eseménybusz,
   beállítások); a panelek nem ismerik egymást, csak eseményeken keresztül kommunikálnak.
 - Alappanelek: Viewport, Outliner, Details, Content Browser, Output, Profiler, Project Settings,
-  **Upload Manager**, Shader Errors, Mesh Tools (SolidMesh-szerkesztés).
+  **Upload Manager**, Shader Errors, Mesh Tools (SolidMesh-szerkesztés), **Compute Passes** (a képkocka
+  GPU-passzai), **WGSL Preview** (a kiválasztott shaderpermutáció preprocesszált forrása).
+- Kinézet és alapértelmezett dokkelrendezés: [design/VisualDesign.md](design/VisualDesign.md) (tokenek,
+  ImGui-színmegfeleltetés, a referencia-mockupok).
 - Később a felhasználó is írhat saját szerkesztőpanelt a játékmoduljából (fejlesztési lehetőség).
 
 ### 12.2 Munkamappa (File System Access API)
@@ -1226,7 +1229,7 @@ Ha a WebGPU nem érhető el, egy hibaoldal jelenik meg útmutatóval (pl. Linuxo
 | **M0 — Váz** | repó, CMake (WASM + natív), CI, platformréteg, WebGPU, fő ciklus, háromszög |
 | **M1 — Mag** | memória (arénák, követés), job system, ECS, reflexió, CommandQueue, asset-rendszer (OBJ/MTL), **modulbetöltő prototípus** |
 | **M2 — GPU-jelenet és renderer** | GPU-jelenet, transzformáció-propagálás, culling, indirect draw, Blinn-Phong, árnyékok, preprocesszor, cone step mapping |
-| **M3 — Szerkesztő** | panelrendszer, UE5 téma, Viewport, Outliner, Details, gizmók, undo/redo, Play mód, ritkítás |
+| **M3 — Szerkesztő** | panelrendszer, Verteron téma ([VisualDesign](design/VisualDesign.md)), Viewport, Outliner, Details, gizmók, undo/redo, Play mód, ritkítás |
 | **M4 — Perzisztencia** | `app` (Fastify, EJS), hitelesítés, projektek, mentések és autosave, blobok, feltöltő modul, munkamappa, Monaco |
 | **M5 — Játékkód** | SDK, `compiler`, sanitizer, saját modulbetöltő, hot reload, SDK release |
 | **M6 — Export és telepítés** | runtime, export, `HOSTING.md`, release-folyamat, első telepítés (`v0.1.0`) |

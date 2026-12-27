@@ -1,0 +1,155 @@
+# Verteron Engine — Visual Design
+
+The visual language of every Verteron surface: the ImGui editor, the web pages served by the `app`
+service (EJS), the runtime's HTML shell and the project website.
+
+Reference mockups (HTML/CSS, by the project owner):
+- [mockups/editor.html](mockups/editor.html): editor layout and components
+- [mockups/landing.html](mockups/landing.html) + [landing.css](mockups/landing.css): website hero
+
+The mockups define the *look*; the editor implements it in ImGui and does not need to match them
+pixel for pixel. Where ImGui cannot reproduce an effect (blur, CSS gradients, glows) the closest
+cheap approximation is listed below.
+
+## 1. Design tokens
+
+Single source of truth. CSS uses the custom properties as written; C++ uses the same names in
+`PascalCase` (e.g. `--verteron-beam` → `Palette::Beam`).
+
+### Surfaces and text
+
+| Token | Value | Use |
+|---|---|---|
+| `--verteron-bg` | `#0b0d12` | window background, viewport, tab strips, input fields |
+| `--verteron-surface` | `#121620` | panels, top bar |
+| `--verteron-elevated` | `#1a2030` | buttons, cards, property sections, hover rows |
+| `--verteron-border` | `#273046` | default 1 px borders and separators |
+| `--verteron-border-beam` | `rgba(245,158,11,0.36)` | borders of emphasized frames (top/status bar, property sections, HUD) |
+| `--verteron-text` | `#f1f5f9` | primary text |
+| `--verteron-text-muted` | `#9aa6bd` | secondary text, inactive tabs, log text |
+| `--verteron-text-dim` | `#64708a` | labels, comments, disabled |
+
+### Accents (semantic, not decorative)
+
+| Token | Value | Meaning |
+|---|---|---|
+| `--verteron-beam` | `#f59e0b` | **primary**: the action, the selection, the active tab/tool, resize handles, Play |
+| `--verteron-beam-hover` | `#fbbf24` | hover/pressed state of beam elements; brand text; active tab text |
+| `--verteron-beam-soft` | `rgba(245,158,11,0.16)` | selected row and active tool background |
+| `--verteron-particle` | `#7c6cf0` | **GPU/compute**: compute passes, GPU-side objects, secondary emphasis; ghost-button hover border |
+| `--verteron-particle-hover` | `#9a8df7` | keywords in code, focus ring, badges |
+| `--verteron-accent-sky` | `#38bdf8` | **attributes and info**: WGSL attributes, file-type tags, links |
+| `--verteron-ok` | `#10b981` | success (build finished, device ready) |
+| `--verteron-warn` | `#eab308` | warnings, literals in code |
+| `--verteron-err` | `#ef4444` | errors, shader compile failures |
+
+Rule: beam marks *what the user acts on or has selected*; particle marks *what runs on the GPU*. Do not
+use either as plain decoration, so that they keep their meaning.
+
+### Typography
+
+| Token | Value | Use |
+|---|---|---|
+| `--font-sans` | Inter | all UI text |
+| `--font-mono` | JetBrains Mono | code, numbers in fields, log, HUD, status bar, tags |
+
+Editor sizes: UI 13 px, small UI (tabs, buttons, tags) 12 px, mono 11.5 px, micro labels 10–11 px.
+Both fonts are SIL OFL 1.1 licensed and are embedded in the editor as **subsets** (Latin + Latin
+Extended, incl. Hungarian accents, plus the symbols used by icons), compressed, and loaded once;
+budget ≈ 250 KB total.
+
+### Geometry
+
+| Element | Radius | Other |
+|---|---|---|
+| windows/panels | 0 | panels are separated by 4 px resize gutters |
+| buttons, fields, cards, HUD pills | 6 px (fields 4 px) | 1 px border |
+| tabs | 5 px top corners | active tab: 2 px beam overline |
+| property sections | 6 px | beam-tinted border, 8 px padding |
+
+Spacing unit 2 px; common values 6, 8, 10 px. Bar heights: top bar 44 px, tab strip 32 px, status bar 26 px.
+
+## 2. Editor layout
+
+```mermaid
+flowchart TB
+    TOP["Top bar: brand · File · Edit · Select/Move/Rotate/Scale | Play · WGSL Hot-Reload"]
+    subgraph WS[Dockspace]
+        direction LR
+        L["Outliner<br/>(over) Compute Passes"]
+        C["Viewport + HUD pills<br/>(over) Content Browser · Output Log · WGSL Preview"]
+        R["Details"]
+    end
+    STATUS["Status bar: device state · selection · build/upload progress"]
+    TOP --> WS --> STATUS
+```
+
+- Default dock layout as in the mockup: left column 260 px (Outliner 62 % / Compute Passes 38 %),
+  right column 310 px (Details), bottom dock 220 px. Users can rearrange; the layout is saved per user.
+- Panels are `IEditorPanel` implementations (Architecture 12.1); the mockup adds two panels to the
+  default set: **Compute Passes** (the GPU passes of the frame, with workgroup size / stage tag) and
+  **WGSL Preview** (the preprocessed source of the selected shader permutation).
+- The viewport HUD (projection, backend, FPS, active gizmo) is drawn as small overlay windows
+  ("pills") in the viewport's corners.
+
+## 3. ImGui mapping
+
+Applied once in `EditorTheme::Apply()` (M3). ImGui colors are linear RGBA floats; the values below are
+the sRGB tokens (the editor renders ImGui into an sRGB target, so no conversion is needed).
+
+| ImGuiCol | Token |
+|---|---|
+| `WindowBg`, `ChildBg` | surface |
+| `PopupBg`, `FrameBgHovered`* | elevated (*FrameBgHovered: elevated) |
+| `MenuBarBg`, `TitleBg`, `TitleBgActive`, `TitleBgCollapsed` | bg |
+| `Border`, `Separator`, `TableBorderLight` | border |
+| `TableBorderStrong` | border-beam |
+| `FrameBg` | bg |
+| `FrameBgActive` | bg (border becomes beam: see style) |
+| `Text` / `TextDisabled` | text / text-dim |
+| `Button` / `ButtonHovered` / `ButtonActive` | elevated / elevated / beam-soft |
+| `Header` (selected row) | beam-soft |
+| `HeaderHovered` / `HeaderActive` | elevated / beam-soft |
+| `Tab`, `TabDimmed` | bg |
+| `TabHovered` | elevated |
+| `TabSelected`, `TabDimmedSelected` | surface (+ overline) |
+| `TabSelectedOverline` | beam (`TabDimmedSelectedOverline`: border) |
+| `DockingPreview` | beam @ 40 % |
+| `DockingEmptyBg` | bg |
+| `SeparatorHovered`, `SeparatorActive`, `ResizeGrip*` | beam |
+| `CheckMark`, `SliderGrab`, `SliderGrabActive` | beam / beam / beam-hover |
+| `ScrollbarBg` / `ScrollbarGrab` / `…Hovered` / `…Active` | bg / border / text-dim / beam |
+| `TextSelectedBg` | particle @ 35 % |
+| `NavCursor` (keyboard focus) | particle-hover |
+| `PlotLines` / `PlotHistogram` | particle / beam |
+| `ModalWindowDimBg` | bg @ 70 % |
+
+Style: `WindowRounding 0`, `ChildRounding 6`, `FrameRounding 4` (buttons via a `ButtonRounding` push of 6),
+`PopupRounding 6`, `TabRounding 5`, `GrabRounding 4`, `ScrollbarRounding 6`, `WindowBorderSize 0`,
+`FrameBorderSize 1`, `TabBarOverlineSize 2`, `ItemSpacing (6, 6)`, `FramePadding (6, 4)`,
+`WindowPadding (8, 8)`, `DockingSeparatorSize 4`.
+
+### Components without a direct ImGui equivalent
+
+| Mockup | Editor implementation |
+|---|---|
+| Top/status bar gradient (beam → transparent) | `ImDrawList::AddRectFilledMultiColor` over the bar background |
+| Selected outliner row with beam outline | `Header` color + `AddRect` in beam @ 55 % |
+| Primary button (Play) | pushed colors: beam / beam-hover, text = bg, bold |
+| Active tool button | pushed colors: beam-soft background, beam border, beam-hover text |
+| Focused field border in beam | `FrameBorderSize 1` + border color pushed to beam while the item is active |
+| Property section card | child window with `ChildBg = elevated`, border-beam, 6 px rounding; title in beam-hover, uppercase, 11 px bold |
+| Type tags (`COMPUTE`, `MESH`, …) | right-aligned mono 10 px text; particle-hover for GPU items, beam otherwise |
+| HUD pills with backdrop blur | overlay windows, surface @ 88 % (no blur), border-beam |
+| Glows (brand pip, status dot) | skipped, or a 2-layer soft circle drawn once (no per-frame cost) |
+| Viewport radial-gradient background | the viewport shows the scene; the empty-scene background is bg with the editor grid |
+
+## 4. Web surfaces
+
+- The runtime shell (`web/shell.html`), the `app` service pages and `HOSTING.md`-style pages use the
+  CSS tokens above verbatim (`landing.css` is the reference).
+- The website hero follows `mockups/landing.html`. The UI language of shipped surfaces is English
+  (project convention); a Hungarian page needs an explicit decision.
+- Accessibility: text/background pairs meet WCAG AA (text on bg ≈ 17:1, text-muted on surface ≈ 7:1,
+  text-dim on surface ≈ 3.6:1, so text-dim is only for labels and non-essential text); focus is always
+  visible (2 px particle-hover outline).

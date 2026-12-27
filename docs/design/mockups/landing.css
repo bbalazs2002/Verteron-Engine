@@ -1,0 +1,209 @@
+:root {
+  --verteron-bg: #0b0d12;
+  --verteron-surface: #121620;
+  --verteron-elevated: #1a2030;
+  --verteron-border: #273046;
+
+  --verteron-text: #f1f5f9;
+  --verteron-text-muted: #9aa6bd;
+  --verteron-text-dim: #64708a;
+
+  --verteron-beam: #f59e0b;
+  --verteron-beam-hover: #fbbf24;
+  --verteron-particle: #7c6cf0;
+  --verteron-particle-hover: #9a8df7;
+  --verteron-accent-sky: #38bdf8;
+
+  --verteron-ok: #10b981;
+  --verteron-warn: #eab308;
+  --verteron-err: #ef4444;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+}
+
+/* Hero szekció */
+.verteron-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 5rem 1.5rem;
+  background:
+    radial-gradient(
+      ellipse 70% 55% at 78% 22%,
+      rgba(124, 108, 240, 0.22),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 45% 40% at 18% 85%,
+      rgba(245, 158, 11, 0.1),
+      transparent 70%
+    ),
+    var(--verteron-bg);
+  color: var(--verteron-text);
+  font-family: var(--font-sans);
+}
+
+.verteron-hero__inner {
+  max-width: 1160px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 2.5rem;
+  align-items: center;
+}
+
+.verteron-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(124, 108, 240, 0.45);
+  background-color: rgba(124, 108, 240, 0.12);
+  color: var(--verteron-particle-hover);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.verteron-badge__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background-color: var(--verteron-ok);
+  box-shadow: 0 0 10px var(--verteron-ok);
+}
+
+.verteron-hero__title {
+  margin: 1.1rem 0 0.85rem;
+  font-size: clamp(2.4rem, 4.5vw, 3.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.verteron-hero__title span {
+  color: var(--verteron-beam);
+}
+
+.verteron-hero__lead {
+  margin: 0 0 1.75rem;
+  max-width: 54ch;
+  color: var(--verteron-text-muted);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+
+.verteron-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.btn-beam {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.75rem 1.35rem;
+  border-radius: 8px;
+  background-color: var(--verteron-beam);
+  color: var(--verteron-bg);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.btn-beam:hover {
+  background-color: var(--verteron-beam-hover);
+  transform: translateY(-1px);
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.75rem 1.35rem;
+  border-radius: 8px;
+  border: 1px solid var(--verteron-border);
+  background-color: var(--verteron-surface);
+  color: var(--verteron-text);
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.btn-ghost:hover {
+  border-color: var(--verteron-particle);
+  background-color: var(--verteron-elevated);
+}
+
+/* WGSL kódblokk */
+.wgsl-card {
+  border: 1px solid var(--verteron-border);
+  border-radius: 12px;
+  background-color: var(--verteron-surface);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.wgsl-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 1rem;
+  background-color: var(--verteron-elevated);
+  border-bottom: 1px solid var(--verteron-border);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.wgsl-card__file {
+  color: var(--verteron-text);
+}
+
+.wgsl-card__tag {
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  color: var(--verteron-accent-sky);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 0.75rem;
+}
+
+.wgsl-code {
+  margin: 0;
+  padding: 1.15rem 1.25rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--verteron-text);
+  counter-reset: line;
+}
+
+.wgsl-code .kw {
+  color: var(--verteron-particle-hover);
+}
+
+.wgsl-code .fn {
+  color: var(--verteron-beam-hover);
+}
+
+.wgsl-code .attr {
+  color: var(--verteron-accent-sky);
+}
+
+.wgsl-code .cmt {
+  color: var(--verteron-text-dim);
+  font-style: italic;
+}
+
+.wgsl-code .warn {
+  color: var(--verteron-warn);
+}
+
+.btn-beam:focus-visible,
+.btn-ghost:focus-visible {
+  outline: 2px solid var(--verteron-particle-hover);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .verteron-hero__inner {
+    grid-template-columns: 1fr;
+  }
+}

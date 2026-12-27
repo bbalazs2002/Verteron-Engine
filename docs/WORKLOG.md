@@ -128,6 +128,13 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   asset hot reload, fragmentation metrics, ASan/UBSan preset + CI job. 71 native tests (also clean under
   ASan/UBSan) and 77 WebAssembly tests pass.
 
+- Visual design from the user (mockups: editor layout, website hero, CSS tokens) added under
+  `docs/design/` with `VisualDesign.md`: tokens (beam = primary/selection, particle = GPU/compute, sky =
+  attributes/info), typography (Inter + JetBrains Mono, embedded as subsets), editor layout, full ImGuiCol
+  mapping and style values, approximations for effects ImGui lacks. Contrast ratios computed (WCAG AA).
+  `web/shell.html` restyled with the tokens. Architecture: Verteron theme replaces "UE5 theme"; new default
+  panels Compute Passes and WGSL Preview. The editor theme itself is implemented in M3.
+
 ## Next steps
 
 1. Browser check procedure: `python3 tools/serve.py build/web-release/runtime --port 8080` on the server; on
