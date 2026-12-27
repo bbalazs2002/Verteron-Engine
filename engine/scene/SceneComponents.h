@@ -31,8 +31,23 @@ struct MeshRenderer {
     u32 material = 0;
 };
 
+enum class LightType : u32 { Directional = 0, Point = 1, Spot = 2 };
+
+// A light source at its node's world position. Directional and spot lights shine along the node's -Z axis.
+struct Light {
+    u32 type = static_cast<u32>(LightType::Point); // LightType
+    glm::vec3 color{1.0f};                          // linear
+    f32 intensity = 1.0f;
+    f32 range = 10.0f;                              // point/spot: distance where the light fades to zero
+    f32 innerConeDegrees = 20.0f;                   // spot: full intensity inside
+    f32 outerConeDegrees = 30.0f;                   // spot: zero outside
+};
+
 } // namespace vt
 
 VT_COMPONENT(vt::LocalTransform, 1, VT_FIELD(position), VT_FIELD(rotation), VT_FIELD(scale));
 VT_COMPONENT(vt::Parent, 1, VT_FIELD(entity));
 VT_COMPONENT(vt::MeshRenderer, 1, VT_FIELD(mesh), VT_FIELD(material));
+VT_COMPONENT(vt::Light, 1, VT_FIELD(type), VT_FIELD(color), VT_FIELD(intensity, vt::Range(0.0f, 1000.0f)),
+             VT_FIELD(range, vt::Range(0.0f, 10000.0f)), VT_FIELD(innerConeDegrees, vt::Range(0.0f, 89.0f)),
+             VT_FIELD(outerConeDegrees, vt::Range(0.0f, 89.0f)));

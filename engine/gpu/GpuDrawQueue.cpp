@@ -51,7 +51,7 @@ GpuDrawQueue::GpuDrawQueue(GpuResources& resources, ShaderCompiler& shaders) : m
                                  BufferEntry(8, S::Compute, B::Storage)});
     m_drawLayout = CreateLayout(device, "scene draw",
                                 {BufferEntry(0, S::Vertex | S::Fragment, B::Uniform),
-                                 BufferEntry(1, S::Vertex, B::ReadOnlyStorage),
+                                 BufferEntry(1, S::Vertex | S::Fragment, B::ReadOnlyStorage),
                                  BufferEntry(2, S::Vertex | S::Fragment, B::ReadOnlyStorage),
                                  BufferEntry(3, S::Vertex, B::ReadOnlyStorage)});
     m_batchLayout = CreateLayout(device, "draw batch", {BufferEntry(0, S::Vertex | S::Fragment, B::Uniform, true)});
@@ -284,9 +284,7 @@ void GpuDrawQueue::Draw(const wgpu::RenderPassEncoder& pass, const GpuMeshPool& 
     if (!IsValid() || !m_drawGroup || m_batches.Batches().empty()) {
         return;
     }
-    pass.SetBindGroup(0, m_drawGroup);
-    pass.SetBindGroup(1, m_emptyGroup);
-    pass.SetBindGroup(2, m_emptyGroup);
+    pass.SetBindGroup(0, m_drawGroup); // groups 1 (pass) and 2 (material) are set by the caller
     pass.SetVertexBuffer(0, meshes.Vertices());
     pass.SetIndexBuffer(meshes.Indices(), wgpu::IndexFormat::Uint32);
     for (u32 b = 0; b < BatchCount(); ++b) {

@@ -32,7 +32,8 @@ public:
                 const wgpu::Buffer& frameUniforms);
     // Records the reset and culling dispatches (after the transform propagation in the same pass).
     void Cull(const wgpu::ComputePassEncoder& pass) const;
-    // Issues the batches with the pipeline already set on `pass` (it must use DrawLayout/BatchLayout).
+    // Issues the batches. The caller has set the pipeline (built with DrawLayout/BatchLayout) and bind
+    // groups 1 and 2.
     void Draw(const wgpu::RenderPassEncoder& pass, const GpuMeshPool& meshes) const;
 
     // Statistics readback: copies the indirect arguments after culling (call after the compute pass was
@@ -45,7 +46,7 @@ public:
     const wgpu::BindGroupLayout& DrawLayout() const { return m_drawLayout; }
     const wgpu::BindGroupLayout& BatchLayout() const { return m_batchLayout; }
     const wgpu::BindGroupLayout& EmptyLayout() const { return m_emptyLayout; }
-    // Bind groups 1 and 2 until pass and material resources exist.
+    // For pipelines that do not use group 1 or 2.
     const wgpu::BindGroup& EmptyGroup() const { return m_emptyGroup; }
     u32 BatchCount() const { return static_cast<u32>(m_batches.Batches().size()); }
 

@@ -6,7 +6,7 @@ struct Frame {
     view : mat4x4f,
     camera_position : vec4f,
     frustum : array<vec4f, 6>, // left, right, bottom, top, near, far; xyz inward normal, w distance
-    light_direction : vec4f,   // xyz towards the light (temporary single light until the light buffer)
+    ambient : vec4f,           // rgb ambient light (linear), a unused
     viewport : vec4f,          // width, height, 1 / width, 1 / height
     time : vec4f,              // seconds, delta, frame index, 0
 }

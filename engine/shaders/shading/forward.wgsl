@@ -1,0 +1,81 @@
+// Forward scene shading: vertices from the mesh pool, instance data from the GPU scene, lights from the
+// light buffer, materials from the material table. The shading model is a permutation (IShadingModel).
+#include "common/color.wgsl"
+#include "scene/frame.wgsl"
+#include "scene/scene_types.wgsl"
+#include "shading/lighting.wgsl"
+
+#define BLINN_PHONG 0
+#pragma permutation SHADING_MODEL BLINN_PHONG
+#if SHADING_MODEL == BLINN_PHONG
+#include "shading/blinn_phong.wgsl"
+#else
+#error Unknown SHADING_MODEL
+#endif
+
+struct PassUniforms {
+    light_count : u32,
+}
+
+@group(0) @binding(0) var<uniform> frame : Frame;
+@group(0) @binding(1) var<storage, read> world_matrices : array<mat4x4f>;
+@group(0) @binding(2) var<storage, read> renders : array<NodeRender>;
+@group(0) @binding(3) var<storage, read> visible : array<u32>;
+@group(1) @binding(0) var<uniform> pass_uniforms : PassUniforms;
+@group(1) @binding(1) var<storage, read> lights : array<Light>;
+@group(2) @binding(0) var<storage, read> materials : array<Material>;
+@group(3) @binding(0) var<uniform> batch : DrawBatch;
+
+struct VertexIn {
+    @location(0) position : vec3f,
+    @location(1) normal : vec3f,
+    @location(2) uv : vec2f,
+}
+
+struct VertexOut {
+    @builtin(position) clip_position : vec4f,
+    @location(0) world_position : vec3f,
+    @location(1) normal : vec3f,
+    @location(2) uv : vec2f,
+    @location(3) @interpolate(flat) material : u32,
+}
+
+// Normals transform with the inverse transpose; the adjugate is proportional to it and needs no division.
+fn normal_matrix(world : mat4x4f) -> mat3x3f {
+    let c0 = world[0].xyz;
+    let c1 = world[1].xyz;
+    let c2 = world[2].xyz;
+    let adjugate = mat3x3f(cross(c1, c2), cross(c2, c0), cross(c0, c1));
+    return adjugate * sign(dot(c0, cross(c1, c2)));
+}
+
+@vertex
+fn vs_main(input : VertexIn, @builtin(instance_index) instance : u32) -> VertexOut {
+    let slot = visible[batch.instance_base + instance];
+    let world = world_matrices[slot];
+    let world_position = world * vec4f(input.position, 1.0);
+    var out : VertexOut;
+    out.clip_position = frame.view_projection * world_position;
+    out.world_position = world_position.xyz;
+    out.normal = normal_matrix(world) * input.normal;
+    out.uv = input.uv;
+    out.material = renders[slot].material;
+    return out;
+}
+
+@fragment
+fn fs_main(input : VertexOut) -> @location(0) vec4f {
+    var surface : Surface;
+    surface.position = input.world_position;
+    surface.normal = normalize(input.normal);
+    surface.view = normalize(frame.camera_position.xyz - input.world_position);
+    surface.material = materials[input.material];
+
+    var color = surface.material.emission.rgb + shade_ambient(surface, frame.ambient.rgb);
+    for (var i = 0u; i < pass_uniforms.light_count; i = i + 1u) {
+        let light = lights[i];
+        color = color + shade_light(surface, sample_light(light, world_matrices[light.slot], surface.position));
+    }
+    // No HDR target yet: clamp, then encode for the (non-sRGB) swap chain.
+    return vec4f(linear_to_srgb(clamp(color, vec3f(0.0), vec3f(1.0))), surface.material.diffuse.a);
+}

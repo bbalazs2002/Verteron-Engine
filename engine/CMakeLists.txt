@@ -26,6 +26,8 @@ add_library(vt_core STATIC
     shader/ShaderPreprocessor.cpp
     scene/SceneSync.cpp
     render/DrawBatches.cpp
+    render/MaterialTable.cpp
+    scene/LightSync.cpp
 )
 add_library(vt::core ALIAS vt_core)
 
@@ -61,7 +63,7 @@ vt_target_warnings(vt_platform)
 
 # vt_gpu: WebGPU backend (web: emdawnwebgpu; native: Dawn, optional).
 if(VT_GPU_ENABLED)
-    add_library(vt_gpu STATIC gpu/GpuContext.cpp gpu/GpuResources.cpp gpu/ShaderCompiler.cpp gpu/GpuScene.cpp gpu/GpuMeshPool.cpp gpu/GpuDrawQueue.cpp)
+    add_library(vt_gpu STATIC gpu/GpuContext.cpp gpu/GpuResources.cpp gpu/ShaderCompiler.cpp gpu/GpuScene.cpp gpu/GpuMeshPool.cpp gpu/GpuDrawQueue.cpp gpu/ForwardRenderer.cpp)
     add_library(vt::gpu ALIAS vt_gpu)
     target_link_libraries(vt_gpu PUBLIC vt_core)
     if(EMSCRIPTEN)

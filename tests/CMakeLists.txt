@@ -16,6 +16,7 @@ add_executable(tests_core
     scene/SceneSyncTests.cpp
     geometry/MeshPackingTests.cpp
     render/DrawBatchesTests.cpp
+    render/ShadingDataTests.cpp
     module/ModuleHeapTests.cpp
     module/ModuleLoaderTests.cpp
 )

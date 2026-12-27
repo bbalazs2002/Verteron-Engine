@@ -19,6 +19,8 @@ namespace vt {
 
 namespace {
 
+constexpr wgpu::TextureFormat kDepthFormat = wgpu::TextureFormat::Depth24Plus;
+
 #if VT_PLATFORM_WEB
 // Shows a message in the page (the HTML shell provides window.verteronShowError).
 EM_JS(void, vt_show_page_error, (const char* message), {
@@ -33,46 +35,81 @@ void ShowPageError(const std::string& message) {
 void ShowPageError(const std::string&) {}
 #endif
 
+// Material from an sRGB hex color (design tokens are sRGB).
+MaterialDesc MakeMaterial(u32 rgb, f32 specular, f32 shininess, f32 emission = 0.0f) {
+    const glm::vec3 color(SrgbToLinear(static_cast<f32>((rgb >> 16) & 0xFF) / 255.0f),
+                          SrgbToLinear(static_cast<f32>((rgb >> 8) & 0xFF) / 255.0f),
+                          SrgbToLinear(static_cast<f32>(rgb & 0xFF) / 255.0f));
+    MaterialDesc desc;
+    desc.diffuse = color;
+    desc.specular = glm::vec3(specular);
+    desc.shininess = shininess;
+    desc.emission = color * emission;
+    return desc;
+}
+
 } // namespace
 
 bool SceneDemoApp::Init(u32 width, u32 height) {
     m_world = std::make_unique<World>(m_registry);
     m_sync = std::make_unique<SceneSync>(*m_world);
+    m_lightSync = std::make_unique<LightSync>(*m_world);
     m_gpu.Initialize("#canvas", width, height);
     return m_gpu.State() != GpuState::Failed;
 }
 
 void SceneDemoApp::BuildScene(u32 sphere, u32 box) {
     World& world = *m_world;
-    auto node = [&](glm::vec3 position, f32 scale, Entity parent, i32 material, u32 mesh) {
+    const u32 sunMaterial = m_materials.Add(MakeMaterial(0xf59e0b, 0.0f, 1.0f, 1.0f)); // beam, emissive
+    const u32 planetMaterials[5] = {
+        m_materials.Add(MakeMaterial(0x7c6cf0, 0.5f, 48.0f)), // particle
+        m_materials.Add(MakeMaterial(0x38bdf8, 0.6f, 64.0f)), // sky
+        m_materials.Add(MakeMaterial(0x4ade80, 0.3f, 24.0f)),
+        m_materials.Add(MakeMaterial(0xf472b6, 0.4f, 32.0f)),
+        m_materials.Add(MakeMaterial(0xe2e8f0, 0.2f, 16.0f)),
+    };
+    const u32 moonMaterial = m_materials.Add(MakeMaterial(0x8b95a7, 0.1f, 8.0f));
+
+    auto node = [&](glm::vec3 position, f32 scale, Entity parent) {
         const Entity e = world.Create();
         world.Add(e, LocalTransform{position, glm::quat(1, 0, 0, 0), glm::vec3(scale)});
         if (!parent.IsNull()) {
             world.Add(e, Parent{parent});
         }
-        if (material >= 0) {
-            world.Add(e, MeshRenderer{mesh, static_cast<u32>(material)});
-        }
+        return e;
+    };
+    auto renderable = [&](Entity e, u32 mesh, u32 material) {
+        world.Add(e, MeshRenderer{mesh, material});
         return e;
     };
 
-    const Entity sun = node({0, 0, 0}, 1.6f, kNullEntity, 0, sphere);
-    // Behind the camera: the culling pass must drop it (checked through the visible-count readback).
-    node({0, 9.0f, 30.0f}, 1.0f, kNullEntity, 2, sphere);
+    const Entity sun = renderable(node({0, 0, 0}, 1.6f, kNullEntity), sphere, sunMaterial);
+    world.Add(sun, Light{static_cast<u32>(LightType::Point), {1.0f, 0.86f, 0.62f}, 32.0f, 40.0f, 0.0f, 0.0f});
     m_spinners.push_back({sun, {0, 1, 0}, 0.3f});
+    // Faint blue fill light from above so the night sides are not black.
+    const Entity fill = node({0, 0, 0}, 1.0f, kNullEntity);
+    world.Get<LocalTransform>(fill)->rotation = glm::quatLookAt(glm::normalize(glm::vec3(0.3f, -1.0f, -0.4f)),
+                                                                glm::vec3(0, 0, -1));
+    world.Add(fill, Light{static_cast<u32>(LightType::Directional), {0.35f, 0.45f, 0.8f}, 0.25f, 0.0f, 0.0f, 0.0f});
+    // Behind the camera: the culling pass must drop it (checked through the visible-count readback).
+    renderable(node({0, 9.0f, 30.0f}, 1.0f, kNullEntity), sphere, planetMaterials[1]);
+
     for (int i = 0; i < 7; ++i) {
         // A pivot at the sun's position rotates; the planet sits at a distance on it.
-        const Entity pivot = node({0, 0, 0}, 1.0f, kNullEntity, -1, 0);
+        const Entity pivot = node({0, 0, 0}, 1.0f, kNullEntity);
         m_spinners.push_back({pivot, glm::normalize(glm::vec3(0.08f * static_cast<f32>(i % 3), 1, 0)),
                               0.9f / (1.0f + 0.45f * static_cast<f32>(i))});
         const f32 distance = 2.4f + 1.15f * static_cast<f32>(i);
-        const Entity planet = node({distance, 0, 0}, 0.45f + 0.07f * static_cast<f32>(i % 3), pivot, 1 + i % 5, sphere);
+        const Entity planet =
+            renderable(node({distance, 0, 0}, 0.45f + 0.07f * static_cast<f32>(i % 3), pivot), sphere,
+                       planetMaterials[i % 5]);
         m_spinners.push_back({planet, {0.3f, 1, 0.2f}, 1.5f});
         for (int m = 0; m < i % 3 + 1; ++m) {
             const f32 angle = 6.2831853f * static_cast<f32>(m) / static_cast<f32>(i % 3 + 1);
-            const Entity moonPivot = node({0, 0, 0}, 1.0f, planet, -1, 0);
+            const Entity moonPivot = node({0, 0, 0}, 1.0f, planet);
             m_spinners.push_back({moonPivot, {0, 1, 0}, 2.0f + 0.5f * static_cast<f32>(m)});
-            node({1.4f * std::cos(angle), 0.2f, 1.4f * std::sin(angle)}, 0.35f, moonPivot, 5, box);
+            renderable(node({1.4f * std::cos(angle), 0.2f, 1.4f * std::sin(angle)}, 0.35f, moonPivot), box,
+                       moonMaterial);
         }
     }
 }
@@ -88,13 +125,11 @@ bool SceneDemoApp::CreateRenderer() {
     m_resources = std::make_unique<GpuResources>(device, m_gpu.Queue());
     m_shaders = std::make_unique<ShaderCompiler>(device, m_shaderSource);
     m_scene = std::make_unique<GpuScene>(*m_resources, *m_shaders);
-    if (!m_scene->IsValid()) {
-        return false;
-    }
-
     m_meshes = std::make_unique<GpuMeshPool>(*m_resources);
     m_drawQueue = std::make_unique<GpuDrawQueue>(*m_resources, *m_shaders);
-    if (!m_drawQueue->IsValid()) {
+    m_forward = std::make_unique<ForwardRenderer>(*m_resources, *m_shaders, *m_drawQueue, m_shadingModel,
+                                                  m_gpu.SurfaceFormat(), kDepthFormat);
+    if (!m_scene->IsValid() || !m_drawQueue->IsValid() || !m_forward->IsValid()) {
         return false;
     }
     const MeshUploadResult sphere = m_meshes->AddMesh(CreateUvSphere(0.5f, 40, 20));
@@ -105,58 +140,12 @@ bool SceneDemoApp::CreateRenderer() {
     }
     BuildScene(sphere.primitives[0], box.primitives[0]);
 
-    const wgpu::ShaderModule module = m_shaders->Compile("engine/debug/mesh_preview.wgsl");
-    if (!module) {
-        return false;
-    }
     wgpu::BufferDescriptor uniforms;
     uniforms.label = "frame uniforms";
     uniforms.size = sizeof(FrameUniforms);
     uniforms.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
     m_frameUniforms = device.CreateBuffer(&uniforms);
-
-    const wgpu::BindGroupLayout layouts[] = {m_drawQueue->DrawLayout(), m_drawQueue->EmptyLayout(),
-                                             m_drawQueue->EmptyLayout(), m_drawQueue->BatchLayout()};
-    wgpu::PipelineLayoutDescriptor layoutDescriptor;
-    layoutDescriptor.bindGroupLayoutCount = 4;
-    layoutDescriptor.bindGroupLayouts = layouts;
-    const wgpu::PipelineLayout pipelineLayout = device.CreatePipelineLayout(&layoutDescriptor);
-
-    const wgpu::VertexAttribute attributes[] = {
-        {.format = wgpu::VertexFormat::Float32x3, .offset = 0, .shaderLocation = 0},
-        {.format = wgpu::VertexFormat::Float32x3, .offset = 12, .shaderLocation = 1},
-        {.format = wgpu::VertexFormat::Float32x2, .offset = 24, .shaderLocation = 2},
-    };
-    wgpu::VertexBufferLayout vertexLayout;
-    vertexLayout.arrayStride = sizeof(PackedVertex);
-    vertexLayout.attributeCount = 3;
-    vertexLayout.attributes = attributes;
-
-    wgpu::ColorTargetState colorTarget;
-    colorTarget.format = m_gpu.SurfaceFormat();
-    wgpu::FragmentState fragment;
-    fragment.module = module;
-    fragment.entryPoint = "fs_main";
-    fragment.targetCount = 1;
-    fragment.targets = &colorTarget;
-    wgpu::DepthStencilState depth;
-    depth.format = wgpu::TextureFormat::Depth24Plus;
-    depth.depthWriteEnabled = wgpu::OptionalBool::True;
-    depth.depthCompare = wgpu::CompareFunction::Less;
-
-    wgpu::RenderPipelineDescriptor pipeline;
-    pipeline.label = "mesh preview";
-    pipeline.layout = pipelineLayout;
-    pipeline.vertex.module = module;
-    pipeline.vertex.entryPoint = "vs_main";
-    pipeline.vertex.bufferCount = 1;
-    pipeline.vertex.buffers = &vertexLayout;
-    pipeline.fragment = &fragment;
-    pipeline.depthStencil = &depth;
-    pipeline.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
-    pipeline.primitive.cullMode = wgpu::CullMode::Back;
-    m_drawPipeline = device.CreateRenderPipeline(&pipeline);
-    return static_cast<bool>(m_drawPipeline);
+    return true;
 }
 
 void SceneDemoApp::EnsureDepthTarget() {
@@ -167,7 +156,7 @@ void SceneDemoApp::EnsureDepthTarget() {
     wgpu::TextureDescriptor descriptor;
     descriptor.label = "depth";
     descriptor.size = {m_gpu.Width(), m_gpu.Height(), 1};
-    descriptor.format = wgpu::TextureFormat::Depth24Plus;
+    descriptor.format = kDepthFormat;
     descriptor.usage = wgpu::TextureUsage::RenderAttachment;
     m_depth = m_gpu.Device().CreateTexture(&descriptor);
     m_depthWidth = m_gpu.Width();
@@ -196,13 +185,16 @@ bool SceneDemoApp::Frame(const FrameInfo& frame) {
     // Game logic, then the change upload.
     Animate(static_cast<f32>(frame.timeSeconds));
     const SceneSyncStats stats = m_sync->Sync();
+    const bool lightsChanged = m_lightSync->Sync(*m_sync);
     m_scene->Upload(*m_sync);
     m_meshes->Flush();
     m_drawQueue->Update(*m_sync, *m_scene, *m_meshes, m_frameUniforms);
+    m_forward->Update(m_lightSync->Lights(), lightsChanged, m_materials);
     if (!m_loggedScene) {
         m_loggedScene = true;
-        VT_LOG_INFO("scene: {} nodes, {} levels, {} renderables, {} draw batches", stats.nodes, stats.levels,
-                    m_scene->RenderableCount(), m_drawQueue->BatchCount());
+        VT_LOG_INFO("scene: {} nodes, {} levels, {} renderables, {} draw batches, {} lights, shading: {}", stats.nodes,
+                    stats.levels, m_scene->RenderableCount(), m_drawQueue->BatchCount(),
+                    m_lightSync->Lights().size(), m_forward->ShadingModel().Name());
     }
 
     const wgpu::Texture target = m_gpu.AcquireSurfaceTexture();
@@ -218,7 +210,7 @@ bool SceneDemoApp::Frame(const FrameInfo& frame) {
     m_lastTime = frame.timeSeconds;
     const FrameUniforms uniforms = FrameUniforms::Make(
         view, projection, {static_cast<f32>(m_gpu.Width()), static_cast<f32>(m_gpu.Height())},
-        static_cast<f32>(frame.timeSeconds), delta, static_cast<f32>(m_frameIndex++));
+        static_cast<f32>(frame.timeSeconds), delta, static_cast<f32>(m_frameIndex++), glm::vec3(0.02f));
     m_gpu.Queue().WriteBuffer(m_frameUniforms, 0, &uniforms, sizeof(uniforms));
 
     const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
@@ -247,8 +239,7 @@ bool SceneDemoApp::Frame(const FrameInfo& frame) {
     pass.depthStencilAttachment = &depth;
     {
         const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&pass);
-        render.SetPipeline(m_drawPipeline);
-        m_drawQueue->Draw(render, *m_meshes);
+        m_forward->Render(render, *m_drawQueue, *m_meshes);
         render.End();
     }
     const wgpu::CommandBuffer commands = encoder.Finish();
@@ -275,16 +266,17 @@ void SceneDemoApp::OnEvent(const Event& event) {
 }
 
 void SceneDemoApp::Shutdown() {
-    m_drawPipeline = nullptr;
     if (m_resources) {
         m_resources->Retire(std::move(m_depth));
         m_resources->Retire(std::move(m_frameUniforms));
     }
+    m_forward.reset();
     m_drawQueue.reset();
     m_meshes.reset();
     m_scene.reset();
     m_shaders.reset();
     m_resources.reset(); // destroys everything retired
+    m_lightSync.reset();
     m_sync.reset();
     m_world.reset();
     m_gpu.Shutdown();

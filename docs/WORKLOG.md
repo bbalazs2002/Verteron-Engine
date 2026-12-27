@@ -106,7 +106,12 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       `indirect-first-instance` is not required; visible-count readback for statistics). CI asserts
       "culling: 21 of 22 renderables visible" (one demo object sits behind the camera)
 - [ ] Hi-Z occlusion culling (two-pass, previous frame's depth pyramid)
-- [ ] Blinn-Phong (shading-model strategy), lights, clustered/forward+
+- [x] Blinn-Phong forward shading: `IShadingModel` strategy (`SHADING_MODEL` permutation in
+      `engine/shaders/shading/forward.wgsl`; a model is a WGSL file with `shade_light`/`shade_ambient`),
+      `MaterialTable` (one storage buffer, per-instance material index), `Light` component + `LightSync`
+      (positions/directions read from GPU world matrices, so moving lights cost no upload; max 256),
+      `ForwardRenderer` (bind groups 1 = lights, 2 = materials), adjugate normal matrix, sRGB output
+- [ ] Light clustering (forward+) once scenes have many lights; HDR target + tone mapping
 - [ ] Shadow atlas (directional + spot)
 - [ ] Cone step mapping (conemap generation compute + relief shading)
 - [ ] Demo scene in the runtime, verified by screenshot
