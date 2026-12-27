@@ -3,7 +3,7 @@
 // exceptions, waits for a console line, and saves a screenshot. Used to verify the web build without a
 // GPU or a display (CI, servers).
 //
-// Usage: node tools/webcheck.mjs --chrome <path> --url <url> [--wait-for <text>] [--timeout 20000]
+// Usage: node tools/webcheck.mjs --chrome <path> --url <url> [--wait-for <text>[||<text>...]] [--timeout 20000]
 //                                [--screenshot out.png] [--settle 1500] [--size 800x500]
 // Exit code: 0 if the wait-for text appeared and no uncaught exception or console error (console.error or
 // an engine "[error]" log line) occurred, 1 otherwise.
@@ -79,7 +79,9 @@ await send('Runtime.enable', {}, sessionId);
 await send('Page.enable', {}, sessionId);
 await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
 
-let found = !args.waitFor;
+// Every `||`-separated text must appear (in any order).
+const pendingTexts = new Set(args.waitFor ? args.waitFor.split('||') : []);
+let found = pendingTexts.size === 0;
 let exceptions = 0;
 let errors = 0;
 let resolveFound;
@@ -89,7 +91,10 @@ listeners.push((message) => {
     const text = message.params.args.map((a) => a.value ?? a.description ?? '').join(' ');
     console.log(`[console.${message.params.type}] ${text}`);
     if (message.params.type === 'error' || text.includes('[error]')) errors++;
-    if (args.waitFor && text.includes(args.waitFor)) { found = true; resolveFound(); }
+    for (const wanted of [...pendingTexts]) {
+      if (text.includes(wanted)) pendingTexts.delete(wanted);
+    }
+    if (!found && pendingTexts.size === 0) { found = true; resolveFound(); }
   } else if (message.method === 'Runtime.exceptionThrown') {
     exceptions++;
     const details = message.params.exceptionDetails;
@@ -106,6 +111,6 @@ if (args.screenshot) {
   writeFileSync(args.screenshot, Buffer.from(shot.result.data, 'base64'));
   console.log(`webcheck: screenshot saved to ${args.screenshot}`);
 }
-if (!found) console.error(`webcheck: '${args.waitFor}' did not appear`);
+if (!found) console.error(`webcheck: did not appear: ${[...pendingTexts].map((t) => `'${t}'`).join(', ')}`);
 if (errors > 0) console.error(`webcheck: ${errors} console error(s)`);
 finish(found && exceptions === 0 && errors === 0 ? 0 : 1);

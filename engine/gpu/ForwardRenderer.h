@@ -2,10 +2,12 @@
 
 // Forward scene pass: draws the draw queue's camera batches with the selected shading model, the scene
 // lights, their shadows and the material table. Owns the pass (group 1: uniforms, lights, shadow views,
-// shadow atlas, compare sampler) and material (group 2) resources.
+// shadow atlas, compare sampler) and material (group 2: material table, cone map array, relief sampler)
+// resources.
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "gpu/ConemapLibrary.h"
 #include "gpu/GpuDrawQueue.h"
 #include "gpu/ShadowRenderer.h"
 #include "render/MaterialTable.h"
@@ -17,8 +19,8 @@ namespace vt {
 class ForwardRenderer {
 public:
     ForwardRenderer(GpuResources& resources, ShaderCompiler& shaders, const GpuDrawQueue& drawQueue,
-                    const ShadowRenderer& shadows, const IShadingModel& shadingModel, wgpu::TextureFormat colorFormat,
-                    wgpu::TextureFormat depthFormat);
+                    const ShadowRenderer& shadows, const ConemapLibrary& conemaps, const IShadingModel& shadingModel,
+                    wgpu::TextureFormat colorFormat, wgpu::TextureFormat depthFormat);
     ~ForwardRenderer();
     VT_NON_MOVABLE(ForwardRenderer);
 
@@ -35,6 +37,9 @@ private:
     GpuResources& m_resources;
     const ShadowRenderer& m_shadows;
     u32 m_shadowGeneration = 0xFFFFFFFFu;
+    const ConemapLibrary& m_conemaps;
+    u32 m_conemapGeneration = 0xFFFFFFFFu;
+    wgpu::Sampler m_reliefSampler;
     const IShadingModel& m_shadingModel;
     wgpu::BindGroupLayout m_passLayout;
     wgpu::BindGroupLayout m_materialLayout;

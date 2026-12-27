@@ -121,7 +121,14 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       slope bias. Point-light (cube) shadows are not implemented yet
 - [x] First uncaptured WebGPU error is shown on the page and rendering stops (no error flood)
 - [x] Demo animates with a fixed step per frame, so the CI culling check is deterministic
-- [ ] Cone step mapping (conemap generation compute + relief shading)
+- [x] Cone step mapping (port of the thesis): `GenerateConemap` CPU reference (tested against brute force
+      and for safety), `relief/conemap_generate.wgsl` (same algorithm, conservative half-texel-diagonal),
+      `ConemapLibrary` (all cone maps in one rgba16float texture array, layer per relief material, grows
+      by GPU copy; readback for verification), `relief/cone_step.wgsl` (cone stepping in tangent space,
+      min-of-4 cone sampling, cotangent frame from derivatives so meshes need no tangents), material
+      fields `reliefLayer/reliefScale/uvScale/reliefSteps`. The runtime checks the GPU conemap against the
+      CPU reference on every start (CI waits for it). Follow-ups: tileable (wrapping) cone generation,
+      height maps from image assets, silhouette/self-shadowing of the relief
 - [ ] Demo scene in the runtime, verified by screenshot
 
 ### M0 checklist
@@ -196,6 +203,9 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   lifetime contract is now documented on `ModuleLoader::Register`.
 - `SceneSync::Sync()` advances the world version after reading (writes later in the same frame count as
   newer); change checks use `>`.
+
+- Cone step mapping ported; the shader embedder now emits `unsigned char` arrays (non-ASCII bytes in a
+  shader comment broke the build).
 
 ## Next steps
 

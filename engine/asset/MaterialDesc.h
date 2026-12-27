@@ -12,7 +12,7 @@
 namespace vt {
 
 struct MaterialDesc {
-    static constexpr u32 kVersion = 1;
+    static constexpr u32 kVersion = 2;
 
     std::string name;
 
@@ -31,6 +31,9 @@ struct MaterialDesc {
     std::string normalMap;    // norm (or map_Bump / bump)
     std::string heightMap;    // disp: relief mapping (cone step mapping)
     std::string emissionMap;  // map_Ke
+    // Relief (cone step mapping from heightMap): depth of the relief in uv units, and uv tiling.
+    f32 reliefScale = 0.05f;
+    f32 uvScale = 1.0f;
 };
 
 } // namespace vt

@@ -19,10 +19,18 @@ wgpu::BindGroupLayoutEntry Entry(u32 binding, wgpu::BufferBindingType type) {
 } // namespace
 
 ForwardRenderer::ForwardRenderer(GpuResources& resources, ShaderCompiler& shaders, const GpuDrawQueue& drawQueue,
-                                 const ShadowRenderer& shadows, const IShadingModel& shadingModel,
-                                 wgpu::TextureFormat colorFormat, wgpu::TextureFormat depthFormat)
-    : m_resources(resources), m_shadows(shadows), m_shadingModel(shadingModel) {
+                                 const ShadowRenderer& shadows, const ConemapLibrary& conemaps,
+                                 const IShadingModel& shadingModel, wgpu::TextureFormat colorFormat,
+                                 wgpu::TextureFormat depthFormat)
+    : m_resources(resources), m_shadows(shadows), m_conemaps(conemaps), m_shadingModel(shadingModel) {
     const wgpu::Device& device = m_resources.Device();
+    wgpu::SamplerDescriptor relief;
+    relief.label = "relief";
+    relief.addressModeU = wgpu::AddressMode::Repeat;
+    relief.addressModeV = wgpu::AddressMode::Repeat;
+    relief.magFilter = wgpu::FilterMode::Linear;
+    relief.minFilter = wgpu::FilterMode::Linear;
+    m_reliefSampler = device.CreateSampler(&relief);
     wgpu::BindGroupLayoutEntry atlasEntry;
     atlasEntry.binding = 3;
     atlasEntry.visibility = wgpu::ShaderStage::Fragment;
@@ -41,11 +49,21 @@ ForwardRenderer::ForwardRenderer(GpuResources& resources, ShaderCompiler& shader
     passLayout.entryCount = std::size(passEntries);
     passLayout.entries = passEntries;
     m_passLayout = device.CreateBindGroupLayout(&passLayout);
-    const wgpu::BindGroupLayoutEntry materialEntry = Entry(0, wgpu::BufferBindingType::ReadOnlyStorage);
+    wgpu::BindGroupLayoutEntry conemapEntry;
+    conemapEntry.binding = 1;
+    conemapEntry.visibility = wgpu::ShaderStage::Fragment;
+    conemapEntry.texture.sampleType = wgpu::TextureSampleType::Float;
+    conemapEntry.texture.viewDimension = wgpu::TextureViewDimension::e2DArray;
+    wgpu::BindGroupLayoutEntry reliefSamplerEntry;
+    reliefSamplerEntry.binding = 2;
+    reliefSamplerEntry.visibility = wgpu::ShaderStage::Fragment;
+    reliefSamplerEntry.sampler.type = wgpu::SamplerBindingType::Filtering;
+    const wgpu::BindGroupLayoutEntry materialEntries[] = {Entry(0, wgpu::BufferBindingType::ReadOnlyStorage),
+                                                          conemapEntry, reliefSamplerEntry};
     wgpu::BindGroupLayoutDescriptor materialLayout;
     materialLayout.label = "materials";
-    materialLayout.entryCount = 1;
-    materialLayout.entries = &materialEntry;
+    materialLayout.entryCount = std::size(materialEntries);
+    materialLayout.entries = materialEntries;
     m_materialLayout = device.CreateBindGroupLayout(&materialLayout);
 
     wgpu::BufferDescriptor uniforms;
@@ -166,13 +184,19 @@ void ForwardRenderer::Update(const std::vector<GpuLight>& lights, bool lightsCha
         m_passGroup = device.CreateBindGroup(&group);
         m_passGroupDirty = false;
     }
+    if (m_conemaps.Generation() != m_conemapGeneration) {
+        m_materialGroupDirty = true;
+    }
     if (m_materialGroupDirty) {
-        const wgpu::BindGroupEntry entry{.binding = 0, .buffer = m_materials};
+        const wgpu::BindGroupEntry entries[] = {{.binding = 0, .buffer = m_materials},
+                                                {.binding = 1, .textureView = m_conemaps.ArrayView()},
+                                                {.binding = 2, .sampler = m_reliefSampler}};
+        m_conemapGeneration = m_conemaps.Generation();
         wgpu::BindGroupDescriptor group;
         group.label = "materials";
         group.layout = m_materialLayout;
-        group.entryCount = 1;
-        group.entries = &entry;
+        group.entryCount = std::size(entries);
+        group.entries = entries;
         m_materialGroup = device.CreateBindGroup(&group);
         m_materialGroupDirty = false;
     }

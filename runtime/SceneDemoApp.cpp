@@ -1,5 +1,6 @@
 #include "SceneDemoApp.h"
 
+#include <algorithm>
 #include <cmath>
 #include <type_traits>
 #include <variant>
@@ -8,6 +9,7 @@
 
 #include "core/Log.h"
 #include "geometry/PrimitiveShapes.h"
+#include "render/Conemap.h"
 #include "render/FrameUniforms.h"
 #include "scene/SceneComponents.h"
 
@@ -49,7 +51,61 @@ MaterialDesc MakeMaterial(u32 rgb, f32 specular, f32 shininess, f32 emission = 0
     return desc;
 }
 
+// Brick wall heights: bevelled bricks in staggered rows with mortar grooves and a little surface noise.
+std::vector<f32> BrickHeights(u32 size) {
+    std::vector<f32> heights(static_cast<usize>(size) * size);
+    const f32 rows = 4.0f;
+    const f32 columns = 2.0f;
+    for (u32 y = 0; y < size; ++y) {
+        for (u32 x = 0; x < size; ++x) {
+            const f32 v = (static_cast<f32>(y) + 0.5f) / static_cast<f32>(size) * rows;
+            const f32 row = std::floor(v);
+            const f32 u = (static_cast<f32>(x) + 0.5f) / static_cast<f32>(size) * columns +
+                          (static_cast<i32>(row) % 2 == 0 ? 0.0f : 0.5f);
+            const f32 fu = u - std::floor(u);
+            const f32 fv = v - row;
+            const f32 edge = std::min(std::min(fu, 1.0f - fu) * 2.0f, std::min(fv, 1.0f - fv)); // to the mortar
+            const f32 bevel = std::clamp((edge - 0.03f) / 0.08f, 0.0f, 1.0f);
+            const f32 noise = 0.03f * std::sin(static_cast<f32>(x) * 0.71f) * std::sin(static_cast<f32>(y) * 0.53f);
+            heights[static_cast<usize>(y) * size + x] = std::clamp(0.1f + 0.8f * bevel + noise * bevel, 0.0f, 1.0f);
+        }
+    }
+    return heights;
+}
+
 } // namespace
+
+u32 SceneDemoApp::CreateBrickRelief() {
+    const u32 size = m_conemaps->LayerSize();
+    std::vector<f32> heights = BrickHeights(size);
+    const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
+    const u32 layer = m_conemaps->Add(encoder, heights);
+    // Verify the WGSL generator against the CPU reference on this very map.
+    m_conemaps->Readback(encoder, layer, [heights, size](std::vector<f32> gpu) {
+        const std::vector<f32> reference = GenerateConemap(heights, size, size);
+        f32 maxHeightError = 0.0f;
+        f32 maxTangentError = 0.0f;
+        u32 unsafe = 0;
+        for (usize i = 0; i < reference.size(); ++i) {
+            maxHeightError = std::max(maxHeightError, std::abs(gpu[i * 2] - heights[i]));
+            const f32 tangent = gpu[i * 2 + 1];
+            maxTangentError = std::max(maxTangentError, std::abs(tangent - reference[i]) / std::max(reference[i], 1e-3f));
+            unsafe += tangent > reference[i] ? 1u : 0u; // a wider cone than the reference would be unsafe
+        }
+        if (unsafe == 0 && maxHeightError < 2e-3f && maxTangentError < 4e-3f) {
+            VT_LOG_INFO("conemap: GPU matches CPU reference ({}x{}, max height error {}, max tangent error {})",
+                        size, size, maxHeightError, maxTangentError);
+        } else {
+            VT_LOG_ERROR("conemap: GPU differs from CPU reference ({} unsafe texels, max height error {}, max "
+                         "tangent error {})",
+                         unsafe, maxHeightError, maxTangentError);
+        }
+    });
+    const wgpu::CommandBuffer commands = encoder.Finish();
+    m_resources->Submit(&commands, 1);
+    m_conemaps->BeginReadbacks();
+    return layer;
+}
 
 bool SceneDemoApp::Init(u32 width, u32 height) {
     m_world = std::make_unique<World>(m_registry);
@@ -59,7 +115,7 @@ bool SceneDemoApp::Init(u32 width, u32 height) {
     return m_gpu.State() != GpuState::Failed;
 }
 
-void SceneDemoApp::BuildScene(u32 sphere, u32 box) {
+void SceneDemoApp::BuildScene(u32 sphere, u32 box, u32 brickRelief) {
     World& world = *m_world;
     const u32 sunMaterial = m_materials.Add(MakeMaterial(0xf59e0b, 0.0f, 1.0f, 1.0f)); // beam, emissive
     const u32 planetMaterials[5] = {
@@ -70,7 +126,11 @@ void SceneDemoApp::BuildScene(u32 sphere, u32 box) {
         m_materials.Add(MakeMaterial(0xe2e8f0, 0.2f, 16.0f)),
     };
     const u32 moonMaterial = m_materials.Add(MakeMaterial(0x8b95a7, 0.1f, 8.0f));
-    const u32 groundMaterial = m_materials.Add(MakeMaterial(0x273046, 0.15f, 12.0f)); // border token
+    MaterialDesc brick = MakeMaterial(0x8a5a44, 0.25f, 24.0f); // brick
+    brick.reliefScale = 0.06f;
+    brick.uvScale = 7.0f;
+    const u32 groundMaterial = m_materials.Add(brick);
+    m_materials.SetReliefLayer(groundMaterial, brickRelief);
 
     auto node = [&](glm::vec3 position, f32 scale, Entity parent) {
         const Entity e = world.Create();
@@ -143,9 +203,11 @@ bool SceneDemoApp::CreateRenderer() {
     m_meshes = std::make_unique<GpuMeshPool>(*m_resources);
     m_drawQueue = std::make_unique<GpuDrawQueue>(*m_resources, *m_shaders);
     m_shadows = std::make_unique<ShadowRenderer>(*m_resources, *m_shaders, *m_drawQueue, m_shadowPlanner.Settings());
-    m_forward = std::make_unique<ForwardRenderer>(*m_resources, *m_shaders, *m_drawQueue, *m_shadows, m_shadingModel,
-                                                  m_gpu.SurfaceFormat(), kDepthFormat);
-    if (!m_scene->IsValid() || !m_drawQueue->IsValid() || !m_shadows->IsValid() || !m_forward->IsValid()) {
+    m_conemaps = std::make_unique<ConemapLibrary>(*m_resources, *m_shaders, 256);
+    m_forward = std::make_unique<ForwardRenderer>(*m_resources, *m_shaders, *m_drawQueue, *m_shadows, *m_conemaps,
+                                                  m_shadingModel, m_gpu.SurfaceFormat(), kDepthFormat);
+    if (!m_scene->IsValid() || !m_drawQueue->IsValid() || !m_shadows->IsValid() || !m_conemaps->IsValid() ||
+        !m_forward->IsValid()) {
         return false;
     }
     const MeshUploadResult sphere = m_meshes->AddMesh(CreateUvSphere(0.5f, 40, 20));
@@ -154,7 +216,7 @@ bool SceneDemoApp::CreateRenderer() {
         VT_LOG_ERROR("demo meshes: {}{}", sphere.error, box.error);
         return false;
     }
-    BuildScene(sphere.primitives[0], box.primitives[0]);
+    BuildScene(sphere.primitives[0], box.primitives[0], CreateBrickRelief());
 
     wgpu::BufferDescriptor uniforms;
     uniforms.label = "frame uniforms";
@@ -303,6 +365,7 @@ void SceneDemoApp::Shutdown() {
         m_resources->Retire(std::move(m_frameUniforms));
     }
     m_forward.reset();
+    m_conemaps.reset();
     m_shadows.reset();
     m_drawQueue.reset();
     m_meshes.reset();

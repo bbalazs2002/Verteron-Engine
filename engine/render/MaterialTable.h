@@ -10,14 +10,20 @@
 
 namespace vt {
 
-// Matches `struct Material` in engine/shaders/shading/lighting.wgsl (64 bytes).
+constexpr u32 kNoRelief = 0xFFFFFFFFu;
+
+// Matches `struct Material` in engine/shaders/shading/lighting.wgsl (80 bytes).
 struct GpuMaterial {
     f32 diffuse[4];  // rgb, opacity
     f32 specular[4]; // rgb, shininess (Blinn-Phong exponent)
     f32 ambient[4];  // rgb, unused
     f32 emission[4]; // rgb, unused
+    u32 reliefLayer; // conemap array layer, kNoRelief = flat
+    f32 reliefScale; // relief depth in uv units
+    f32 uvScale;
+    u32 reliefSteps; // cone steps per pixel
 };
-static_assert(sizeof(GpuMaterial) == 64);
+static_assert(sizeof(GpuMaterial) == 80);
 
 GpuMaterial ToGpuMaterial(const MaterialDesc& desc);
 
@@ -30,6 +36,8 @@ public:
 
     u32 Add(const MaterialDesc& desc);
     void Update(u32 id, const MaterialDesc& desc);
+    // Attaches a cone map layer (ConemapLibrary) to the material; kNoRelief detaches it.
+    void SetReliefLayer(u32 id, u32 layer, u32 steps = 24);
     // The id is reused by a later Add; draws that still reference it show the new material.
     void Remove(u32 id);
 

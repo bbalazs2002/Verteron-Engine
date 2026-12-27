@@ -14,7 +14,11 @@ GpuMaterial ToGpuMaterial(const MaterialDesc& desc) {
     return GpuMaterial{{desc.diffuse.r, desc.diffuse.g, desc.diffuse.b, desc.opacity},
                        {desc.specular.r, desc.specular.g, desc.specular.b, std::max(desc.shininess, 1.0f)},
                        {desc.ambient.r, desc.ambient.g, desc.ambient.b, 0.0f},
-                       {desc.emission.r, desc.emission.g, desc.emission.b, 0.0f}};
+                       {desc.emission.r, desc.emission.g, desc.emission.b, 0.0f},
+                       kNoRelief,
+                       desc.reliefScale,
+                       desc.uvScale,
+                       0};
 }
 
 MaterialTable::MaterialTable() {
@@ -40,7 +44,18 @@ u32 MaterialTable::Add(const MaterialDesc& desc) {
 
 void MaterialTable::Update(u32 id, const MaterialDesc& desc) {
     VT_ASSERT(id < m_entries.size(), "unknown material id");
+    const u32 layer = m_entries[id].reliefLayer; // the relief binding is not part of the descriptor
+    const u32 steps = m_entries[id].reliefSteps;
     m_entries[id] = ToGpuMaterial(desc);
+    m_entries[id].reliefLayer = layer;
+    m_entries[id].reliefSteps = steps;
+    m_dirty = true;
+}
+
+void MaterialTable::SetReliefLayer(u32 id, u32 layer, u32 steps) {
+    VT_ASSERT(id < m_entries.size(), "unknown material id");
+    m_entries[id].reliefLayer = layer;
+    m_entries[id].reliefSteps = steps;
     m_dirty = true;
 }
 

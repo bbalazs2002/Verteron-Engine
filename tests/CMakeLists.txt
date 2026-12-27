@@ -18,6 +18,7 @@ add_executable(tests_core
     render/DrawBatchesTests.cpp
     render/ShadingDataTests.cpp
     render/ShadowAtlasTests.cpp
+    render/ConemapTests.cpp
     module/ModuleHeapTests.cpp
     module/ModuleLoaderTests.cpp
 )

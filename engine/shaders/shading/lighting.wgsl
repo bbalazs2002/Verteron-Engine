@@ -19,11 +19,17 @@ struct Light {
     shadow_bias : f32,  // in shadow-map texels
 }
 
+const NO_RELIEF : u32 = 0xFFFFFFFFu;
+
 struct Material {
     diffuse : vec4f,  // rgb, opacity
     specular : vec4f, // rgb, shininess
     ambient : vec4f,
     emission : vec4f,
+    relief_layer : u32, // conemap layer or NO_RELIEF
+    relief_scale : f32, // relief depth in uv units
+    uv_scale : f32,
+    relief_steps : u32,
 }
 
 struct Surface {

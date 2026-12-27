@@ -6,6 +6,7 @@
 #include "shading/lighting.wgsl"
 #define SHADOW_SAMPLING
 #include "shading/shadows.wgsl"
+#include "relief/cone_step.wgsl"
 
 #define BLINN_PHONG 0
 #pragma permutation SHADING_MODEL BLINN_PHONG
@@ -29,6 +30,8 @@ struct PassUniforms {
 @group(1) @binding(3) var shadow_atlas : texture_depth_2d;
 @group(1) @binding(4) var shadow_compare : sampler_comparison;
 @group(2) @binding(0) var<storage, read> materials : array<Material>;
+@group(2) @binding(1) var conemaps : texture_2d_array<f32>;
+@group(2) @binding(2) var relief_sampler : sampler;
 @group(3) @binding(0) var<uniform> batch : DrawBatch;
 
 struct VertexIn {
@@ -75,6 +78,21 @@ fn fs_main(input : VertexOut) -> @location(0) vec4f {
     surface.normal = normalize(input.normal);
     surface.view = normalize(frame.camera_position.xyz - input.world_position);
     surface.material = materials[input.material];
+
+    // Derivatives in uniform control flow (needed by the relief tangent frame).
+    let uv = input.uv * surface.material.uv_scale;
+    let dp_dx = dpdx(input.world_position);
+    let dp_dy = dpdy(input.world_position);
+    let duv_dx = dpdx(uv);
+    let duv_dy = dpdy(uv);
+    if (surface.material.relief_layer != NO_RELIEF) {
+        let frame_tbn = cotangent_frame(surface.normal, dp_dx, dp_dy, duv_dx, duv_dy);
+        let view_tangent = surface.view * frame_tbn; // = transpose(tbn) * view
+        let layer = surface.material.relief_layer;
+        let relief_uv = cone_step_mapping(uv, view_tangent, layer, surface.material.relief_scale,
+                                          surface.material.relief_steps);
+        surface.normal = normalize(frame_tbn * relief_normal(relief_uv, layer, surface.material.relief_scale));
+    }
 
     var color = surface.material.emission.rgb + shade_ambient(surface, frame.ambient.rgb);
     for (var i = 0u; i < pass_uniforms.light_count; i = i + 1u) {
