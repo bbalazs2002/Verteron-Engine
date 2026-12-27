@@ -20,6 +20,7 @@ add_library(vt_core STATIC
     core/memory/MemoryStats.cpp
     core/serialization/Json.cpp
     serialization/FieldSerializer.cpp
+    shader/ShaderPreprocessor.cpp
 )
 add_library(vt::core ALIAS vt_core)
 target_include_directories(vt_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

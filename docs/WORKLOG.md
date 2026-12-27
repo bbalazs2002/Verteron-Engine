@@ -16,6 +16,9 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
    source /opt/emsdk/emsdk_env.sh
    cmake --preset web-debug && cmake --build build/web-debug -j2 && ctest --preset web-debug
    ```
+   Browser check (software WebGPU, no GPU/display needed): serve the runtime with `tools/serve.py`, then
+   `node tools/webcheck.mjs --chrome /opt/chrome-headless-shell/linux-159.0.8154.112/chrome-headless-shell-linux64/chrome-headless-shell --url http://127.0.0.1:<port>/ --wait-for "WebGPU ready" --screenshot out.png`
+   (needs `source /opt/emsdk/emsdk_env.sh` for node). Read the PNG to verify rendering.
    Sanitizers (native): `cmake --preset native-asan && cmake --build --preset native-asan && ctest --preset native-asan`.
 4. Git: https://github.com/bbalazs2002/Verteron-Engine (`origin`, branch `main`). The user set up `gh` with a
    fine-grained token; pushing works. Repo-local identity: `bbalazs2002` + GitHub noreply address.
@@ -37,7 +40,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 |---|---|
 | M0 — skeleton (CMake, CI, platform, WebGPU, main loop, triangle) | done (verified in Chromium and Firefox) |
 | M1 — core (memory, jobs, ECS, reflection, CommandQueue, assets OBJ/MTL, module loader prototype) | done |
-| M2 — GPU scene and renderer | next |
+| M2 — GPU scene and renderer | in progress |
 
 ### M1 checklist
 
@@ -71,6 +74,24 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - [x] Fragmentation metrics: `AllocatorStats` + `IMemoryStatsSource` + `MemoryStatsRegistry` (RAII
       registration); sources: pools, arenas, `World` (chunk pool, chunk rows), `ModuleLoader` (per module);
       `QueryProcessHeap()` (mallinfo + WebAssembly memory size). Profiler panel comes with the editor (M3).
+
+### M2 checklist
+
+- [x] WGSL preprocessor (`engine/shader/`): includes with namespace roots (`engine/`, `project/`), never
+      leaving a root; `#define/#undef`, object-like macro expansion outside (nestable) comments; `#if/#ifdef/
+      #ifndef/#elif/#else/#endif` with a full C-like expression parser (`defined`, arithmetic, bitwise,
+      logical, ternary); `#pragma once`, `#pragma permutation` (first value = default, unknown value =
+      warning); `#error/#warning`; circular-include detection; source map (`MapLine`); 10 tests
+- [x] Headless browser verification: Chrome headless shell + SwiftShader WebGPU, `tools/webcheck.mjs`
+      (DevTools protocol: console, exceptions, wait-for text, screenshot); also in CI (web job)
+- [ ] Deferred GPU destruction queue (`OnSubmittedWorkDone`), GPU buffer suballocator, upload ring
+- [ ] GPU scene: components, object/transform buffers, delta upload, transform propagation (compute)
+- [ ] Mesh pool (shared vertex/index buffers) + OBJ upload
+- [ ] Compute frustum culling -> indirect draws; Hi-Z occlusion
+- [ ] Blinn-Phong (shading-model strategy), lights, clustered/forward+
+- [ ] Shadow atlas (directional + spot)
+- [ ] Cone step mapping (conemap generation compute + relief shading)
+- [ ] Demo scene in the runtime, verified by screenshot
 
 ### M0 checklist
 
@@ -134,6 +155,10 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   mapping and style values, approximations for effects ImGui lacks. Contrast ratios computed (WCAG AA).
   `web/shell.html` restyled with the tokens. Architecture: Verteron theme replaces "UE5 theme"; new default
   panels Compute Passes and WGSL Preview. The editor theme itself is implemented in M3.
+
+- User decision: the mockups define style only; their texts are placeholders; UI language stays English.
+- M2 started: WGSL preprocessor; headless Chrome (SwiftShader WebGPU) installed for automated render
+  checks (libs via apt + `/opt/chrome-headless-shell`, logged in `/root/MAINTENANCE-LOG.md`).
 
 ## Next steps
 

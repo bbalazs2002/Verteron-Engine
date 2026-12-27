@@ -7,7 +7,8 @@ Reference mockups (HTML/CSS, by the project owner):
 - [mockups/editor.html](mockups/editor.html): editor layout and components
 - [mockups/landing.html](mockups/landing.html) + [landing.css](mockups/landing.css): website hero
 
-The mockups define the *look*; the editor implements it in ImGui and does not need to match them
+The mockups define the *style only*: their texts, labels and example content are placeholders and are
+not normative (the UI language stays English). The editor implements the look in ImGui and does not need to match them
 pixel for pixel. Where ImGui cannot reproduce an effect (blur, CSS gradients, glows) the closest
 cheap approximation is listed below.
 
@@ -148,8 +149,8 @@ Style: `WindowRounding 0`, `ChildRounding 6`, `FrameRounding 4` (buttons via a `
 
 - The runtime shell (`web/shell.html`), the `app` service pages and `HOSTING.md`-style pages use the
   CSS tokens above verbatim (`landing.css` is the reference).
-- The website hero follows `mockups/landing.html`. The UI language of shipped surfaces is English
-  (project convention); a Hungarian page needs an explicit decision.
+- The website hero follows the style of `mockups/landing.html` (its copy is a placeholder). All shipped
+  surfaces are in English.
 - Accessibility: text/background pairs meet WCAG AA (text on bg ≈ 17:1, text-muted on surface ≈ 7:1,
   text-dim on surface ≈ 3.6:1, so text-dim is only for labels and non-essential text); focus is always
   visible (2 px particle-hover outline).

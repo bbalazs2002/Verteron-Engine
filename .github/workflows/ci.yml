@@ -59,8 +59,20 @@ jobs:
           cmake --preset web-release -DWG_WARNINGS_AS_ERRORS=ON
           cmake --build build/web-release -j"$(nproc)"
           ctest --preset web-release
-      - name: Upload runtime
+      - name: Render check in headless Chrome (software WebGPU)
+        run: |
+          source "$HOME/emsdk/emsdk_env.sh"
+          npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$HOME/chrome" > /dev/null
+          CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
+          python3 tools/serve.py build/web-release/runtime --port 8080 &
+          sleep 1
+          node tools/webcheck.mjs --chrome "$CHROME" --url http://127.0.0.1:8080/ \
+            --wait-for "WebGPU ready" --screenshot runtime.png --timeout 30000
+      - name: Upload runtime and screenshot
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: verteron-runtime-web
-          path: build/web-release/runtime/index.*
+          path: |
+            build/web-release/runtime/index.*
+            runtime.png

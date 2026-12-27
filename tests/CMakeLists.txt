@@ -11,6 +11,7 @@ add_executable(tests_core
     core/MemoryStatsTests.cpp
     serialization/FieldSerializerTests.cpp
     asset/AssetDatabaseTests.cpp
+    shader/ShaderPreprocessorTests.cpp
     module/ModuleHeapTests.cpp
     module/ModuleLoaderTests.cpp
 )
