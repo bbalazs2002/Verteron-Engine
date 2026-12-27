@@ -14,7 +14,7 @@ jobs:
     name: Native (GCC, no GPU)
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Configure
@@ -28,7 +28,7 @@ jobs:
     name: Web (Emscripten, WebGPU)
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Read pinned Emscripten version

@@ -69,7 +69,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       HTML shell (WebGPU + cross-origin-isolation checks, Linux flag hint), `tools/serve.py` (COOP/COEP, wasm MIME)
 - [x] Runtime verified in Chromium by the user (2026-12-27): triangle visible, rotates counter-clockwise,
       vertex colors interpolate correctly (served via `tools/serve.py` + SSH tunnel)
-- [x] GitHub Actions CI (native + web, warnings as errors, runtime artifact) — not run yet (no remote repo)
+- [x] GitHub Actions CI (native + web, warnings as errors, runtime artifact) — green on the first push (run 52151701830)
 - [x] README
 
 ## Session log
@@ -95,8 +95,10 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   WebGPU rejects such views). Removed the flag from the runtime (tests under Node keep `=1`). The shell now
   catches `error` / `unhandledrejection` / `onAbort` and shows a fatal-error page with message, stack trace and
   user agent instead of a frozen canvas. Awaiting re-test in Firefox.
-- GitHub repo created by the user: https://github.com/bbalazs2002/Verteron-Engine (remote `origin`; nothing
-  committed or pushed yet).
+- GitHub repo created by the user: https://github.com/bbalazs2002/Verteron-Engine (remote `origin`).
+  First commit `d566f02` pushed on top of the GitHub "Initial commit" (MIT LICENSE). Push works through
+  `gh auth git-credential` (user's fine-grained token). Repo-local git identity: `bbalazs2002` with the GitHub
+  noreply address (keeps the private e-mail out of public history).
 
 ## Next steps
 
