@@ -14,6 +14,8 @@ add_executable(tests_core
     asset/AssetDatabaseTests.cpp
     shader/ShaderPreprocessorTests.cpp
     scene/SceneSyncTests.cpp
+    geometry/MeshPackingTests.cpp
+    render/DrawBatchesTests.cpp
     module/ModuleHeapTests.cpp
     module/ModuleLoaderTests.cpp
 )

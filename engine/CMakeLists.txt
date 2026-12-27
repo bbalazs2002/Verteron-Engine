@@ -13,6 +13,8 @@ add_library(vt_core STATIC
     ecs/ComponentRegistry.cpp
     ecs/World.cpp
     geometry/MeshTopology.cpp
+    geometry/MeshPacking.cpp
+    geometry/PrimitiveShapes.cpp
     asset/FileReader.cpp
     asset/ObjImporter.cpp
     asset/AssetDatabase.cpp
@@ -23,6 +25,7 @@ add_library(vt_core STATIC
     serialization/FieldSerializer.cpp
     shader/ShaderPreprocessor.cpp
     scene/SceneSync.cpp
+    render/DrawBatches.cpp
 )
 add_library(vt::core ALIAS vt_core)
 
@@ -58,7 +61,7 @@ vt_target_warnings(vt_platform)
 
 # vt_gpu: WebGPU backend (web: emdawnwebgpu; native: Dawn, optional).
 if(VT_GPU_ENABLED)
-    add_library(vt_gpu STATIC gpu/GpuContext.cpp gpu/GpuResources.cpp gpu/ShaderCompiler.cpp gpu/GpuScene.cpp)
+    add_library(vt_gpu STATIC gpu/GpuContext.cpp gpu/GpuResources.cpp gpu/ShaderCompiler.cpp gpu/GpuScene.cpp gpu/GpuMeshPool.cpp gpu/GpuDrawQueue.cpp)
     add_library(vt::gpu ALIAS vt_gpu)
     target_link_libraries(vt_gpu PUBLIC vt_core)
     if(EMSCRIPTEN)

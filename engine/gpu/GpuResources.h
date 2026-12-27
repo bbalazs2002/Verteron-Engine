@@ -32,6 +32,9 @@ public:
     // Destroys the object once every submission made so far has completed.
     void Retire(wgpu::Buffer buffer);
     void Retire(wgpu::Texture texture);
+    // Runs `release` once every submission made so far has completed. `release` must not refer to an
+    // object that can be destroyed before this GpuResources (it may run from the destructor).
+    void Defer(DeferredReleaseQueue::Release release) { m_releases.Enqueue(m_submitted, std::move(release)); }
 
     u64 SubmittedSerial() const { return m_submitted; }
     u64 CompletedSerial() const;

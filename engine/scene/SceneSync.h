@@ -68,7 +68,8 @@ public:
     const std::vector<u32>& LevelOffsets() const { return m_levelOffsets; }
     bool HierarchyChanged() const { return m_hierarchyChanged; }
 
-    // Slots whose MeshRenderer exists, for drawing (rebuilt when the set changes).
+    // Slots whose MeshRenderer exists, for drawing. RenderablesChanged() is also set when a renderer's mesh
+    // changed (draw batches depend on it).
     const std::vector<u32>& RenderableSlots() const { return m_renderable; }
     bool RenderablesChanged() const { return m_renderablesChanged; }
 

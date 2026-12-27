@@ -77,7 +77,7 @@ SceneSyncStats SceneSync::Sync() {
         GpuNodeRender& r = m_renders[node.slot];
         const MeshRenderer* renderer = m_world.GetConst<MeshRenderer>(entity);
         const u32 mesh = renderer != nullptr ? renderer->mesh : kNoMesh;
-        if ((mesh == kNoMesh) != (r.mesh == kNoMesh)) {
+        if (mesh != r.mesh) { // presence or primitive changed: draw batches must be rebuilt
             renderDirty = true;
         }
         r = GpuNodeRender{mesh, renderer != nullptr ? renderer->material : 0, entity.index, entity.generation};

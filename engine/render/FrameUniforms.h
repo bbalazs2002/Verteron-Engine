@@ -1,0 +1,38 @@
+#pragma once
+
+// Per-frame constants; layout matches `struct Frame` in engine/shaders/scene/frame.wgsl.
+
+#include <glm/glm.hpp>
+
+#include "geometry/Frustum.h"
+
+namespace vt {
+
+struct FrameUniforms {
+    glm::mat4 viewProjection;
+    glm::mat4 view;
+    glm::vec4 cameraPosition;
+    glm::vec4 frustum[6];
+    glm::vec4 lightDirection;
+    glm::vec4 viewport;
+    glm::vec4 time;
+
+    static FrameUniforms Make(const glm::mat4& view, const glm::mat4& projection, glm::vec2 viewportSize,
+                              float seconds, float delta, float frameIndex) {
+        FrameUniforms f{};
+        f.view = view;
+        f.viewProjection = projection * view;
+        f.cameraPosition = glm::vec4(glm::vec3(glm::inverse(view)[3]), 1.0f);
+        const Frustum frustum = Frustum::FromViewProjection(f.viewProjection);
+        for (int i = 0; i < 6; ++i) {
+            f.frustum[i] = frustum.planes[static_cast<size_t>(i)];
+        }
+        f.lightDirection = glm::vec4(glm::normalize(glm::vec3(0.4f, 1.0f, 0.6f)), 0.0f);
+        f.viewport = {viewportSize.x, viewportSize.y, 1.0f / viewportSize.x, 1.0f / viewportSize.y};
+        f.time = {seconds, delta, frameIndex, 0.0f};
+        return f;
+    }
+};
+static_assert(sizeof(FrameUniforms) == 288);
+
+} // namespace vt

@@ -96,8 +96,16 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       dynamic-offset uniform); engine shader library embedded at build time (`engine/shaders/**` ->
       `engine/...`), `ShaderCompiler` maps WGSL compiler messages back to source files; runtime demo scene
       (41 nodes, 4 levels) verified by headless screenshot
-- [ ] Mesh pool (shared vertex/index buffers) + OBJ upload
-- [ ] Compute frustum culling -> indirect draws; Hi-Z occlusion
+- [x] Mesh pool: `PackMesh` (interleaved 32-byte vertices, one primitive per submesh, Ritter bounding
+      spheres, validation), `CreateBox`/`CreateUvSphere`, `GpuMeshPool` (shared vertex/index arenas,
+      primitive table, frees deferred by submission serial, content version); OBJ assets are uploaded with
+      `AddMesh(MeshData)` once the asset pipeline feeds it
+- [x] Compute frustum culling -> indirect draws: `DrawBatches` (one batch per primitive, instance ranges),
+      `Frustum` (Gribb-Hartmann, mirrored in WGSL), `GpuDrawQueue` (reset + cull dispatches, atomic
+      append into visible lists, one `DrawIndexedIndirect` per batch, batch offset via dynamic uniform so
+      `indirect-first-instance` is not required; visible-count readback for statistics). CI asserts
+      "culling: 21 of 22 renderables visible" (one demo object sits behind the camera)
+- [ ] Hi-Z occlusion culling (two-pass, previous frame's depth pyramid)
 - [ ] Blinn-Phong (shading-model strategy), lights, clustered/forward+
 - [ ] Shadow atlas (directional + spot)
 - [ ] Cone step mapping (conemap generation compute + relief shading)

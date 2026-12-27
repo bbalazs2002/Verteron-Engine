@@ -12,6 +12,8 @@
 #include "ecs/World.h"
 #include "gpu/GpuContext.h"
 #include "gpu/GpuResources.h"
+#include "gpu/GpuDrawQueue.h"
+#include "gpu/GpuMeshPool.h"
 #include "gpu/GpuScene.h"
 #include "gpu/ShaderCompiler.h"
 #include "platform/Application.h"
@@ -35,10 +37,9 @@ private:
     };
 
     bool CreateRenderer();
-    void BuildScene();
+    void BuildScene(u32 sphere, u32 box);
     void Animate(f32 time);
     void EnsureDepthTarget();
-    void RebuildDrawBindings();
 
     GpuContext m_gpu;
     ComponentRegistry m_registry;
@@ -50,15 +51,18 @@ private:
     std::unique_ptr<GpuResources> m_resources;
     std::unique_ptr<ShaderCompiler> m_shaders;
     std::unique_ptr<GpuScene> m_scene;
+    std::unique_ptr<GpuMeshPool> m_meshes;
+    std::unique_ptr<GpuDrawQueue> m_drawQueue;
     wgpu::RenderPipeline m_drawPipeline;
     wgpu::Buffer m_frameUniforms;
-    wgpu::BindGroup m_drawGroup;
-    u32 m_drawGroupGeneration = 0xFFFFFFFFu;
+    f64 m_lastTime = 0.0;
+    u32 m_frameIndex = 0;
     wgpu::Texture m_depth;
     u32 m_depthWidth = 0;
     u32 m_depthHeight = 0;
     bool m_failureReported = false;
     bool m_loggedScene = false;
+    bool m_loggedVisible = false;
 };
 
 } // namespace vt

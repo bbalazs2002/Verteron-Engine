@@ -18,3 +18,18 @@ struct NodeRender {
     entity_index : u32,
     entity_generation : u32,
 }
+
+// Mesh pool draw range and object-space bounding sphere (engine/gpu/GpuMeshPool.h).
+struct Primitive {
+    first_index : u32,
+    index_count : u32,
+    base_vertex : i32,
+    alive : u32,
+    bounds_center : vec3f,
+    bounds_radius : f32,
+}
+
+// Per-draw constants of a batch (bind group 3, dynamic offset).
+struct DrawBatch {
+    instance_base : u32,
+}

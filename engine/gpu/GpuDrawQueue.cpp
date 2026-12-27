@@ -1,0 +1,299 @@
+#include "gpu/GpuDrawQueue.h"
+
+#include <algorithm>
+#include <bit>
+
+#include "core/Log.h"
+
+namespace vt {
+
+namespace {
+
+constexpr u32 kBatchStride = 256;
+constexpr u32 kWorkgroupSize = 64;
+
+wgpu::BindGroupLayoutEntry BufferEntry(u32 binding, wgpu::ShaderStage stages, wgpu::BufferBindingType type,
+                                       bool dynamicOffset = false) {
+    wgpu::BindGroupLayoutEntry entry;
+    entry.binding = binding;
+    entry.visibility = stages;
+    entry.buffer.type = type;
+    entry.buffer.hasDynamicOffset = dynamicOffset;
+    return entry;
+}
+
+wgpu::BindGroupLayout CreateLayout(const wgpu::Device& device, const char* label,
+                                   std::initializer_list<wgpu::BindGroupLayoutEntry> entries) {
+    wgpu::BindGroupLayoutDescriptor descriptor;
+    descriptor.label = label;
+    descriptor.entryCount = entries.size();
+    descriptor.entries = entries.begin();
+    return device.CreateBindGroupLayout(&descriptor);
+}
+
+u64 Grow(u64 required, u64 minimum) {
+    return std::max(minimum, std::bit_ceil(std::max<u64>(required, 1)));
+}
+
+} // namespace
+
+GpuDrawQueue::GpuDrawQueue(GpuResources& resources, ShaderCompiler& shaders) : m_resources(resources) {
+    const wgpu::Device& device = m_resources.Device();
+    using S = wgpu::ShaderStage;
+    using B = wgpu::BufferBindingType;
+    m_cullLayout = CreateLayout(device, "culling",
+                                {BufferEntry(0, S::Compute, B::Uniform), BufferEntry(1, S::Compute, B::Uniform),
+                                 BufferEntry(2, S::Compute, B::ReadOnlyStorage),
+                                 BufferEntry(3, S::Compute, B::ReadOnlyStorage),
+                                 BufferEntry(4, S::Compute, B::ReadOnlyStorage),
+                                 BufferEntry(5, S::Compute, B::ReadOnlyStorage),
+                                 BufferEntry(6, S::Compute, B::ReadOnlyStorage), BufferEntry(7, S::Compute, B::Storage),
+                                 BufferEntry(8, S::Compute, B::Storage)});
+    m_drawLayout = CreateLayout(device, "scene draw",
+                                {BufferEntry(0, S::Vertex | S::Fragment, B::Uniform),
+                                 BufferEntry(1, S::Vertex, B::ReadOnlyStorage),
+                                 BufferEntry(2, S::Vertex | S::Fragment, B::ReadOnlyStorage),
+                                 BufferEntry(3, S::Vertex, B::ReadOnlyStorage)});
+    m_batchLayout = CreateLayout(device, "draw batch", {BufferEntry(0, S::Vertex | S::Fragment, B::Uniform, true)});
+    m_emptyLayout = CreateLayout(device, "empty", {});
+    wgpu::BindGroupDescriptor empty;
+    empty.layout = m_emptyLayout;
+    m_emptyGroup = device.CreateBindGroup(&empty);
+
+    m_params = CreateBuffer("cull params", 16, wgpu::BufferUsage::Uniform);
+
+    const wgpu::ShaderModule module = shaders.Compile("engine/scene/culling.wgsl");
+    if (!module) {
+        return;
+    }
+    wgpu::PipelineLayoutDescriptor layout;
+    layout.bindGroupLayoutCount = 1;
+    layout.bindGroupLayouts = &m_cullLayout;
+    const wgpu::PipelineLayout pipelineLayout = device.CreatePipelineLayout(&layout);
+    wgpu::ComputePipelineDescriptor pipeline;
+    pipeline.layout = pipelineLayout;
+    pipeline.compute.module = module;
+    pipeline.label = "culling reset";
+    pipeline.compute.entryPoint = "reset";
+    m_resetPipeline = device.CreateComputePipeline(&pipeline);
+    pipeline.label = "culling";
+    pipeline.compute.entryPoint = "cull";
+    m_cullPipeline = device.CreateComputePipeline(&pipeline);
+}
+
+GpuDrawQueue::~GpuDrawQueue() {
+    m_cullGroup = nullptr;
+    m_drawGroup = nullptr;
+    m_batchGroup = nullptr;
+    m_resources.Retire(std::move(m_params));
+    m_resources.Retire(std::move(m_primitiveDraw));
+    m_resources.Retire(std::move(m_drawArgs));
+    m_resources.Retire(std::move(m_visible));
+    m_resources.Retire(std::move(m_batchUniforms));
+    if (!m_readback->pending) {
+        m_resources.Retire(std::move(m_readback->buffer));
+    } // else: the map callback still owns it; it is released with the shared state
+}
+
+void GpuDrawQueue::RequestVisibleCount(const wgpu::CommandEncoder& encoder) {
+    Readback& readback = *m_readback;
+    if (readback.pending || readback.requested || !m_drawArgs || m_batches.Batches().empty()) {
+        return;
+    }
+    const u64 bytes = u64{BatchCount()} * 20;
+    if (!readback.buffer || readback.buffer.GetSize() < bytes) {
+        m_resources.Retire(std::move(readback.buffer));
+        readback.buffer = CreateBuffer("draw args readback", Grow(bytes, 256), wgpu::BufferUsage::MapRead);
+    }
+    encoder.CopyBufferToBuffer(m_drawArgs, 0, readback.buffer, 0, bytes);
+    readback.bytes = bytes;
+    readback.batches = BatchCount();
+    readback.requested = true;
+}
+
+void GpuDrawQueue::BeginReadback() {
+    std::shared_ptr<Readback> readback = m_readback;
+    if (!readback->requested) {
+        return;
+    }
+    readback->requested = false;
+    readback->pending = true;
+    readback->buffer.MapAsync(wgpu::MapMode::Read, 0, readback->bytes, wgpu::CallbackMode::AllowSpontaneous,
+                              [readback](wgpu::MapAsyncStatus status, wgpu::StringView) {
+                                  readback->pending = false;
+                                  if (status != wgpu::MapAsyncStatus::Success) {
+                                      return;
+                                  }
+                                  const auto* args = static_cast<const u32*>(
+                                      readback->buffer.GetConstMappedRange(0, readback->bytes));
+                                  u32 visible = 0;
+                                  for (u32 b = 0; args != nullptr && b < readback->batches; ++b) {
+                                      visible += args[b * 5 + 1];
+                                  }
+                                  readback->visible = visible;
+                                  readback->buffer.Unmap();
+                              });
+}
+
+wgpu::Buffer GpuDrawQueue::CreateBuffer(const char* label, u64 size, wgpu::BufferUsage usage) const {
+    wgpu::BufferDescriptor descriptor;
+    descriptor.label = label;
+    descriptor.size = size;
+    descriptor.usage = usage | wgpu::BufferUsage::CopyDst;
+    return m_resources.Device().CreateBuffer(&descriptor);
+}
+
+void GpuDrawQueue::RebuildBatches(const SceneSync& sync, const GpuMeshPool& meshes) {
+    m_batches.Build(sync.RenderableSlots(), sync.Renders(), meshes.PrimitiveCount());
+    if (m_batches.SkippedRenderables() > 0) {
+        VT_LOG_WARN("draw queue: {} renderables reference an unknown mesh primitive", m_batches.SkippedRenderables());
+    }
+    const auto& batches = m_batches.Batches();
+    const wgpu::Queue& queue = m_resources.Queue();
+    using U = wgpu::BufferUsage;
+
+    const u64 primitiveDrawBytes = std::max<u64>(meshes.PrimitiveCount(), 1) * 8;
+    if (primitiveDrawBytes > m_primitiveDrawCapacity) {
+        m_primitiveDrawCapacity = Grow(primitiveDrawBytes, 512);
+        m_resources.Retire(std::move(m_primitiveDraw));
+        m_primitiveDraw = CreateBuffer("primitive draw table", m_primitiveDrawCapacity, U::Storage);
+        m_bindingsDirty = true;
+    }
+    const u64 argsBytes = std::max<u64>(batches.size(), 1) * 20;
+    if (argsBytes > m_drawArgsCapacity) {
+        m_drawArgsCapacity = Grow(argsBytes, 1280);
+        m_resources.Retire(std::move(m_drawArgs));
+        m_drawArgs = CreateBuffer("indirect draw args", m_drawArgsCapacity, U::Storage | U::Indirect | U::CopySrc);
+        m_bindingsDirty = true;
+    }
+    const u64 visibleBytes = std::max<u64>(m_batches.InstanceCapacity(), 1) * 4;
+    if (visibleBytes > m_visibleCapacity) {
+        m_visibleCapacity = Grow(visibleBytes, 1024);
+        m_resources.Retire(std::move(m_visible));
+        m_visible = CreateBuffer("visible instances", m_visibleCapacity, U::Storage);
+        m_bindingsDirty = true;
+    }
+    const u64 batchBytes = std::max<u64>(batches.size(), 1) * kBatchStride;
+    if (batchBytes > m_batchUniformCapacity) {
+        m_batchUniformCapacity = Grow(batchBytes, 16 * kBatchStride);
+        m_resources.Retire(std::move(m_batchUniforms));
+        m_batchUniforms = CreateBuffer("draw batch uniforms", m_batchUniformCapacity, U::Uniform);
+        m_bindingsDirty = true;
+    }
+
+    std::vector<u32> primitiveDraw(static_cast<usize>(meshes.PrimitiveCount()) * 2, 0);
+    std::vector<u32> args(batches.size() * 5, 0);
+    std::vector<u32> batchUniforms(batches.size() * (kBatchStride / 4), 0);
+    for (u32 b = 0; b < batches.size(); ++b) {
+        const DrawBatch& batch = batches[b];
+        const GpuPrimitive& primitive = meshes.Primitive(batch.primitive);
+        primitiveDraw[batch.primitive * 2] = b;
+        primitiveDraw[batch.primitive * 2 + 1] = batch.instanceBase;
+        args[b * 5 + 0] = primitive.indexCount;
+        args[b * 5 + 1] = 0; // instanceCount: written by the culling pass
+        args[b * 5 + 2] = primitive.firstIndex;
+        args[b * 5 + 3] = static_cast<u32>(primitive.baseVertex);
+        args[b * 5 + 4] = 0; // firstInstance must be 0 without the indirect-first-instance feature
+        batchUniforms[b * (kBatchStride / 4)] = batch.instanceBase;
+    }
+    if (!primitiveDraw.empty()) {
+        queue.WriteBuffer(m_primitiveDraw, 0, primitiveDraw.data(), primitiveDraw.size() * 4);
+    }
+    if (!args.empty()) {
+        queue.WriteBuffer(m_drawArgs, 0, args.data(), args.size() * 4);
+        queue.WriteBuffer(m_batchUniforms, 0, batchUniforms.data(), batchUniforms.size() * 4);
+    }
+    m_renderableCount = static_cast<u32>(sync.RenderableSlots().size());
+    const u32 params[4] = {m_renderableCount, static_cast<u32>(batches.size()), 0, 0};
+    queue.WriteBuffer(m_params, 0, params, sizeof(params));
+}
+
+void GpuDrawQueue::Update(const SceneSync& sync, const GpuScene& scene, const GpuMeshPool& meshes,
+                          const wgpu::Buffer& frameUniforms) {
+    if (!IsValid()) {
+        return;
+    }
+    // Draw ranges are baked into the indirect arguments, so any mesh add/remove rebuilds the batches.
+    if (sync.RenderablesChanged() || meshes.ContentVersion() != m_meshContentVersion || !m_drawArgs) {
+        RebuildBatches(sync, meshes);
+        m_meshContentVersion = meshes.ContentVersion();
+    }
+    if (scene.Generation() != m_sceneGeneration || meshes.Generation() != m_meshGeneration) {
+        m_bindingsDirty = true;
+    }
+    if (!m_bindingsDirty) {
+        return;
+    }
+    const wgpu::Device& device = m_resources.Device();
+    const wgpu::BindGroupEntry cullEntries[] = {
+        {.binding = 0, .buffer = frameUniforms},
+        {.binding = 1, .buffer = m_params},
+        {.binding = 2, .buffer = scene.WorldMatrices()},
+        {.binding = 3, .buffer = scene.NodeRenders()},
+        {.binding = 4, .buffer = scene.RenderableSlots()},
+        {.binding = 5, .buffer = meshes.Primitives()},
+        {.binding = 6, .buffer = m_primitiveDraw},
+        {.binding = 7, .buffer = m_drawArgs},
+        {.binding = 8, .buffer = m_visible},
+    };
+    wgpu::BindGroupDescriptor cull;
+    cull.label = "culling";
+    cull.layout = m_cullLayout;
+    cull.entryCount = std::size(cullEntries);
+    cull.entries = cullEntries;
+    m_cullGroup = device.CreateBindGroup(&cull);
+
+    const wgpu::BindGroupEntry drawEntries[] = {
+        {.binding = 0, .buffer = frameUniforms},
+        {.binding = 1, .buffer = scene.WorldMatrices()},
+        {.binding = 2, .buffer = scene.NodeRenders()},
+        {.binding = 3, .buffer = m_visible},
+    };
+    wgpu::BindGroupDescriptor draw;
+    draw.label = "scene draw";
+    draw.layout = m_drawLayout;
+    draw.entryCount = std::size(drawEntries);
+    draw.entries = drawEntries;
+    m_drawGroup = device.CreateBindGroup(&draw);
+
+    const wgpu::BindGroupEntry batchEntry{.binding = 0, .buffer = m_batchUniforms, .size = 16};
+    wgpu::BindGroupDescriptor batch;
+    batch.label = "draw batch";
+    batch.layout = m_batchLayout;
+    batch.entryCount = 1;
+    batch.entries = &batchEntry;
+    m_batchGroup = device.CreateBindGroup(&batch);
+
+    m_sceneGeneration = scene.Generation();
+    m_meshGeneration = meshes.Generation();
+    m_bindingsDirty = false;
+}
+
+void GpuDrawQueue::Cull(const wgpu::ComputePassEncoder& pass) const {
+    if (!IsValid() || !m_cullGroup || m_batches.Batches().empty()) {
+        return;
+    }
+    pass.SetBindGroup(0, m_cullGroup);
+    pass.SetPipeline(m_resetPipeline);
+    pass.DispatchWorkgroups((BatchCount() + kWorkgroupSize - 1) / kWorkgroupSize);
+    pass.SetPipeline(m_cullPipeline);
+    pass.DispatchWorkgroups((m_renderableCount + kWorkgroupSize - 1) / kWorkgroupSize);
+}
+
+void GpuDrawQueue::Draw(const wgpu::RenderPassEncoder& pass, const GpuMeshPool& meshes) const {
+    if (!IsValid() || !m_drawGroup || m_batches.Batches().empty()) {
+        return;
+    }
+    pass.SetBindGroup(0, m_drawGroup);
+    pass.SetBindGroup(1, m_emptyGroup);
+    pass.SetBindGroup(2, m_emptyGroup);
+    pass.SetVertexBuffer(0, meshes.Vertices());
+    pass.SetIndexBuffer(meshes.Indices(), wgpu::IndexFormat::Uint32);
+    for (u32 b = 0; b < BatchCount(); ++b) {
+        const u32 offset = b * kBatchStride;
+        pass.SetBindGroup(3, m_batchGroup, 1, &offset);
+        pass.DrawIndexedIndirect(m_drawArgs, u64{b} * 20);
+    }
+}
+
+} // namespace vt
