@@ -3,12 +3,16 @@
 // Asynchronous, reference-counted asset storage for one asset type.
 //
 // Lifecycle (Architecture 5.6): Load() returns immediately with a reference in the Loading state;
-// the loader runs on a worker thread; its result is applied on the main thread at the start of a
-// frame through the command queue (Ready / Failed). When the last reference goes away the asset is
-// released by CollectGarbage() (called once per frame), never in the middle of a frame.
+// the loader runs on a worker thread and pushes a completion command into the store's own command
+// queue; ProcessCompletions() applies them on the main thread at the start of a frame (Ready / Failed).
+// When the last reference goes away the asset is released by CollectGarbage() (called once per frame),
+// never in the middle of a frame.
 //
-// Threading: Load/Get/State/references and CollectGarbage are main-thread only. Loaders run on workers
-// and must not touch the store.
+// The completion queue is owned by the store (not shared), so destroying the store can never leave a
+// command behind that points to it: the destructor waits for running loads and drops their results.
+//
+// Threading: everything except the loader is main-thread only. Loaders run on workers and must not
+// touch the store.
 
 #include <functional>
 #include <optional>
@@ -79,14 +83,12 @@ public:
     // Runs on a worker thread: loads `path`, returning the value or nullopt with `error` set.
     using Loader = std::function<std::optional<T>(const std::string& path, std::string& error)>;
 
-    AssetStore(JobSystem& jobs, ICommandQueue& commands, Loader loader)
-        : m_jobs(jobs), m_commands(commands), m_loader(std::move(loader)) {}
+    AssetStore(JobSystem& jobs, Loader loader) : m_jobs(jobs), m_loader(std::move(loader)) {}
 
-    // Waits for running loads. The owner must execute (or clear) the command queue before destroying
-    // the store, so that no completion command refers to it.
+    // Waits for running loads, then destroys their unapplied results together with every asset.
     ~AssetStore() {
         m_jobs.Wait(m_inFlight);
-        VT_VERIFY(m_pendingCompletions == 0, "asset store destroyed before its completions were executed");
+        m_completions.Clear();
         VT_ASSERT(LiveReferences() == 0, "asset store destroyed while references are alive");
         m_entries.Clear();
     }
@@ -106,7 +108,10 @@ public:
         return AssetRef<T>(this, handle);
     }
 
-    // Releases every asset without references. Call once per frame (after the command queue ran).
+    // Applies the results of finished loads. Call once per frame on the main thread.
+    void ProcessCompletions() { m_completions.Execute(); }
+
+    // Releases every asset without references. Call once per frame (after ProcessCompletions).
     usize CollectGarbage() {
         usize released = 0;
         for (auto it = m_byPath.begin(); it != m_byPath.end();) {
@@ -159,7 +164,7 @@ private:
                 if (!value && error.empty()) {
                     error = "loader returned no value";
                 }
-                m_commands.Push<CompleteCommand>(this, handle, std::move(value), std::move(error));
+                m_completions.Push<CompleteCommand>(this, handle, std::move(value), std::move(error));
             },
             &m_inFlight);
     }
@@ -193,10 +198,10 @@ private:
     }
 
     JobSystem& m_jobs;
-    ICommandQueue& m_commands;
     Loader m_loader;
     HandlePool<Entry, typename AssetRef<T>::Tag> m_entries;
     std::unordered_map<std::string, HandleT> m_byPath;
+    CommandQueue m_completions;
     JobCounter m_inFlight;
     u32 m_pendingCompletions = 0;
 };

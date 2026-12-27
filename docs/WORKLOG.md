@@ -81,7 +81,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - Created the repository skeleton and the M1 core listed above; 35 native tests pass.
 - Fixed: `LinearArena` aligned offsets relative to the block instead of the absolute address.
 - M0: platform layer, WebGPU context, triangle runtime, HTML shell, dev server, CI, README.
-- `AssetStore<T>` with 5 tests; total 40 tests, passing natively and as WebAssembly under Node.js.
+- `AssetStore<T>` with 6 tests; total 41 tests, passing natively and as WebAssembly under Node.js.
 - Native debug and web release both build with `-Werror` (GLM included as SYSTEM via own `vt_glm` target,
   GLM's own library build disabled). Release `index.wasm` = 164 KB.
 
@@ -99,6 +99,13 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   First commit `d566f02` pushed on top of the GitHub "Initial commit" (MIT LICENSE). Push works through
   `gh auth git-credential` (user's fine-grained token). Repo-local git identity: `bbalazs2002` with the GitHub
   noreply address (keeps the private e-mail out of public history).
+
+- CI run 2 exposed a race in `AssetStoreTest.DeduplicatesByPath` (web job): the test pumped a fixed 1000
+  iterations, a slow-starting WASM worker had not run yet, and the store's destructor then aborted on the
+  unapplied completion. Fix: the completion `CommandQueue` is now owned by the store (`ProcessCompletions()`
+  per frame; the destructor waits for loads and drops unapplied results, so no command can outlive it);
+  the test pump is time-bounded (10 s). New test `DestroyingTheStoreDropsUnappliedResults`. Stress-tested:
+  300 repeats under Node and 1000 natively, with CPU load, 0 failures.
 
 ## Next steps
 

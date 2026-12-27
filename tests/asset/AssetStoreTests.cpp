@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <chrono>
 #include <string>
 #include <thread>
 
@@ -16,7 +17,6 @@ struct TextAsset {
 class AssetStoreTest : public ::testing::Test {
 protected:
     JobSystem jobs{2};
-    CommandQueue commands;
     std::atomic<int> loads{0};
 
     AssetStore<TextAsset>::Loader MakeLoader() {
@@ -30,18 +30,21 @@ protected:
         };
     }
 
-    // Runs frames until the store has no pending work (bounded).
-    void PumpUntilIdle(AssetStore<TextAsset>& store) {
-        for (int i = 0; i < 1000 && store.HasPendingWork(); ++i) {
-            commands.Execute();
-            std::this_thread::yield();
+    // Runs "frames" until the store has no pending work. Bounded by time, not iterations: worker threads
+    // (WebAssembly pthreads on CI runners in particular) may take a while to pick up the first job.
+    static void PumpUntilIdle(AssetStore<TextAsset>& store) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (store.HasPendingWork() && std::chrono::steady_clock::now() < deadline) {
+            store.ProcessCompletions();
+            std::this_thread::sleep_for(std::chrono::microseconds(100));
         }
-        commands.Execute();
+        store.ProcessCompletions();
+        ASSERT_FALSE(store.HasPendingWork()) << "loads did not finish in time";
     }
 };
 
 TEST_F(AssetStoreTest, LoadsAsynchronouslyAndAppliesOnTheMainThread) {
-    AssetStore<TextAsset> store(jobs, commands, MakeLoader());
+    AssetStore<TextAsset> store(jobs, MakeLoader());
     AssetRef<TextAsset> ref = store.Load("a.txt");
     ASSERT_TRUE(ref);
     // Not ready until the completion command has run, even if the worker already finished.
@@ -52,7 +55,7 @@ TEST_F(AssetStoreTest, LoadsAsynchronouslyAndAppliesOnTheMainThread) {
 }
 
 TEST_F(AssetStoreTest, DeduplicatesByPath) {
-    AssetStore<TextAsset> store(jobs, commands, MakeLoader());
+    AssetStore<TextAsset> store(jobs, MakeLoader());
     AssetRef<TextAsset> a = store.Load("same");
     AssetRef<TextAsset> b = store.Load("same");
     PumpUntilIdle(store);
@@ -62,7 +65,7 @@ TEST_F(AssetStoreTest, DeduplicatesByPath) {
 }
 
 TEST_F(AssetStoreTest, ReportsFailures) {
-    AssetStore<TextAsset> store(jobs, commands, MakeLoader());
+    AssetStore<TextAsset> store(jobs, MakeLoader());
     AssetRef<TextAsset> ref = store.Load("missing");
     PumpUntilIdle(store);
     EXPECT_EQ(ref.State(), AssetState::Failed);
@@ -71,7 +74,7 @@ TEST_F(AssetStoreTest, ReportsFailures) {
 }
 
 TEST_F(AssetStoreTest, ReleasesUnreferencedAssetsOnlyInGarbageCollection) {
-    AssetStore<TextAsset> store(jobs, commands, MakeLoader());
+    AssetStore<TextAsset> store(jobs, MakeLoader());
     {
         AssetRef<TextAsset> ref = store.Load("temp");
         AssetRef<TextAsset> copy = ref;
@@ -88,12 +91,21 @@ TEST_F(AssetStoreTest, ReleasesUnreferencedAssetsOnlyInGarbageCollection) {
 }
 
 TEST_F(AssetStoreTest, KeepsLoadingAssetsDuringCollection) {
-    AssetStore<TextAsset> store(jobs, commands, MakeLoader());
+    AssetStore<TextAsset> store(jobs, MakeLoader());
     store.Load("dropped-while-loading").Reset();
     store.CollectGarbage(); // must not destroy an entry that a worker is still loading
     PumpUntilIdle(store);
     EXPECT_EQ(store.CollectGarbage(), 1u);
     EXPECT_EQ(store.Count(), 0u);
+}
+
+TEST_F(AssetStoreTest, DestroyingTheStoreDropsUnappliedResults) {
+    {
+        AssetStore<TextAsset> store(jobs, MakeLoader());
+        store.Load("never-applied").Reset();
+        // No ProcessCompletions(): the destructor must wait for the worker and free its result.
+    }
+    SUCCEED(); // reaching this line means the destructor neither aborted nor deadlocked
 }
 
 } // namespace
