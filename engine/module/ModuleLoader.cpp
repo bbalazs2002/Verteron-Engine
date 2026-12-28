@@ -10,6 +10,10 @@
 
 #if VT_PLATFORM_WEB
 #include <emscripten/emscripten.h>
+#include <emscripten/em_js.h>
+
+// The runtime helpers the EM_JS glue below calls (linked into the JS library, not exported on Module).
+EM_JS_DEPS(vt_module_loader, "$UTF8ToString,$stringToUTF8");
 #endif
 
 namespace vt {

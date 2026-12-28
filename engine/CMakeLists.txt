@@ -115,10 +115,10 @@ endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/module/AllowedImports.inc CONTENT "${_vt_imports_inc}")
 target_include_directories(vt_module PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 if(EMSCRIPTEN)
-    # The loader grows the function table and uses these runtime helpers from its EM_JS glue.
-    target_link_options(vt_module PUBLIC
-        -sALLOW_TABLE_GROWTH=1
-        -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToUTF8)
+    # The loader grows the function table. Its EM_JS glue declares the runtime helpers it uses with
+    # EM_JS_DEPS instead of EXPORTED_RUNTIME_METHODS: that is a single setting, and an executable's own list
+    # (the editor's FS, ...) must not be replaced by a library's.
+    target_link_options(vt_module PUBLIC -sALLOW_TABLE_GROWTH=1)
 endif()
 vt_target_warnings(vt_module)
 
