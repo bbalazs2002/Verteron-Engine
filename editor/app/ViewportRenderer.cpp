@@ -328,6 +328,7 @@ void ViewportRenderer::RecordOverlay(const wgpu::CommandEncoder& encoder, const 
     depth.view = m_scene.DepthView();
     depth.depthLoadOp = wgpu::LoadOp::Load;
     depth.depthStoreOp = wgpu::StoreOp::Store;
+    depth.depthClearValue = 1.0f; // unused with Load, but the browser binding rejects the NaN default
     wgpu::RenderPassDescriptor pass;
     pass.label = "editor overlay";
     pass.colorAttachmentCount = 1;
