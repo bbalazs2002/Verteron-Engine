@@ -1,6 +1,9 @@
 #pragma once
 
+#include <span>
+
 #include "core/Base.h"
+#include "render/FrameUniforms.h"
 
 namespace vt::editor {
 
@@ -10,5 +13,34 @@ enum class EditorMode : u8 { Edit, Play, Paused };
 
 enum class GizmoTool : u8 { Select, Move, Rotate, Scale };
 enum class GizmoSpace : u8 { World, Local };
+
+// The viewport's view modes in menu order; `group` starts a new separated group in menus.
+struct ViewModeEntry {
+    RenderDebugMode mode;
+    const char* label;
+    bool group;
+};
+inline std::span<const ViewModeEntry> ViewModes() {
+    static constexpr ViewModeEntry kModes[] = {
+        {RenderDebugMode::None, "Lit", false},
+        {RenderDebugMode::Unlit, "Unlit", false},
+        {RenderDebugMode::NoMaterials, "No materials", false},
+        {RenderDebugMode::Normals, "Normals", true},
+        {RenderDebugMode::LightCount, "Lights per cluster", false},
+        {RenderDebugMode::ReliefSteps, "Relief steps", true},
+        {RenderDebugMode::ReliefHeight, "Relief height", false},
+        {RenderDebugMode::ReliefCone, "Relief cones", false},
+    };
+    static_assert(std::size(kModes) == kRenderDebugModeCount);
+    return kModes;
+}
+inline const char* ViewModeLabel(RenderDebugMode mode) {
+    for (const ViewModeEntry& entry : ViewModes()) {
+        if (entry.mode == mode) {
+            return entry.label;
+        }
+    }
+    return "Lit";
+}
 
 } // namespace vt::editor

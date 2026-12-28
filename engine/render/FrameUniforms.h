@@ -16,7 +16,16 @@ enum class RenderDebugMode : u32 {
     ReliefHeight = 2, // height at the relief hit point
     ReliefCone = 3,   // cone opening (tangent) at the hit point: narrow cones = slow stepping
     LightCount = 4,   // lights in the fragment's cluster (forward+)
+    Normals = 5,      // world-space normals as colour (relief normals included)
+    Unlit = 6,        // material colours with a flat ambient tint, no lights
+    NoMaterials = 7,  // lit, but every surface is plain grey (geometry and lighting only)
 };
+constexpr u32 kRenderDebugModeCount = 8;
+
+// Debug views that show lit HDR radiance (they keep the tone curve).
+constexpr bool IsLitDebugMode(RenderDebugMode mode) {
+    return mode == RenderDebugMode::None || mode == RenderDebugMode::NoMaterials;
+}
 
 struct FrameUniforms {
     glm::mat4 viewProjection;

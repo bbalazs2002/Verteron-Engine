@@ -3,6 +3,8 @@
 #include <glm/gtc/quaternion.hpp>
 #include <imgui.h>
 #include <imgui_impl_null.h>
+#include <imgui_internal.h>
+#include <ImGuizmo.h>
 
 #include "core/EditorContext.h"
 #include "core/EditorSelfTest.h"
@@ -266,6 +268,193 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     ImGui_ImplNullRender_Shutdown();
     ImGui_ImplNullPlatform_Shutdown();
     ImGui::DestroyContext();
+}
+
+} // namespace
+} // namespace vt::editor
+
+namespace vt::editor {
+namespace {
+
+// The editor UI driven headlessly with simulated mouse input.
+struct HeadlessUi {
+    explicit HeadlessUi(EditorContext& context) : log(std::make_shared<LogBuffer>()) {
+        ImGui::CreateContext();
+        ImGuiIO& io = ImGui::GetIO();
+        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+        io.ConfigWindowsMoveFromTitleBarOnly = true;
+        ImGui_ImplNullPlatform_Init();
+        ImGui_ImplNullRender_Init();
+        io.DisplaySize = ImVec2(1600, 900);
+        EditorTheme::Apply(1.0f);
+        EditorTheme::LoadFonts(VT_EDITOR_FONT_DIR, 1.0f);
+        context.SetViewport(&viewport);
+        RegisterBuiltinPanels(panels, log);
+        shell = std::make_unique<EditorShell>(context, panels);
+        shell->LoadLayout();
+        ctx = &context;
+    }
+    ~HeadlessUi() {
+        shell.reset();
+        panels.Clear();
+        ctx->SetViewport(nullptr);
+        ImGui_ImplNullRender_Shutdown();
+        ImGui_ImplNullPlatform_Shutdown();
+        ImGui::DestroyContext();
+    }
+    void Frame(int count = 1) {
+        for (int i = 0; i < count; ++i) {
+            ImGui_ImplNullRender_NewFrame();
+            ImGui_ImplNullPlatform_NewFrame();
+            ImGui::GetIO().DeltaTime = 1.0f / 60.0f;
+            ImGui::NewFrame();
+            shell->Draw();
+            ImGui::Render();
+        }
+    }
+    void MouseTo(glm::vec2 p) {
+        ImGui::GetIO().AddMousePosEvent(p.x, p.y);
+        Frame();
+    }
+    void Button(int button, bool down) {
+        ImGui::GetIO().AddMouseButtonEvent(button, down);
+        Frame();
+    }
+    void Key(ImGuiKey key, bool down) {
+        ImGui::GetIO().AddKeyEvent(key, down);
+        Frame();
+    }
+    // Screen position of a world point in the viewport image.
+    glm::vec2 Project(glm::vec3 world) const {
+        const glm::vec2 size(static_cast<f32>(viewport.w), static_cast<f32>(viewport.h));
+        const glm::vec4 clip = ctx->Camera().Projection(size.x / size.y) * ctx->Camera().View() * glm::vec4(world, 1.0f);
+        const glm::vec2 ndc = glm::vec2(clip) / clip.w;
+        return origin + glm::vec2((ndc.x * 0.5f + 0.5f) * size.x, (0.5f - ndc.y * 0.5f) * size.y);
+    }
+
+    std::shared_ptr<LogBuffer> log;
+    FakeViewport viewport;
+    PanelRegistry panels;
+    std::unique_ptr<EditorShell> shell;
+    EditorContext* ctx = nullptr;
+    glm::vec2 origin{0.0f};
+};
+
+TEST_F(EditorFixture, GizmoDragMovesTheSelection) {
+    HeadlessUi ui(context);
+    const Entity sun = Find("Sun");
+    context.GetSelection().Set(sun);
+    context.SetTool(GizmoTool::Move);
+    ui.Frame(4);
+    const ImGuiWindow* window = ImGui::FindWindowByName("Viewport###viewport");
+    ASSERT_NE(window, nullptr);
+    ui.origin = glm::vec2(window->InnerRect.Min.x, window->InnerRect.Min.y);
+    ASSERT_GT(ui.viewport.w, 100u);
+
+    // Walk along the screen projection of the x axis until the gizmo reports the x handle as hovered.
+    const glm::vec3 start = world.GetConst<LocalTransform>(sun)->position;
+    const glm::vec2 center = ui.Project(start);
+    const glm::vec2 axis = glm::normalize(ui.Project(start + glm::vec3(1, 0, 0)) - center);
+    glm::vec2 handle(-1.0f);
+    for (f32 d = 10.0f; d < 300.0f; d += 4.0f) {
+        ui.MouseTo(center + axis * d);
+        if (ImGuizmo::IsOver(ImGuizmo::TRANSLATE_X)) {
+            handle = center + axis * d;
+            break;
+        }
+    }
+    ASSERT_GE(handle.x, 0.0f) << "the x handle was never hovered";
+    ui.Button(0, true);
+    for (int i = 1; i <= 10; ++i) {
+        ui.MouseTo(handle + axis * (8.0f * static_cast<f32>(i)));
+    }
+    EXPECT_TRUE(ImGuizmo::IsUsing());
+    ui.Button(0, false);
+    const glm::vec3 moved = world.GetConst<LocalTransform>(sun)->position;
+    EXPECT_GT(moved.x - start.x, 0.2f);
+    EXPECT_NEAR(moved.y, start.y, 1e-3f);
+    EXPECT_NEAR(moved.z, start.z, 1e-3f);
+    EXPECT_EQ(ui.viewport.picks, 0u) << "a gizmo drag must not pick";
+    // One undo step restores it.
+    context.UndoLast();
+    EXPECT_NEAR(world.GetConst<LocalTransform>(sun)->position.x, start.x, 1e-4f);
+}
+
+TEST_F(EditorFixture, KeyboardMovesTheCameraInTheSelectedSpace) {
+    HeadlessUi ui(context);
+    ui.Frame(4);
+    const ImGuiWindow* window = ImGui::FindWindowByName("Viewport###viewport");
+    ASSERT_NE(window, nullptr);
+    const glm::vec2 middle((window->InnerRect.Min.x + window->InnerRect.Max.x) * 0.5f,
+                           (window->InnerRect.Min.y + window->InnerRect.Max.y) * 0.5f);
+    ui.MouseTo(middle);
+
+    // World: W moves along the ground (the camera looks down, the height stays).
+    context.SetSpace(GizmoSpace::World);
+    glm::vec3 before = context.Camera().Position();
+    ui.Key(ImGuiKey_W, true);
+    ui.Frame(10);
+    ui.Key(ImGuiKey_W, false);
+    glm::vec3 after = context.Camera().Position();
+    EXPECT_LT(after.z, before.z - 0.1f);
+    EXPECT_NEAR(after.y, before.y, 1e-4f);
+
+    // Local: W moves along the view direction, which points down.
+    context.SetSpace(GizmoSpace::Local);
+    before = after;
+    ui.Key(ImGuiKey_W, true);
+    ui.Frame(10);
+    ui.Key(ImGuiKey_W, false);
+    after = context.Camera().Position();
+    EXPECT_LT(after.y, before.y - 0.05f);
+
+    // E: up (world +Y in world space).
+    context.SetSpace(GizmoSpace::World);
+    before = after;
+    ui.Key(ImGuiKey_E, true);
+    ui.Frame(5);
+    ui.Key(ImGuiKey_E, false);
+    EXPECT_GT(context.Camera().Position().y, before.y + 0.05f);
+
+    // Tools moved to 1-4.
+    ui.Key(ImGuiKey_3, true);
+    ui.Key(ImGuiKey_3, false);
+    EXPECT_EQ(context.Tool(), GizmoTool::Rotate);
+    ui.Key(ImGuiKey_1, true);
+    ui.Key(ImGuiKey_1, false);
+    EXPECT_EQ(context.Tool(), GizmoTool::Select);
+
+    // Shift + wheel changes the speed instead of dollying (also as a horizontal wheel, as browsers send it).
+    const f32 speed = context.Camera().Speed();
+    before = context.Camera().Position();
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, true);
+    ImGui::GetIO().AddMouseWheelEvent(0.0f, 1.0f);
+    ui.Frame(2);
+    EXPECT_GT(context.Camera().Speed(), speed);
+    ImGui::GetIO().AddMouseWheelEvent(-2.0f, 0.0f);
+    ui.Frame(2);
+    EXPECT_LT(context.Camera().Speed(), speed);
+    EXPECT_NEAR(glm::length(context.Camera().Position() - before), 0.0f, 1e-5f);
+
+    // Shift + right drag pans: the position moves, the view direction stays.
+    const glm::vec3 forward = context.Camera().Forward();
+    ui.Button(1, true);
+    ImGui::GetIO().AddKeyEvent(ImGuiMod_Shift, false);
+    for (int i = 1; i <= 5; ++i) {
+        ui.MouseTo(middle + glm::vec2(10.0f * static_cast<f32>(i), 0.0f));
+    }
+    ui.Button(1, false);
+    EXPECT_GT(glm::length(context.Camera().Position() - before), 0.05f);
+    EXPECT_GT(glm::dot(context.Camera().Forward(), forward), 0.99999f);
+
+    // A plain right drag turns the view.
+    ui.MouseTo(middle);
+    ui.Button(1, true);
+    for (int i = 1; i <= 5; ++i) {
+        ui.MouseTo(middle + glm::vec2(10.0f * static_cast<f32>(i), 0.0f));
+    }
+    ui.Button(1, false);
+    EXPECT_LT(glm::dot(context.Camera().Forward(), forward), 0.999f);
 }
 
 } // namespace

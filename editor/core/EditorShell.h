@@ -50,6 +50,9 @@ private:
     void HandleShortcuts();
     void DrawTopBar();
     void DrawMenus();
+    // A top-level menu of the bar: its popup uses the regular frame padding, not the bar's.
+    bool BeginBarMenu(const char* label);
+    void EndBarMenu();
     void DrawStatusBar();
     void DrawPanels();
     void BuildDefaultLayout(ImGuiID dockspace);
@@ -59,6 +62,7 @@ private:
     PanelRegistry& m_panels;
     EditorActions m_actions;
     ImTextureID m_brand{};
+    ImVec2 m_normalFramePadding{4.0f, 3.0f};
     std::string m_deviceStatus = "Starting";
     bool m_deviceOk = false;
     bool m_layoutChecked = false;

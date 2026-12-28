@@ -52,6 +52,10 @@ private:
     void LoadDemoScene();
     void NewScene();
     void RequestRedraw(u32 frames = 3) { m_redrawFrames = std::max(m_redrawFrames, frames); }
+    // After input the UI keeps redrawing for a short while: ImGui animates with time (modal background
+    // fade, tooltip delay, blinking), which would otherwise stall until the next input.
+    void KeepRedrawing() { m_redrawUntil = m_now + kInputRedrawSeconds; }
+    static constexpr f64 kInputRedrawSeconds = 0.75;
 
     GpuContext m_gpu;
     ComponentRegistry m_registry;
@@ -82,6 +86,8 @@ private:
     u32 m_width = 1;
     u32 m_height = 1;
     u32 m_redrawFrames = 3;
+    f64 m_now = 0.0;
+    f64 m_redrawUntil = 0.0;
     bool m_imguiReady = false;
     bool m_failureReported = false;
     bool m_loggedReady = false;

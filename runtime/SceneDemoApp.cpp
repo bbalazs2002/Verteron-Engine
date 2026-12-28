@@ -31,9 +31,11 @@ EM_JS(void, vt_show_page_error, (const char* message), {
 void ShowPageError(const std::string& message) {
     vt_show_page_error(message.c_str());
 }
-// Debug view from the page URL (?debug=relief-steps | relief-height | relief-cone | light-count).
+// Debug view from the page URL (?debug=relief-steps | relief-height | relief-cone | light-count | normals |
+// unlit | no-materials).
 EM_JS(int, vt_debug_view_param, (), {
-    const names = ['none', 'relief-steps', 'relief-height', 'relief-cone', 'light-count'];
+    const names = ['none', 'relief-steps', 'relief-height', 'relief-cone', 'light-count', 'normals', 'unlit',
+                   'no-materials'];
     const index = names.indexOf(new URLSearchParams(window.location.search).get('debug') || 'none');
     return index < 0 ? 0 : index;
 });
@@ -57,6 +59,12 @@ const char* DebugViewName(RenderDebugMode mode) {
         return "relief-cone";
     case RenderDebugMode::LightCount:
         return "light-count";
+    case RenderDebugMode::Normals:
+        return "normals";
+    case RenderDebugMode::Unlit:
+        return "unlit";
+    case RenderDebugMode::NoMaterials:
+        return "no-materials";
     case RenderDebugMode::None:
         break;
     }

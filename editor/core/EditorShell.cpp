@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include <imgui_internal.h>
+#include <ImGuizmo.h>
 
 #include "core/EditorTheme.h"
 #include "platform/PlatformServices.h"
@@ -122,6 +123,9 @@ void EditorShell::DispatchEvents() {
 }
 
 void EditorShell::Draw() {
+    // Resets ImGuizmo's per-frame hover state; without it a handle stays "hovered" forever and can never
+    // be grabbed.
+    ImGuizmo::BeginFrame();
     DispatchEvents();
     m_context.GetSelection().Prune(m_context.GetWorld());
     DrawTopBar();
@@ -227,24 +231,26 @@ void EditorShell::HandleShortcuts() {
 void EditorShell::DrawTopBar() {
     const f32 s = EditorTheme::Scale();
     ImGuiViewport* viewport = ImGui::GetMainViewport();
+    m_normalFramePadding = ImGui::GetStyle().FramePadding;
+    // The bar's frame padding sets its height and the text line of the brand and the menu titles (the
+    // menu bar aligns text to the frame padding at BeginMenuBar), which puts them in the vertical middle.
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f * s, 9.0f * s));
     ImGui::PushStyleColor(ImGuiCol_MenuBarBg, Palette::Surface);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar;
     const f32 height = ImGui::GetFrameHeight();
     if (ImGui::BeginViewportSideBar("##topbar", viewport, ImGuiDir_Up, height, flags)) {
         if (ImGui::BeginMenuBar()) {
-            ImGui::PopStyleVar(); // regular padding for the popups and buttons inside
             const ImVec2 barMin = ImGui::GetWindowPos();
             const ImVec2 barMax(barMin.x + ImGui::GetWindowWidth(), barMin.y + ImGui::GetWindowHeight());
             ImDrawList* draw = ImGui::GetWindowDrawList();
             Gradient(draw, ImVec2(barMin.x, barMax.y - 6.0f * s), barMax, true);
             draw->AddLine(ImVec2(barMin.x, barMax.y - 1.0f), ImVec2(barMax.x, barMax.y - 1.0f), Palette::BorderBeam);
 
-            // Brand: mark + wordmark, on the menu items' text line (the menu bar's own layout).
+            // Brand: mark (centred in the bar) + wordmark (on the bar's text line, like the menu titles).
             const f32 textY = ImGui::GetCursorPosY();
             const f32 mark = 20.0f * s;
             if (m_brand != ImTextureID{}) {
-                ImGui::SetCursorPosY(textY + (ImGui::GetTextLineHeight() - mark) * 0.5f);
+                ImGui::SetCursorPosY((ImGui::GetWindowHeight() - mark) * 0.5f);
                 ImGui::Image(ImTextureRef(m_brand), ImVec2(mark, mark));
                 ImGui::SameLine();
             }
@@ -256,6 +262,7 @@ void EditorShell::DrawTopBar() {
             ImGui::PopFont();
             ImGui::SameLine(0.0f, 16.0f * s);
             DrawMenus();
+            ImGui::PopStyleVar(); // regular padding for the buttons
 
             // Center: Play / Pause / Stop.
             const EditorMode mode = m_context.Mode();
@@ -311,9 +318,22 @@ void EditorShell::DrawTopBar() {
     ImGui::PopStyleColor();
 }
 
+bool EditorShell::BeginBarMenu(const char* label) {
+    if (!ImGui::BeginMenu(label)) {
+        return false;
+    }
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, m_normalFramePadding);
+    return true;
+}
+
+void EditorShell::EndBarMenu() {
+    ImGui::PopStyleVar();
+    ImGui::EndMenu();
+}
+
 void EditorShell::DrawMenus() {
     EditorContext& c = m_context;
-    if (ImGui::BeginMenu("File")) {
+    if (BeginBarMenu("File")) {
         if (ImGui::MenuItem("New scene") && m_actions.newScene) {
             m_actions.newScene();
         }
@@ -327,9 +347,9 @@ void EditorShell::DrawMenus() {
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
             ImGui::SetTooltip("Projects, saves and autosave arrive with persistence (M4).");
         }
-        ImGui::EndMenu();
+        EndBarMenu();
     }
-    if (ImGui::BeginMenu("Edit")) {
+    if (BeginBarMenu("Edit")) {
         const bool editing = c.Mode() == EditorMode::Edit;
         const std::string undo = c.Undo().CanUndo() ? "Undo " + std::string(c.Undo().UndoName()) : "Undo";
         const std::string redo = c.Undo().CanRedo() ? "Redo " + std::string(c.Undo().RedoName()) : "Redo";
@@ -356,9 +376,9 @@ void EditorShell::DrawMenus() {
         if (ImGui::MenuItem("Select none", "Esc", false, any)) {
             c.GetSelection().Clear();
         }
-        ImGui::EndMenu();
+        EndBarMenu();
     }
-    if (ImGui::BeginMenu("Create")) {
+    if (BeginBarMenu("Create")) {
         const Entity primary = c.GetSelection().Primary();
         const Entity parent = c.GetWorld().IsAlive(primary) ? ParentOf(c.GetWorld(), primary) : kNullEntity;
         const glm::vec3 at = parent.IsNull() ? c.Camera().Pivot() : glm::vec3(0.0f);
@@ -388,13 +408,15 @@ void EditorShell::DrawMenus() {
         if (ImGui::MenuItem("Directional light")) {
             c.CreateLight(LightType::Directional, parent, at);
         }
-        ImGui::EndMenu();
+        EndBarMenu();
     }
-    if (ImGui::BeginMenu("View")) {
-        static const char* const kModes[] = {"Lit", "Relief steps", "Relief height", "Relief cones", "Lights per cluster"};
-        for (u32 i = 0; i < 5; ++i) {
-            if (ImGui::MenuItem(kModes[i], nullptr, static_cast<u32>(c.DebugMode()) == i)) {
-                c.SetDebugMode(static_cast<RenderDebugMode>(i));
+    if (BeginBarMenu("View")) {
+        for (const ViewModeEntry& entry : ViewModes()) {
+            if (entry.group) {
+                ImGui::Separator();
+            }
+            if (ImGui::MenuItem(entry.label, nullptr, c.DebugMode() == entry.mode)) {
+                c.SetDebugMode(entry.mode);
             }
         }
         ImGui::Separator();
@@ -404,9 +426,9 @@ void EditorShell::DrawMenus() {
         if (ImGui::MenuItem("Light icons", nullptr, c.ShowLightIcons())) {
             c.SetShowLightIcons(!c.ShowLightIcons());
         }
-        ImGui::EndMenu();
+        EndBarMenu();
     }
-    if (ImGui::BeginMenu("Window")) {
+    if (BeginBarMenu("Window")) {
         for (PanelRegistry::Entry& entry : m_panels.Entries()) {
             const std::string title(entry.info.title);
             if (ImGui::MenuItem(title.c_str(), nullptr, entry.open)) {
@@ -421,16 +443,16 @@ void EditorShell::DrawMenus() {
             }
             ResetLayout();
         }
-        ImGui::EndMenu();
+        EndBarMenu();
     }
-    if (ImGui::BeginMenu("Help")) {
+    if (BeginBarMenu("Help")) {
         if (ImGui::MenuItem("Controls")) {
             m_openControls = true;
         }
         if (ImGui::MenuItem("About Verteron")) {
             m_openAbout = true;
         }
-        ImGui::EndMenu();
+        EndBarMenu();
     }
 }
 
@@ -501,12 +523,14 @@ void EditorShell::DrawHelpPopups() {
     ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     if (ImGui::BeginPopupModal("Controls", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         static const char* const kRows[][2] = {
-            {"Right mouse + WASD / QE", "Fly (Shift: faster, wheel: speed)"},
+            {"W A S D / Q E", "Move (World: along the ground, Local: camera axes)"},
+            {"Shift + wheel", "Movement speed"},
+            {"Right mouse", "Look around"},
+            {"Middle or Shift + right mouse", "Pan"},
             {"Alt + left mouse", "Orbit around the pivot"},
-            {"Middle mouse", "Pan"},
             {"Wheel", "Dolly"},
             {"Left click", "Select (Ctrl: toggle, Shift: add)"},
-            {"Q / W / E / R", "Select / Move / Rotate / Scale tool"},
+            {"1 / 2 / 3 / 4", "Select / Move / Rotate / Scale tool"},
             {"Ctrl while dragging", "Snap"},
             {"F", "Focus the selection"},
             {"Ctrl+Z / Ctrl+Y", "Undo / Redo"},

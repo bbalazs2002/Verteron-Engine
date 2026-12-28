@@ -74,6 +74,10 @@ jobs:
             --wait-for "debug view: relief-steps||culling: 25 of 27" --screenshot runtime-relief-steps.png --timeout 120000 --settle 2000
           node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8080/?debug=light-count" \
             --wait-for "debug view: light-count||culling: 25 of 27" --screenshot runtime-light-count.png --timeout 120000 --settle 2000
+          for view in normals unlit no-materials; do
+            node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8080/?debug=$view" \
+              --wait-for "debug view: $view||culling: 25 of 27" --screenshot "runtime-$view.png" --timeout 120000 --settle 2000
+          done
       - name: Editor check in headless Chrome (self-test, screenshot)
         run: |
           CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
@@ -84,7 +88,7 @@ jobs:
             --wait-for "editor: ready||editor selftest: passed" --timeout 180000 --settle 500 --size 1600x900
           # A clean start for the screenshot (default layout, demo scene).
           node tools/webcheck.mjs --chrome "$CHROME" --url http://127.0.0.1:8081/ \
-            --wait-for "editor: ready" --screenshot editor.png --timeout 180000 --settle 2500 --size 1600x900
+            --wait-for "editor: ready" --screenshot editor.png --timeout 180000 --settle 5000 --size 1600x900
       - name: Upload runtime and screenshot
         if: always()
         uses: actions/upload-artifact@v7

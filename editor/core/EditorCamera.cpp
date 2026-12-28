@@ -38,11 +38,28 @@ void EditorCamera::LookAt(glm::vec3 eye, glm::vec3 target) {
     ++m_revision;
 }
 
-void EditorCamera::Fly(glm::vec2 mouseDelta, glm::vec3 move, f32 deltaSeconds, bool fast) {
+void EditorCamera::Look(glm::vec2 mouseDelta) {
+    if (mouseDelta.x == 0.0f && mouseDelta.y == 0.0f) {
+        return;
+    }
     m_yaw -= mouseDelta.x * kLookSensitivity;
     m_pitch = std::clamp(m_pitch - mouseDelta.y * kLookSensitivity, -kPitchLimit, kPitchLimit);
-    const f32 step = m_speed * (fast ? 3.0f : 1.0f) * deltaSeconds;
-    m_position += (Right() * move.x + glm::vec3(0, 1, 0) * move.y + Forward() * move.z) * step;
+    ++m_revision;
+}
+
+void EditorCamera::Move(glm::vec3 move, bool horizontal, f32 deltaSeconds) {
+    if (move == glm::vec3(0.0f)) {
+        return;
+    }
+    glm::vec3 direction;
+    if (horizontal) {
+        // The yaw direction is defined even when looking straight down.
+        const glm::vec3 forward(-std::sin(m_yaw), 0.0f, -std::cos(m_yaw));
+        direction = Right() * move.x + glm::vec3(0, 1, 0) * move.y + forward * move.z;
+    } else {
+        direction = Right() * move.x + Up() * move.y + Forward() * move.z;
+    }
+    m_position += direction * (m_speed * deltaSeconds);
     ++m_revision;
 }
 

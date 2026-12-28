@@ -70,6 +70,15 @@ fn heat(t : f32) -> vec3f {
 fn debug_view(surface : Surface, has_relief : bool, hit : ReliefHit, light_count : u32) -> vec3f {
     let shape = 0.04 + 0.06 * max(surface.normal.y, 0.0);
     let mode = frame.debug.x;
+    if (mode == DEBUG_NORMALS) {
+        // x -> red, y -> green, z -> blue; a surface facing +y is light green.
+        return surface.normal * 0.5 + 0.5;
+    }
+    if (mode == DEBUG_UNLIT) {
+        // Base colour under a soft sky/ground ambient (keeps the shapes readable without lights).
+        let ambient = mix(vec3f(0.45, 0.43, 0.42), vec3f(0.95, 0.97, 1.0), surface.normal.y * 0.5 + 0.5);
+        return surface.material.diffuse.rgb * ambient + surface.material.emission.rgb;
+    }
     if (mode == DEBUG_LIGHT_COUNT) {
         // 0 lights: black; 8 or more: red.
         return select(heat(f32(light_count) / 8.0), vec3f(shape), light_count == 0u);
@@ -108,6 +117,15 @@ fn fs_main(input : VertexOut) -> @location(0) vec4f {
     surface.normal = normalize(input.normal);
     surface.view = normalize(frame.camera_position.xyz - input.world_position);
     surface.material = materials[input.material];
+    if (frame.debug.x == DEBUG_NO_MATERIALS) {
+        // Geometry only: neutral grey, a faint highlight, no emission and no relief.
+        surface.material.diffuse = vec4f(0.6, 0.6, 0.6, 1.0);
+        surface.material.specular = vec4f(0.08, 0.08, 0.08, 24.0);
+        surface.material.ambient = vec4f(0.0);
+        surface.material.emission = vec4f(0.0);
+        surface.material.relief_layer = NO_RELIEF;
+        surface.material.uv_scale = 1.0;
+    }
 
     // Derivatives in uniform control flow (needed by the relief tangent frame).
     let uv = input.uv * surface.material.uv_scale;
@@ -138,7 +156,7 @@ fn fs_main(input : VertexOut) -> @location(0) vec4f {
     let cluster = cluster_index(input.clip_position.xy, frame.viewport.xy, distance, frame.projection.z,
                                 frame.projection.w) * CLUSTER_STRIDE;
     let cluster_count = clusters[cluster];
-    if (frame.debug.x != DEBUG_NONE) {
+    if (frame.debug.x != DEBUG_NONE && frame.debug.x != DEBUG_NO_MATERIALS) {
         return vec4f(debug_view(surface, has_relief, relief_hit, cluster_count), 1.0);
     }
     for (var i = 0u; i < cluster_count; i = i + 1u) {

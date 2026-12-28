@@ -214,7 +214,8 @@ bool EditorApp::Frame(const FrameInfo& frame) {
 
     // Lazy redraw: build a frame only when something may have changed.
     const bool continuous = m_shell->WantsContinuousRedraw() || m_viewport->Busy() || m_selfTest != nullptr;
-    if (!continuous && m_redrawFrames == 0) {
+    m_now = frame.timeSeconds;
+    if (!continuous && m_redrawFrames == 0 && m_now >= m_redrawUntil) {
         m_resources->CollectGarbage();
         return true;
     }
@@ -302,6 +303,7 @@ void EditorApp::OnEvent(const Event& event) {
         m_platform.OnEvent(event);
     }
     RequestRedraw();
+    KeepRedrawing();
 }
 
 void EditorApp::Shutdown() {

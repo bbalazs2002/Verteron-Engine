@@ -1,8 +1,8 @@
 #pragma once
 
-// The editor's viewport camera (independent of any camera in the scene): fly with the right mouse button
-// held (WASD/QE), orbit with Alt + left button, pan with the middle button, dolly with the wheel, frame a
-// target with F. Pure math, so it is unit-tested natively.
+// The editor's viewport camera (independent of any camera in the scene): look around with the right mouse
+// button, move with WASD/QE, orbit with Alt + left button, pan with the middle button or Shift + right
+// button, dolly with the wheel, frame a target with F. Pure math, so it is unit-tested natively.
 
 #include <glm/glm.hpp>
 
@@ -17,7 +17,12 @@ public:
     // Places the camera at `eye` looking at `target`; the target becomes the orbit pivot.
     void LookAt(glm::vec3 eye, glm::vec3 target);
     // Mouse deltas in pixels; `viewportHeight` scales panning to world units at the pivot distance.
-    void Fly(glm::vec2 mouseDelta, glm::vec3 move, f32 deltaSeconds, bool fast);
+    // Turns the view (mouse deltas in pixels).
+    void Look(glm::vec2 mouseDelta);
+    // Moves at the fly speed. `move`: x = right, y = up, z = forward (each -1..1).
+    // horizontal = true (world space): forward/right stay in the ground plane and up is the world's +Y;
+    // false (local space): the camera's own axes.
+    void Move(glm::vec3 move, bool horizontal, f32 deltaSeconds);
     void Orbit(glm::vec2 mouseDelta);
     void Pan(glm::vec2 mouseDelta, f32 viewportHeight);
     void Dolly(f32 wheelNotches);

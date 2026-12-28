@@ -327,6 +327,17 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   viewport resized (fixed there and in the light clusters). The self-test then passed in headless
   Chrome (25 checks, including GPU picking).
 
+- M3 fixes after the user's review: view modes Normals, Unlit (material colours under a sky/ground
+  ambient) and No materials (lit, plain grey, no relief), also as `?debug=normals|unlit|no-materials` in
+  the runtime (CI screenshots); WASD/QE camera movement without holding a mouse button (World: along the
+  ground and world up, Local: camera axes), tools on 1-4, Shift + wheel sets the speed, Shift + right
+  drag pans; top bar text centred; the UI keeps redrawing 0.75 s after input (ImGui's time-based modal
+  fade and tooltip delay stalled with frame-count-based lazy redraw); the loading screen waits for the
+  logo intro (4 s). Gizmos could not be dragged: `ImGuizmo::BeginFrame()` was never called (it resets the
+  hover flag, so a handle hovered once could never be grabbed) and `IsUsing`/`IsOver` were queried
+  outside the gizmo's ID scope (always false). New headless tests drag the gizmo and drive the camera
+  with simulated input.
+
 ## Next steps
 
 1. Browser check procedure: `python3 tools/serve.py build/web-release/runtime --port 8080` on the server; on

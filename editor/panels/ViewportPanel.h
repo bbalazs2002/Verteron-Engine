@@ -22,7 +22,7 @@ public:
     int WindowFlags() const override { return ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse; }
     RedrawPolicy Redraw() const override { return m_cameraMoving ? RedrawPolicy::Continuous : RedrawPolicy::OnInput; }
 
-    // True while the camera is being flown (keys held): the editor keeps redrawing.
+    // True while the camera moves from held keys: the editor keeps redrawing.
     bool CameraMoving() const { return m_cameraMoving; }
 
 private:
@@ -39,8 +39,11 @@ private:
     ImVec2 m_size{1, 1};
     glm::mat4 m_view{1.0f};
     glm::mat4 m_projection{1.0f};
+    enum class RightDrag : u8 { None, Look, Pan };
+    RightDrag m_rightDrag = RightDrag::None;
+    bool m_middlePan = false;
     bool m_cameraMoving = false;
-    bool m_flying = false;
+    bool m_gizmoHot = false; // the gizmo is hovered or dragged (no click selection then)
     bool m_gizmoWasUsing = false;
     bool m_pickPending = false;
     bool m_pickAdditive = false;

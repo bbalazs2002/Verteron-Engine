@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include <glm/gtc/type_ptr.hpp>
 #include <ImGuizmo.h>
@@ -12,17 +13,6 @@
 namespace vt::editor {
 
 namespace {
-
-const char* DebugModeName(RenderDebugMode mode) {
-    switch (mode) {
-    case RenderDebugMode::None: return "Lit";
-    case RenderDebugMode::ReliefSteps: return "Relief steps";
-    case RenderDebugMode::ReliefHeight: return "Relief height";
-    case RenderDebugMode::ReliefCone: return "Relief cones";
-    case RenderDebugMode::LightCount: return "Lights per cluster";
-    }
-    return "Lit";
-}
 
 // A HUD pill: a small overlay window in a corner of the viewport (surface @ 88 %, beam-tinted border).
 bool BeginPill(const char* id, ImVec2 position, ImVec2 pivot) {
@@ -104,52 +94,71 @@ void ViewportPanel::HandleCamera(EditorContext& context, bool hovered) {
     ImGuiIO& io = ImGui::GetIO();
     EditorCamera& camera = context.Camera();
     const ImVec2 delta = io.MouseDelta;
+    const bool mouseMoved = delta.x != 0.0f || delta.y != 0.0f;
 
-    // Fly while the right button is held (started over the viewport).
+    // Right button: look around; Shift + right button: pan (drags started over the viewport).
     if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-        m_flying = true;
+        m_rightDrag = io.KeyShift ? RightDrag::Pan : RightDrag::Look;
     }
     if (!ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
-        m_flying = false;
+        m_rightDrag = RightDrag::None;
     }
-    m_cameraMoving = false;
-    if (m_flying) {
-        glm::vec3 move(0.0f);
-        move.x = static_cast<f32>(ImGui::IsKeyDown(ImGuiKey_D)) - static_cast<f32>(ImGui::IsKeyDown(ImGuiKey_A));
-        move.y = static_cast<f32>(ImGui::IsKeyDown(ImGuiKey_E)) - static_cast<f32>(ImGui::IsKeyDown(ImGuiKey_Q));
-        move.z = static_cast<f32>(ImGui::IsKeyDown(ImGuiKey_W)) - static_cast<f32>(ImGui::IsKeyDown(ImGuiKey_S));
-        const bool moving = move != glm::vec3(0.0f);
-        if (moving || delta.x != 0.0f || delta.y != 0.0f) {
-            camera.Fly({delta.x, delta.y}, move, io.DeltaTime, io.KeyShift);
-        }
-        if (io.MouseWheel != 0.0f) {
-            camera.AdjustSpeed(-io.MouseWheel);
-            context.SetStatus("Camera speed " + std::to_string(static_cast<int>(camera.Speed() * 10.0f) / 10.0f).substr(0, 5));
-        }
-        m_cameraMoving = moving; // keys held: keep redrawing for a smooth flight
-        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
-        return;
+    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) {
+        m_middlePan = true;
     }
-    if (!hovered && !ImGui::IsMouseDown(ImGuiMouseButton_Middle) && !(io.KeyAlt && ImGui::IsMouseDown(ImGuiMouseButton_Left))) {
-        return;
+    if (!ImGui::IsMouseDown(ImGuiMouseButton_Middle)) {
+        m_middlePan = false;
     }
-    if (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f) && (delta.x != 0.0f || delta.y != 0.0f)) {
+    if (m_rightDrag == RightDrag::Look && mouseMoved) {
+        camera.Look({delta.x, delta.y});
+    }
+    if ((m_rightDrag == RightDrag::Pan || m_middlePan) && mouseMoved) {
         camera.Pan({delta.x, delta.y}, m_size.y);
-    } else if (io.KeyAlt && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f) && (delta.x != 0.0f || delta.y != 0.0f)) {
+    }
+    if (hovered && io.KeyAlt && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f) && mouseMoved) {
         camera.Orbit({delta.x, delta.y});
     }
-    if (hovered && io.MouseWheel != 0.0f) {
-        camera.Dolly(io.MouseWheel);
+    if (m_rightDrag != RightDrag::None || m_middlePan) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
     }
-    // Tool shortcuts (Unreal/Unity style) while the mouse is over the viewport.
-    if (hovered && !io.WantTextInput && !io.KeyCtrl) {
-        if (ImGui::IsKeyPressed(ImGuiKey_Q, false)) {
+
+    // Wheel: dolly; Shift + wheel: movement speed (browsers often turn Shift + wheel into a horizontal one).
+    if (hovered || m_rightDrag != RightDrag::None) {
+        if (io.KeyShift) {
+            const f32 notches = io.MouseWheel != 0.0f ? io.MouseWheel : io.MouseWheelH;
+            if (notches != 0.0f) {
+                camera.AdjustSpeed(-notches);
+                char text[48];
+                std::snprintf(text, sizeof(text), "Camera speed %.1f units/s", static_cast<double>(camera.Speed()));
+                context.SetStatus(text);
+            }
+        } else if (io.MouseWheel != 0.0f) {
+            camera.Dolly(io.MouseWheel);
+        }
+    }
+
+    // Keyboard: while the viewport is hovered or focused, no text field is active and no modifier that
+    // belongs to a shortcut (Ctrl+D, Ctrl+Z...) is held.
+    const bool keyboard = (hovered || m_rightDrag != RightDrag::None || ImGui::IsWindowFocused()) &&
+                          !io.WantTextInput && !io.KeyCtrl && !io.KeyAlt && !io.KeySuper;
+    m_cameraMoving = false;
+    if (keyboard) {
+        auto axis = [](ImGuiKey positive, ImGuiKey negative) {
+            return static_cast<f32>(ImGui::IsKeyDown(positive)) - static_cast<f32>(ImGui::IsKeyDown(negative));
+        };
+        const glm::vec3 move(axis(ImGuiKey_D, ImGuiKey_A), axis(ImGuiKey_E, ImGuiKey_Q), axis(ImGuiKey_W, ImGuiKey_S));
+        if (move != glm::vec3(0.0f)) {
+            camera.Move(move, context.Space() == GizmoSpace::World, io.DeltaTime);
+            m_cameraMoving = true; // keys held: keep redrawing for a smooth movement
+        }
+        // Tools on 1-4 (QWER would collide with the movement keys), F frames the selection.
+        if (ImGui::IsKeyPressed(ImGuiKey_1, false)) {
             context.SetTool(GizmoTool::Select);
-        } else if (ImGui::IsKeyPressed(ImGuiKey_W, false)) {
+        } else if (ImGui::IsKeyPressed(ImGuiKey_2, false)) {
             context.SetTool(GizmoTool::Move);
-        } else if (ImGui::IsKeyPressed(ImGuiKey_E, false)) {
+        } else if (ImGui::IsKeyPressed(ImGuiKey_3, false)) {
             context.SetTool(GizmoTool::Rotate);
-        } else if (ImGui::IsKeyPressed(ImGuiKey_R, false)) {
+        } else if (ImGui::IsKeyPressed(ImGuiKey_4, false)) {
             context.SetTool(GizmoTool::Scale);
         } else if (ImGui::IsKeyPressed(ImGuiKey_F, false)) {
             context.FocusSelection();
@@ -200,7 +209,7 @@ void ViewportPanel::HandleSelection(EditorContext& context, bool hovered) {
             }
         }
     }
-    const bool gizmoBusy = ImGuizmo::IsUsing() || ImGuizmo::IsOver();
+    const bool gizmoBusy = m_gizmoHot; // queried inside the gizmo's ID scope (DrawGizmo runs first)
     if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !io.KeyAlt && !gizmoBusy) {
         m_pressed = true;
         m_pressPosition = io.MousePos;
@@ -240,6 +249,7 @@ void ViewportPanel::DrawGizmo(EditorContext& context) {
     ImGuizmo::SetOrthographic(false);
     ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
     ImGuizmo::SetRect(m_origin.x, m_origin.y, m_size.x, m_size.y);
+    m_gizmoHot = false;
     if (!usable) {
         if (m_gizmoWasUsing) {
             context.EndContinuousEdit();
@@ -261,16 +271,18 @@ void ViewportPanel::DrawGizmo(EditorContext& context) {
     const f32 snapValues[3] = {operation == ImGuizmo::ROTATE ? 15.0f : (operation == ImGuizmo::SCALE ? 0.1f : 0.5f),
                                operation == ImGuizmo::ROTATE ? 15.0f : (operation == ImGuizmo::SCALE ? 0.1f : 0.5f),
                                operation == ImGuizmo::ROTATE ? 15.0f : (operation == ImGuizmo::SCALE ? 0.1f : 0.5f)};
+    // IsUsing/IsOver answer for the current ImGuizmo ID only: query them inside the same ID scope.
     ImGuizmo::PushID(static_cast<int>(entity.index));
     const bool changed = ImGuizmo::Manipulate(glm::value_ptr(m_view), glm::value_ptr(m_projection), operation, mode,
                                               glm::value_ptr(matrix), nullptr, snap ? snapValues : nullptr);
+    const bool using_ = ImGuizmo::IsUsing();
+    m_gizmoHot = using_ || ImGuizmo::IsOver();
     ImGuizmo::PopID();
     if (changed) {
         const LocalTransform local = LocalForWorld(world, ParentOf(world, entity), matrix);
         static const char* const kNames[] = {"Select", "Move", "Rotate", "Scale"};
         context.EditComponent(entity, local, true, kNames[static_cast<u32>(context.Tool())]);
     }
-    const bool using_ = ImGuizmo::IsUsing();
     if (m_gizmoWasUsing && !using_) {
         context.EndContinuousEdit(); // the drag ended: the next drag is a new undo step
     }
@@ -320,10 +332,10 @@ void ViewportPanel::DrawHud(EditorContext& context) {
             const char* hint;
             GizmoTool tool;
         };
-        static const ToolEntry kTools[] = {{"Select", "Q", GizmoTool::Select},
-                                           {"Move", "W", GizmoTool::Move},
-                                           {"Rotate", "E", GizmoTool::Rotate},
-                                           {"Scale", "R", GizmoTool::Scale}};
+        static const ToolEntry kTools[] = {{"Select", "1", GizmoTool::Select},
+                                           {"Move", "2", GizmoTool::Move},
+                                           {"Rotate", "3", GizmoTool::Rotate},
+                                           {"Scale", "4", GizmoTool::Scale}};
         for (const ToolEntry& entry : kTools) {
             if (EditorTheme::ToolButton(entry.label, context.Tool() == entry.tool)) {
                 context.SetTool(entry.tool);
@@ -346,11 +358,13 @@ void ViewportPanel::DrawHud(EditorContext& context) {
     // Top right: view options.
     if (BeginPill("##hud_view", ImVec2(m_origin.x + m_size.x - margin, m_origin.y + margin), ImVec2(1, 0))) {
         ImGui::SetNextItemWidth(130.0f * s);
-        if (ImGui::BeginCombo("##debug", DebugModeName(context.DebugMode()))) {
-            for (u32 i = 0; i <= static_cast<u32>(RenderDebugMode::LightCount); ++i) {
-                const auto mode = static_cast<RenderDebugMode>(i);
-                if (ImGui::Selectable(DebugModeName(mode), mode == context.DebugMode())) {
-                    context.SetDebugMode(mode);
+        if (ImGui::BeginCombo("##debug", ViewModeLabel(context.DebugMode()))) {
+            for (const ViewModeEntry& entry : ViewModes()) {
+                if (entry.group) {
+                    ImGui::Separator();
+                }
+                if (ImGui::Selectable(entry.label, entry.mode == context.DebugMode())) {
+                    context.SetDebugMode(entry.mode);
                 }
             }
             ImGui::EndCombo();

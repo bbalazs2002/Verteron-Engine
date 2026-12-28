@@ -125,7 +125,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         view.delta, static_cast<f32>(view.frameIndex), view.ambient, view.debugMode);
     m_resources.Queue().WriteBuffer(m_frameUniforms, 0, &uniforms, sizeof(uniforms));
     m_tone->SetExposure(view.exposure,
-                        view.debugMode == RenderDebugMode::None ? ToneCurve::AcesFit : ToneCurve::Clamp);
+                        IsLitDebugMode(view.debugMode) ? ToneCurve::AcesFit : ToneCurve::Clamp);
 
     {
         const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
