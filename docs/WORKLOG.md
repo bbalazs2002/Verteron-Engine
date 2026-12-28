@@ -385,6 +385,16 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   the screen size (short side < 900 CSS px: 100 %, < 1200: 115 %, < 1600: 130 %, else 150 %), manual in
   Edit > Settings (75–200 %) or with Ctrl+= / Ctrl+- / Ctrl+0, saved per user (`InterfaceScale`).
 
+### Releases
+
+- Push a tag `vX.Y.Z` (after `CMakeLists.txt` `project(VERSION)` and `server/package.json` `version` were
+  set to it): `.github/workflows/release.yml` builds and tests the web editor, builds and starts the
+  image, and publishes the GitHub release with the Installer assets (`deploy.json`,
+  `docker-compose.deploy.yml`, `image.tar.gz`, `migrations.txt`, `SHA256SUMS`). A `-pre` suffix makes
+  a pre-release.
+- v0.0.1 (2026-12-28): first test release of the M0–M4 state, for trying it on the server through the
+  Installer (`verteron.balthes.eu`).
+
 ## Next steps
 
 1. Browser check procedure: `python3 tools/serve.py build/web-release/runtime --port 8080` on the server; on

@@ -1,6 +1,6 @@
 {
   "name": "@verteron/server",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Verteron Engine app service: accounts, projects, saves, blobs and the editor page",
   "license": "MIT",

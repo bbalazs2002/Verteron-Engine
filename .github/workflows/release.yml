@@ -1,0 +1,79 @@
+name: Release
+
+# Pushing a tag vX.Y.Z[-pre] builds the web editor and the app service image and publishes a GitHub
+# release with the assets of the Installer's release contract (https://github.com/bbalazs2002/Installer,
+# docs/release-contract.md): deploy.json, docker-compose.deploy.yml, image.tar.gz, migrations.txt and
+# SHA256SUMS. The tag, server/package.json and the CMake project version must agree.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version (tag = server/package.json = CMake project)
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          test "$(node -p "require('./server/package.json').version")" = "$version"
+          grep -Eq "^    VERSION ${version%%-*}$" CMakeLists.txt
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT";; *) echo "prerelease=false" >> "$GITHUB_OUTPUT";; esac
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Install Emscripten (pinned)
+        run: |
+          version=$(cat toolchain/emsdk-version)
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install "$version"
+          "$HOME/emsdk/emsdk" activate "$version"
+      - name: Build and test the web editor
+        run: |
+          source "$HOME/emsdk/emsdk_env.sh"
+          cmake --preset web-release -DVT_WARNINGS_AS_ERRORS=ON
+          cmake --build build/web-release -j"$(nproc)"
+          ctest --preset web-release
+      - name: Build the image
+        run: |
+          docker build -f server/Dockerfile -t "verteron:${{ steps.version.outputs.version }}" \
+            --build-arg VERSION="${{ steps.version.outputs.version }}" .
+      - name: Start the image (health answers the version)
+        run: |
+          docker run -d --name verteron-release -p 127.0.0.1:8083:2580 "verteron:${{ steps.version.outputs.version }}"
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8083/healthz > /dev/null && break; sleep 1; done
+          curl -fs http://127.0.0.1:8083/healthz | tee /dev/stderr | grep -q "\"version\":\"${{ steps.version.outputs.version }}\""
+          curl -fs -o /dev/null http://127.0.0.1:8083/editor-app/index.wasm
+          docker exec verteron-release sh -c 'command -v tar' # the Installer backs up volumes with the image's tar
+          docker rm -f verteron-release
+      - name: Assets
+        run: |
+          mkdir -p dist
+          cp deploy/deploy.json deploy/docker-compose.deploy.yml dist/
+          cp server/migrations/migrations.txt dist/migrations.txt
+          docker save "verteron:${{ steps.version.outputs.version }}" | gzip > dist/image.tar.gz
+          cd dist
+          sha256sum deploy.json docker-compose.deploy.yml image.tar.gz migrations.txt > SHA256SUMS
+          cat SHA256SUMS
+          ls -l
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then flags="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" $flags --verify-tag --title "Verteron $GITHUB_REF_NAME" \
+            --notes-file deploy/release-notes.md \
+            dist/deploy.json dist/docker-compose.deploy.yml dist/image.tar.gz dist/migrations.txt dist/SHA256SUMS
