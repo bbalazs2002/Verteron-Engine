@@ -44,7 +44,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 |---|---|
 | M0 — skeleton (CMake, CI, platform, WebGPU, main loop, triangle) | done (verified in Chromium and Firefox) |
 | M1 — core (memory, jobs, ECS, reflection, CommandQueue, assets OBJ/MTL, module loader prototype) | done |
-| M2 — GPU scene and renderer | in progress |
+| M2 — GPU scene and renderer | done (2026-12-28, verified by the CI render check) |
 
 ### M1 checklist
 
@@ -92,7 +92,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       `DeferredReleaseQueue` (serial-tagged releases), `GpuResources` (submission serials via
       `OnSubmittedWorkDone`, explicit `Destroy()` of retired buffers/textures), `GpuBufferArena` (one big
       buffer, suballocated, grows by GPU copy, generation counter for bind-group rebuilds)
-- [ ] Upload path: per-frame staging ring (only if `queue.writeBuffer` proves too slow; measure first)
+- [ ] Upload path: per-frame staging ring — deferred: only if `queue.writeBuffer` proves too slow in a
+      measurement (no evidence so far); not needed to close M2
 - [x] GPU scene: `LocalTransform`/`Parent`/`MeshRenderer` components; `SceneSync` (dense slots with
       reuse, chunk-level change detection via column versions, creation/removal by stamping, hierarchy
       flattened into depth levels, parent cycles broken with a warning; 5 tests); `GpuScene` (delta upload
@@ -109,7 +110,14 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       append into visible lists, one `DrawIndexedIndirect` per batch, batch offset via dynamic uniform so
       `indirect-first-instance` is not required; visible-count readback for statistics). CI asserts
       "culling: 21 of 22 renderables visible" (one demo object sits behind the camera)
-- [ ] Hi-Z occlusion culling (two-pass, previous frame's depth pyramid)
+- [x] Two-pass Hi-Z occlusion culling for the camera: `HiZPyramid` (farthest depth, level L =
+      max(1, floor(size/2)), odd remainders absorbed by the last texel so pixel p lies under texel
+      min(p >> L, size - 1)); the early pass draws what was visible last frame, `cull_late` tests every
+      frustum survivor (bounding cube projected, level where it spans at most 4x4 texels) against the
+      pyramid built from the early depth, stores the visibility for the next frame and appends the newly
+      visible to a late slot drawn on top. Visibility lives after the instance lists in the `visible`
+      buffer (the culling pass is at the default limit of 8 storage buffers per stage). CI: a probe hidden
+      behind the pedestal is culled ("culling: 23 of 25 renderables visible")
 - [x] Blinn-Phong forward shading: `IShadingModel` strategy (`SHADING_MODEL` permutation in
       `engine/shaders/shading/forward.wgsl`; a model is a WGSL file with `shade_light`/`shade_ambient`),
       `MaterialTable` (one storage buffer, per-instance material index), `Light` component + `LightSync`
@@ -119,7 +127,10 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       (`post/tonemap.wgsl`: exposure, ACES fit, sRGB encoding) writes the swap chain. `SceneRenderer`
       facade owns the GPU scene, mesh pool, draw queue, shadows, cone maps, forward pass, tone mapping,
       frame uniforms and targets; the runtime demo (and later the editor viewport) only drives it
-- [ ] Light clustering (forward+)
+- [x] Clustered forward+: `LightClusters` assigns lights to 16x9x24 view-space clusters (exponential
+      slices, up to 63 lights each; directional lights everywhere, point/spot by range sphere vs. cluster
+      box) in a compute pass; the forward shader loops over its cluster's list only. Demo: eight small
+      point lights around the ground
 - [x] Shadow atlas: one Depth32Float atlas (4096²), quadtree buddy tile allocator, `ShadowPlanner`
       (directional = up to 4 cascades with practical split scheme, spot = one tile, directional first,
       graceful "atlas full"); light matrices computed on the GPU (`shadow_setup.wgsl`: spot perspective
@@ -146,7 +157,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       fields `reliefLayer/reliefScale/uvScale/reliefSteps`. The runtime checks the GPU conemap against the
       CPU reference on every start (CI waits for it). Follow-ups: tileable (wrapping) cone generation,
       height maps from image assets, silhouette/self-shadowing of the relief
-- [ ] Demo scene in the runtime, verified by screenshot
+- [x] Demo scene in the runtime, verified by screenshot (CI artifact `runtime.png`)
 
 ### M0 checklist
 
@@ -241,13 +252,20 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - Found while verifying: a `vec3u` in the WGSL `Material` aligned to 16 bytes (112 instead of 96), so
   every material read was shifted. Rule: no vec3 padding fields in host-shared structs; use scalars.
 
+- M2 finished: HDR + ACES tone mapping and the `SceneRenderer` facade; point-light cube shadows and
+  per-renderable shadow casting; relief modes (linear search / cone step) with tileable cone maps;
+  two-pass Hi-Z occlusion culling; clustered forward+ lights. Every step verified by the CI render check.
+- First run of the new resource rules: one native and one web build per batch (`-j1`), no local Chrome;
+  the CI caught a storage-buffer limit error (9 > 8), fixed in the next commit, and its screenshot
+  artifact replaced the local render check.
+
 ## Next steps
 
 1. Browser check procedure: `python3 tools/serve.py build/web-release/runtime --port 8080` on the server; on
    the workstation `ssh -p 917 -l <user> -i <key> -N -L 8080:127.0.0.1:8080 <server>` (password login is
    disabled), then open http://127.0.0.1:8080/. Automate later with headless Chromium.
-2. M2 — GPU scene and renderer (Architecture 5.3, 6.x, 7.x): deferred GPU destruction queue
-   (`OnSubmittedWorkDone`), GPU buffer suballocator, WGSL preprocessor (`#include`, `#define`, `#if/#ifdef/
-   #ifndef`, subfolders), GPU scene buffers + transform propagation, compute culling + indirect draw,
-   Blinn-Phong forward+, shadow atlas (spot = one 2D tile), cone step mapping port from the thesis.
+2. M3 — Editor (Architecture 20): panel system, Verteron theme (docs/design/VisualDesign.md), Viewport
+   (drives `SceneRenderer` with its own `RenderView`; renders on demand), Outliner, Details, gizmos,
+   undo/redo, Play mode. Open M2 follow-ups that M3 may need: OBJ asset upload into `GpuMeshPool`,
+   relief debug views (steps, cones) as Viewport modes, height maps from image assets.
 3. Module loader follow-ups belong to M5 (see the M1 checklist).
