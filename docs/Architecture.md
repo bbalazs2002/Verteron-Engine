@@ -801,6 +801,25 @@ VT_GAME_MODULE(registry) {
 | Betöltés | **saját modulbetöltő** (11.4) | `runtime` |
 | Fordítás | szerver (`compiler` szolgáltatás) vagy helyben (SDK) | szerver vagy helyben (`vt export`) |
 
+**Helyi fordítás (SDK, `sdk-v*` kiadás).** A `verteron-sdk-<verzió>` csomag: `bin/vt` (a fordítószolgáltatás
+saját TypeScript-kódja egy szkriptbe csomagolva, így ugyanazok a kapcsolók, forrásszabályok, importellenőrzés
+és hibaüzenetek), `include/verteron/`, CMake-csomag (`find_package(VerteronSDK)` +
+`verteron_add_game_module()`), sablonok, `module-flags.json`, `module-imports.txt`, `emsdk-version`.
+
+- `vt new <mappa>` projektet hoz létre (`src/game.cpp`, `CMakeLists.txt`, `.gitignore`); `vt build`
+  a `src/**`-t a `build/game.wasm`-ba fordítja (objektum-gyorsítótár a `build/cache/`-ben); `vt check`
+  egy modul importjait ellenőrzi; `vt version` az SDK-, ABI- és Emscripten-verziót mutatja.
+- A fordítókapcsolók egyetlen forrása az `sdk/module-flags.json`: ezt olvassa a fordítószolgáltatás, a
+  `vt`, a CMake-csomag és a motor tesztfixture-jei. A szolgáltatás image-ében az Emscripten-gyorsítótárat
+  is a `vt build` tölti fel (utána fagyasztott).
+- A CMake-út az IDE-knek ad `compile_commands.json`-t, és ugyanazokkal a kapcsolókkal fordít, az importokat
+  is ellenőrzi, de a szerver forrásszabályait nem (azokat csak a `vt build` alkalmazza).
+- A szerkesztő a helyi munkamappán át veszi át a `build/game.wasm`-ot (hot reload); compiler szolgáltatás
+  nélküli szerveren ez a játékkód útja.
+- Az ABI csak bővül (a host-függvénytábla végére kerülnek az újak): régebbi SDK-val fordított modul
+  újabb motorban is fut, az újabb SDK-val fordított modul a régebbi motorban nem regisztrál.
+- Linuxon és macOS-en; Windowson WSL-lel vagy a CMake-úton (`emcmake`).
+
 ### 11.3 Fordítási folyamat
 
 ```mermaid
@@ -840,8 +859,8 @@ sequenceDiagram
 - **Fordítás:** rögzített kapcsolók, `-nostdinc -nostdinc++`, a rendszer-include könyvtárakat az em++
   saját keresési listájából adjuk vissza; a gyermekfolyamatok minimális környezetet kapnak; fájlonkénti
   időkorlát; tartalom szerinti objektum-gyorsítótár (`compile_cache` kötet, LRU, 512 MB).
-- Szerver nélkül (nincs `COMPILER_URL`): a build állapota `unavailable`, a modul az SDK-val helyben is
-  fordítható, és `build/game.wasm`-ként a projektbe tehető (helyi mappán át is).
+- Szerver nélkül (nincs `COMPILER_URL`): a build állapota `unavailable`, a modul az SDK-val (`vt build`,
+  11.2) helyben fordítható, és a helyi munkamappán át `build/game.wasm`-ként kerül a projektbe.
 
 ### 11.4 Saját modulbetöltő (szivárgásmentes hot reload)
 
@@ -1234,7 +1253,7 @@ erDiagram
 - Jelenetfájl: `scenes/main.vtscene` (JSON, `verteron.scene` v1; entitásonként a komponensek reflexióval,
   az asset-hivatkozások a katalógus stabil neveivel). A projekt OBJ-jei (`assets/**.obj`) automatikusan
   importálódnak; újraimportáláskor a hivatkozások név szerint frissülnek.
-- Telepítés: minden konténer saját aldomaint kap, a Verteron a `verteron.balthes.eu`-t, a gyökérútvonalon.
+- Telepítés: minden konténer saját aldomaint kap, a Verteron a saját aldomainjét (`<subdomain>`), a gyökérútvonalon.
   (A szerver ismer egy opcionális `BASE_PATH`-ot alútvonalas proxyhoz, alapértéke `/`; a telepítés nem
   használja.)
 

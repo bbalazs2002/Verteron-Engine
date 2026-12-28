@@ -17,4 +17,5 @@
 !build/web-release/editor/brand
 !sdk/include
 !sdk/module-imports.txt
+!sdk/module-flags.json
 !sdk/templates

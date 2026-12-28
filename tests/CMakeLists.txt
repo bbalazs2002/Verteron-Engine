@@ -40,9 +40,21 @@ endif()
 if(EMSCRIPTEN)
     # User-module fixtures: built as relocatable side modules exactly like user game code will be, then
     # embedded into the test binary as byte arrays.
-    set(_vt_module_flags -O2 -std=c++20 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fvisibility=hidden
-        -matomics -mbulk-memory -sSIDE_MODULE=2 -Wl,--shared-memory
-        -I${PROJECT_SOURCE_DIR}/engine -I${PROJECT_SOURCE_DIR}/sdk/include)
+    # The flags come from sdk/module-flags.json, the file the compiler service and the SDK read.
+    set(_vt_flags_file "${PROJECT_SOURCE_DIR}/sdk/module-flags.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_vt_flags_file}")
+    file(READ "${_vt_flags_file}" _vt_flags_json)
+    set(_vt_module_flags "")
+    foreach(_key compile link)
+        string(JSON _count LENGTH "${_vt_flags_json}" ${_key})
+        math(EXPR _last "${_count} - 1")
+        foreach(_i RANGE ${_last})
+            string(JSON _flag GET "${_vt_flags_json}" ${_key} ${_i})
+            list(APPEND _vt_module_flags "${_flag}")
+        endforeach()
+    endforeach()
+    list(REMOVE_DUPLICATES _vt_module_flags)
+    list(APPEND _vt_module_flags -I${PROJECT_SOURCE_DIR}/engine -I${PROJECT_SOURCE_DIR}/sdk/include)
     set(_exports_good_module "_vt_module_register,_vt_module_shutdown")
     set(_exports_trapping_module "_vt_module_register")
     set(_exports_forbidden_module "_vt_module_register")
@@ -66,7 +78,7 @@ if(EMSCRIPTEN)
             COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/fixtures"
             COMMAND ${CMAKE_CXX_COMPILER} ${_vt_module_flags} ${_defines_${_fixture}} "-sEXPORTED_FUNCTIONS=${_exports_${_fixture}}"
                     "${_source}" -o "${_wasm}"
-            DEPENDS "${_source}" "${PROJECT_SOURCE_DIR}/sdk/include/verteron/abi.h" "${PROJECT_SOURCE_DIR}/sdk/include/verteron/sdk.h"
+            DEPENDS "${_source}" "${_vt_flags_file}" "${PROJECT_SOURCE_DIR}/sdk/include/verteron/abi.h" "${PROJECT_SOURCE_DIR}/sdk/include/verteron/sdk.h"
             COMMENT "Building user-module fixture ${_fixture}"
             VERBATIM)
         add_custom_command(OUTPUT "${_embedded}"

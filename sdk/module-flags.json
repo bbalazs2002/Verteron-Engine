@@ -1,0 +1,25 @@
+{
+  "_comment": "Flags of a game module build (relocatable side module, shared memory, no exceptions/RTTI). Single source of truth: the compiler service, the vt tool, the SDK's CMake package and the engine's test fixtures all read this file.",
+  "compile": [
+    "-std=c++20",
+    "-O2",
+    "-sSIDE_MODULE=2",
+    "-fno-exceptions",
+    "-fno-rtti",
+    "-fno-threadsafe-statics",
+    "-fvisibility=hidden",
+    "-matomics",
+    "-mbulk-memory"
+  ],
+  "link": [
+    "-O2",
+    "-sSIDE_MODULE=2",
+    "-Wl,--shared-memory",
+    "-matomics",
+    "-mbulk-memory"
+  ],
+  "exports": [
+    "vt_module_register",
+    "vt_module_shutdown"
+  ]
+}

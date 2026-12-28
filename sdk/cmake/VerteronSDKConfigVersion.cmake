@@ -1,0 +1,17 @@
+# Any SDK version satisfies a find_package request of the same major version (SameMajorVersion); the module
+# ABI the SDK targets is VT_MODULE_ABI_VERSION in include/verteron/abi.h.
+get_filename_component(_vt_sdk_dir "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+file(STRINGS "${_vt_sdk_dir}/VERSION" PACKAGE_VERSION LIMIT_COUNT 1)
+if(PACKAGE_FIND_VERSION)
+    string(REGEX MATCH "^[0-9]+" _vt_major "${PACKAGE_VERSION}")
+    if(PACKAGE_VERSION VERSION_LESS PACKAGE_FIND_VERSION OR NOT PACKAGE_FIND_VERSION_MAJOR STREQUAL _vt_major)
+        set(PACKAGE_VERSION_COMPATIBLE FALSE)
+    else()
+        set(PACKAGE_VERSION_COMPATIBLE TRUE)
+        if(PACKAGE_VERSION VERSION_EQUAL PACKAGE_FIND_VERSION)
+            set(PACKAGE_VERSION_EXACT TRUE)
+        endif()
+    endif()
+else()
+    set(PACKAGE_VERSION_COMPATIBLE TRUE)
+endif()

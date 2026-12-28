@@ -1,0 +1,78 @@
+# Verteron SDK
+
+Build Verteron game code on your own machine. The editor builds game code on the server; the SDK gives you
+the same build locally, for offline work, your own IDE, or servers without the compiler service.
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| `bin/vt`, `bin/vt.mjs` | The `vt` tool: the compiler service's build pipeline (same flags, source checks, import check) |
+| `include/verteron/` | The SDK headers (`sdk.h` for game code, `abi.h` for the module ABI) |
+| `cmake/` | CMake package: `find_package(VerteronSDK)` and `verteron_add_game_module()` |
+| `templates/` | The starter game and the project `CMakeLists.txt` that `vt new` writes |
+| `module-flags.json` | Compile and link flags of a game module (the single source for every build path) |
+| `module-imports.txt` | The functions a module may import from the engine |
+| `emsdk-version` | The Emscripten version the SDK is built and tested with |
+
+## Requirements
+
+- [Emscripten](https://emscripten.org/docs/getting_started/downloads.html), the version in `emsdk-version`
+  (`emsdk install <version> && emsdk activate <version>`, then `source emsdk_env.sh`).
+- Linux or macOS (on Windows use WSL, or the CMake route with `emcmake`).
+
+## Quick start
+
+```sh
+source /path/to/emsdk/emsdk_env.sh
+/path/to/verteron-sdk/bin/vt new mygame
+/path/to/verteron-sdk/bin/vt build mygame      # -> mygame/build/game.wasm
+```
+
+`vt build` compiles `src/**` (`.cpp`, `.cc`, `.cxx` units, headers `.h`, `.hpp`, `.hh`, `.inl`) into
+`build/game.wasm`, reporting errors as `file:line:column: error: ...`. Compiled files are cached in
+`build/cache/`, so a rebuild after a small change compiles one file.
+
+### Using it with the editor
+
+Choose the project folder as the editor's **local workspace folder** (Content Browser, *Choose folder…*). The
+editor mirrors the folder both ways: when `vt build` writes `build/game.wasm`, the editor loads the new
+module and keeps the scene's state (hot reload). On a server with the compiler service the editor also
+builds by itself when a source changes (*File > Build on save*); turn that off if you build locally.
+
+### CMake and IDEs
+
+The project `CMakeLists.txt` written by `vt new` uses the CMake package:
+
+```sh
+emcmake cmake -B build/cmake -DVerteronSDK_DIR=/path/to/verteron-sdk/cmake
+cmake --build build/cmake                       # -> build/game.wasm
+```
+
+`build/cmake/compile_commands.json` gives clangd-based IDEs the flags and include paths. The CMake build uses
+the same compile and link flags and checks the module's imports, but not the server's source rules (allowed
+headers and language constructs): run `vt build` before you rely on a server build.
+
+## What game code can use
+
+Freestanding C++20 with the header-only part of the standard library (`<vector>`, `<array>`,
+`<algorithm>`, `<optional>`, `<functional>`, `<cmath>`, ...), and the SDK (`verteron/sdk.h`): components,
+systems, queries, entities, input, logging, math and fixed-size strings (`vt::String<N>`). Library parts
+that need compiled code (`std::string`, `std::to_string`, `std::unordered_map`, iostreams, threads, files)
+are not available; the build names the function and suggests a replacement. See the engine's architecture
+document, chapter 11, for the details.
+
+## Commands
+
+```
+vt new <dir>            create a game project (src/game.cpp, CMakeLists.txt, .gitignore)
+vt build [dir]          compile <dir>/src/** into <dir>/build/game.wasm
+vt check <module.wasm>  check a module's imports against the engine's allowlist
+vt version              show the SDK, module ABI and Emscripten versions
+  --emsdk <dir>         the Emscripten SDK (default: $EMSDK)
+  --sdk <dir>           the Verteron SDK (default: the directory the tool is in)
+```
+
+`vt version` shows the module ABI the SDK targets. The ABI only grows (new host functions are appended), so
+modules built with an older SDK keep working in newer engines; a module built with a newer SDK than the
+engine supports refuses to register, and the editor reports it.

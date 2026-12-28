@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { GameCompiler } from "../src/compiler/compiler.js";
 import { cleanLog, parseDiagnostics } from "../src/compiler/diagnostics.js";
+import { exportFlag, loadModuleFlags } from "../src/compiler/moduleFlags.js";
 import { validateFiles, type SourceFile } from "../src/compiler/sourcePolicy.js";
 import { disallowedImports, loadAllowedImports, readWasmInfo } from "../src/compiler/wasmImports.js";
 
@@ -142,6 +143,17 @@ describe("diagnostics and imports", () => {
 
 const emsdk = process.env["EMSDK"];
 const haveEmsdk = emsdk !== undefined && existsSync(path.join(emsdk, "upstream", "emscripten", "em++"));
+
+describe("module flags", () => {
+    test("the SDK's module-flags.json describes a shared-memory side module", () => {
+        const flags = loadModuleFlags(sdkDir);
+        for (const flag of ["-sSIDE_MODULE=2", "-fno-exceptions", "-fno-rtti", "-matomics", "-mbulk-memory"]) {
+            assert.ok(flags.compile.includes(flag), flag);
+        }
+        assert.ok(flags.link.includes("-Wl,--shared-memory"));
+        assert.equal(exportFlag(flags), "-sEXPORTED_FUNCTIONS=_vt_module_register,_vt_module_shutdown");
+    });
+});
 
 describe("compiling with em++", { skip: haveEmsdk ? false : "EMSDK is not set" }, () => {
     test("builds a module, caches objects, reports errors and refused imports", async () => {

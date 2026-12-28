@@ -46,7 +46,11 @@ pinned Emscripten image; started as `node /opt/verteron/compiler/main.js`.
 | `COMPILER_CACHE_DIR` | `/cache` | object file cache (a volume; LRU) |
 | `COMPILER_CACHE_MB` | `512` | cache size limit |
 | `COMPILER_UNIT_TIMEOUT_S` | `60` | time limit per compiled file |
-| `VERTERON_SDK_DIR` | `/opt/verteron/sdk` | SDK headers and `module-imports.txt` |
+| `VERTERON_SDK_DIR` | `/opt/verteron/sdk` | SDK headers, `module-imports.txt` and `module-flags.json` |
+
+The same code is the SDK's `vt` tool (`src/compiler/vt.ts`, local mode: the developer's environment, the
+Emscripten cache may be filled on first use). `node scripts/package-sdk.mjs <out>` assembles the SDK package
+(`sdk/README.md`), `sdk/smoke.sh <package>` tests it; a tag `sdk-vX.Y.Z` (= `sdk/VERSION`) publishes it.
 
 Tests: `npm test` runs the source policy tests; the real compile test runs when `EMSDK` points to an
 emsdk (`EMSDK=/opt/emsdk node --test dist/test/compiler.test.js`).
@@ -55,9 +59,9 @@ emsdk (`EMSDK=/opt/emsdk node --test dist/test/compiler.test.js`).
 
 - `src/` server: `http/` (app, security headers, CSRF), `routes/` (pages, editor page, API), `auth/`,
   `services/` (projects, saves, blobs, uploads, builds, maintenance), `repositories/` (PostgreSQL +
-  memory), `storage/` (blob store), `db/` (migrations), `compiler/` (the compiler service).
+  memory), `storage/` (blob store), `db/` (migrations), `compiler/` (the compiler service and the SDK's `vt` tool).
 - `client/` browser code: `editor/` (bridge, working copy, sync, local folder, Monaco, ZIP, builds), `site.ts`.
-- `views/` EJS pages, `public/css/`, `migrations/`, `scripts/` (bundling, CI session helper).
+- `views/` EJS pages, `public/css/`, `migrations/`, `scripts/` (bundling, SDK package, CI session helper).
 
 ## Node.js version
 

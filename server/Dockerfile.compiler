@@ -23,19 +23,17 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 # The emsdk image puts its own Node.js first in PATH; the service runs on the pinned one.
 ENV PATH=/usr/local/bin:${PATH}
 COPY sdk/include /opt/verteron/sdk/include
-COPY sdk/module-imports.txt /opt/verteron/sdk/module-imports.txt
+COPY sdk/module-imports.txt sdk/module-flags.json /opt/verteron/sdk/
 COPY sdk/templates /opt/verteron/sdk/templates
 COPY --from=build /src/server/dist/src/compiler /opt/verteron/compiler
 # Fill Emscripten's cache with everything a game module build needs (the side-module runtime libraries),
-# so that at run time the cache is frozen and read-only: compile and link the starter game once.
+# so that at run time the cache is frozen and read-only: build the starter game once with the SDK's vt tool
+# (the service's own pipeline and flags, without the frozen cache).
 RUN set -eux; \
-    work=$(mktemp -d); cd "$work"; \
-    cp /opt/verteron/sdk/templates/game.cpp game.cpp; \
-    em++ -std=c++20 -O2 -sSIDE_MODULE=2 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fvisibility=hidden \
-         -matomics -mbulk-memory -I/opt/verteron/sdk/include -c game.cpp -o game.o; \
-    em++ -O2 -sSIDE_MODULE=2 -Wl,--shared-memory -matomics -mbulk-memory \
-         -sEXPORTED_FUNCTIONS=_vt_module_register,_vt_module_shutdown game.o -o game.wasm; \
-    cd /; rm -rf "$work"; \
+    work=$(mktemp -d); \
+    node /opt/verteron/compiler/vt.js new "$work/game" --sdk /opt/verteron/sdk; \
+    node /opt/verteron/compiler/vt.js build "$work/game" --sdk /opt/verteron/sdk; \
+    rm -rf "$work"; \
     useradd --uid 10001 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin compiler; \
     mkdir -p /cache; chown compiler:compiler /cache; \
     test "$(command -v node)" = /usr/local/bin/node; node --version

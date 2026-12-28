@@ -11,16 +11,21 @@ import path from "node:path";
 
 import { cleanLog, parseDiagnostics, type Diagnostic } from "./diagnostics.js";
 import { isTranslationUnit, validateFiles, type SourceFile } from "./sourcePolicy.js";
+import { exportFlag, loadModuleFlags } from "./moduleFlags.js";
 import { disallowedImports, importHint, loadAllowedImports, readWasmInfo } from "./wasmImports.js";
 
 export interface CompilerSettings {
     emsdkDir: string;   // /emsdk in the official image
-    sdkDir: string;     // the Verteron SDK (include/, module-imports.txt)
+    sdkDir: string;     // the Verteron SDK (include/, module-imports.txt, module-flags.json)
     workRoot: string;   // job directories (deleted after each job)
     cacheDir: string;   // object file cache (may be empty or missing)
     compileTimeoutMs: number;
     linkTimeoutMs: number;
     maxModuleBytes: number;
+    // "service" (default): a minimal child environment and a frozen Emscripten cache (filled when the image
+    // is built). "local" (the SDK's vt tool): the developer's own environment, and Emscripten may build its
+    // libraries on first use.
+    mode?: "service" | "local";
 }
 
 export interface CompileResult {
@@ -33,16 +38,11 @@ export interface CompileResult {
     compiledUnits: number;
 }
 
-// Fixed flags: the same as the SDK's CMake helper and the engine's test fixtures (side module, shared
-// memory, no exceptions/RTTI), plus no default include paths: only the SDK and the libc/libc++ headers.
-const COMPILE_FLAGS = [
-    "-std=c++20", "-O2", "-sSIDE_MODULE=2", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
-    "-fvisibility=hidden", "-matomics", "-mbulk-memory", "-nostdinc", "-nostdinc++",
-    "-Wall", "-Wextra", "-fno-color-diagnostics", "-fdiagnostics-absolute-paths", "-ferror-limit=50",
-];
-const LINK_FLAGS = [
-    "-O2", "-sSIDE_MODULE=2", "-Wl,--shared-memory", "-matomics", "-mbulk-memory",
-    "-sEXPORTED_FUNCTIONS=_vt_module_register,_vt_module_shutdown",
+// Fixed flags: the SDK's module flags (module-flags.json), plus no default include paths (only the SDK and
+// the libc/libc++ headers) and machine-readable diagnostics.
+const EXTRA_COMPILE_FLAGS = [
+    "-nostdinc", "-nostdinc++", "-Wall", "-Wextra", "-fno-color-diagnostics", "-fdiagnostics-absolute-paths",
+    "-ferror-limit=50",
 ];
 const MAX_OUTPUT_BYTES = 256 * 1024;
 
@@ -96,10 +96,15 @@ export class GameCompiler {
     private readonly emxx: string;
     private readonly cxxfilt: string;
     private readonly env: NodeJS.ProcessEnv;
+    private readonly compileFlags: string[];
+    private readonly linkFlags: string[];
     private toolchainId = "";
 
     constructor(private readonly settings: CompilerSettings) {
         this.allowed = loadAllowedImports(path.join(settings.sdkDir, "module-imports.txt"));
+        const flags = loadModuleFlags(settings.sdkDir);
+        this.compileFlags = [...flags.compile, ...EXTRA_COMPILE_FLAGS];
+        this.linkFlags = [...flags.link, exportFlag(flags)];
         this.emxx = path.join(settings.emsdkDir, "upstream", "emscripten", "em++");
         this.cxxfilt = path.join(settings.emsdkDir, "upstream", "bin", "llvm-cxxfilt");
         const sysroot = path.join(settings.emsdkDir, "upstream", "emscripten", "cache", "sysroot", "include");
@@ -112,21 +117,26 @@ export class GameCompiler {
             "-isystem", sysroot,
             "-isystem", path.join(settings.sdkDir, "include"),
         ];
-        this.env = {
-            PATH: `${path.join(settings.emsdkDir, "upstream", "emscripten")}:${path.join(settings.emsdkDir, "upstream", "bin")}:/usr/bin:/bin`,
-            HOME: settings.workRoot,
-            TMPDIR: settings.workRoot,
-            EMSDK: settings.emsdkDir,
-            EM_FROZEN_CACHE: "1", // never try to build system libraries at request time
-            EMCC_SKIP_SANITY_CHECK: "1",
-            LANG: "C.UTF-8",
-        };
-        const node = process.env["EM_NODE_JS"] ?? process.execPath;
-        this.env["EM_NODE_JS"] = node;
-        // The toolchain's own location settings (the official image sets them), nothing else.
-        for (const name of ["EM_CONFIG", "EM_CACHE"]) {
-            const value = process.env[name];
-            if (value) this.env[name] = value;
+        const toolPath = `${path.join(settings.emsdkDir, "upstream", "emscripten")}${path.delimiter}${path.join(settings.emsdkDir, "upstream", "bin")}`;
+        if (settings.mode === "local") {
+            this.env = { ...process.env, PATH: `${toolPath}${path.delimiter}${process.env["PATH"] ?? ""}`, EMSDK: settings.emsdkDir };
+        } else {
+            this.env = {
+                PATH: `${toolPath}:/usr/bin:/bin`,
+                HOME: settings.workRoot,
+                TMPDIR: settings.workRoot,
+                EMSDK: settings.emsdkDir,
+                EM_FROZEN_CACHE: "1", // never try to build system libraries at request time
+                EMCC_SKIP_SANITY_CHECK: "1",
+                LANG: "C.UTF-8",
+            };
+            const node = process.env["EM_NODE_JS"] ?? process.execPath;
+            this.env["EM_NODE_JS"] = node;
+            // The toolchain's own location settings (the official image sets them), nothing else.
+            for (const name of ["EM_CONFIG", "EM_CACHE"]) {
+                const value = process.env[name];
+                if (value) this.env[name] = value;
+            }
         }
     }
 
@@ -143,7 +153,7 @@ export class GameCompiler {
             this.includeArgs = [...dirs.flatMap((d) => ["-isystem", d]), "-isystem", path.join(this.settings.sdkDir, "include")];
         }
         const sdkHeaders = await this.hashDirectory(path.join(this.settings.sdkDir, "include"));
-        this.toolchainId = sha256(version.output.split("\n")[0] ?? "", sdkHeaders, COMPILE_FLAGS.join(" "), LINK_FLAGS.join(" "), this.includeArgs.join(" "));
+        this.toolchainId = sha256(version.output.split("\n")[0] ?? "", sdkHeaders, this.compileFlags.join(" "), this.linkFlags.join(" "), this.includeArgs.join(" "));
         return version.output.split("\n")[0] ?? "";
     }
 
@@ -197,7 +207,7 @@ export class GameCompiler {
                 cachedUnits++;
                 continue;
             }
-            const args = [...COMPILE_FLAGS, ...this.includeArgs, "-iquote", path.join(jobDir, "src"), "-c", path.join(jobDir, unit.path), "-o", object];
+            const args = [...this.compileFlags, ...this.includeArgs, "-iquote", path.join(jobDir, "src"), "-c", path.join(jobDir, unit.path), "-o", object];
             const result = await run(this.emxx, args, jobDir, this.settings.compileTimeoutMs, this.env);
             compiledUnits++;
             if (result.output.trim() !== "") log += result.output.endsWith("\n") ? result.output : result.output + "\n";
@@ -219,7 +229,7 @@ export class GameCompiler {
             return { ok: false, message: errors > 0 ? `${errors} error${errors === 1 ? "" : "s"}` : "compilation failed", log: clean(), diagnostics: diagnostics(), module: null, cachedUnits, compiledUnits };
         }
         const output = path.join(jobDir, "game.wasm");
-        const link = await run(this.emxx, [...LINK_FLAGS, ...objects, "-o", output], jobDir, this.settings.linkTimeoutMs, this.env);
+        const link = await run(this.emxx, [...this.linkFlags, ...objects, "-o", output], jobDir, this.settings.linkTimeoutMs, this.env);
         if (link.output.trim() !== "") log += link.output;
         if (link.code !== 0 || link.timedOut) {
             return { ok: false, message: link.timedOut ? "linking took too long" : "linking failed", log: clean(), diagnostics: diagnostics(), module: null, cachedUnits, compiledUnits };

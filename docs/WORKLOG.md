@@ -252,11 +252,18 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       app service builds it through a locally started compiler service (real em++), the editor hot-loads
       the module, adds a `Bob` and checks in Play mode that the entity moves (screenshot
       `editor-game-code.png`: the runtime component shows in the Details panel).
+- [x] SDK for local builds (`sdk-v*` release, `.github/workflows/sdk-release.yml`): the `vt` tool
+      (`server/src/compiler/vt.ts`, the compiler service's pipeline bundled into `bin/vt.mjs`: `new`,
+      `build`, `check`, `version`), the CMake package (`sdk/cmake`, `verteron_add_game_module`, import check
+      after the link, copy to `build/game.wasm`), `sdk/module-flags.json` as the single source of the module
+      flags (compiler service, vt, CMake package, test fixtures; the compiler image fills its Emscripten
+      cache with `vt build`), `sdk/README.md`; `sdk/smoke.sh` in CI (new, build, cache, error location,
+      source rules, CMake route).
 - [ ] Manual browser check: edit `src/game.cpp` in Monaco or a local folder → automatic build → hot
       reload keeps the state; build errors in the Output Log.
 - Limitations (documented in Architecture 11.1/11.5): game code is freestanding C++20 plus the
   header-only part of the standard library; modules run on the main thread only and compile
-  synchronously; the SDK's local build tool (`vt` CLI, CMake package) is still to do.
+  synchronously.
 
 ### M4 checklist — Server and persistence
 
@@ -275,7 +282,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - [x] Browser client (`server/client`, esbuild): the bridge, working copy in MEMFS, sync (missing blobs
       only), ZIP export, local folder (File System Access, IndexedDB handle, conflict choice, mirroring,
       `FileSystemObserver` or polling), Monaco overlay (C++/WGSL only, lazy), import button + dropzone.
-- [x] Deployment target: its own subdomain (`verteron.balthes.eu`) at the root path; the optional
+- [x] Deployment target: its own subdomain (`<subdomain>`) at the root path; the optional
       `BASE_PATH` (default `/`) of the server is not used by the deployment.
 - [x] Deployment: `server/Dockerfile` (built editor included), `deploy/deploy.json` (schemaVersion 2,
       validated with the Installer's parser), `deploy/docker-compose.deploy.yml` (named volume `blobs`).
@@ -420,7 +427,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   the server was smoke-tested over HTTP with the built editor (headers, MIME types, injected bootstrap).
 - Decisions: blobs are content-addressed, so a hash alone must never grant access (proof of possession
   via `blob_grants`); manifests are blobs too; the editor works without the bridge (standalone demo).
-- User review: the deployment gets its own subdomain (`verteron.balthes.eu`, root path; no `BASE_PATH`);
+- User review: the deployment gets its own subdomain (`<subdomain>`, root path; no `BASE_PATH`);
   Node.js pinned exactly to the newest release, 26.15.1 (`server/.node-version`, `engines`, Dockerfile
   tag + digest, checked by CI; upgrading is a separate maintenance task). Interface size: automatic from
   the screen size (short side < 900 CSS px: 100 %, < 1200: 115 %, < 1600: 130 %, else 150 %), manual in
@@ -447,15 +454,14 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   `docker-compose.deploy.yml`, `image.tar.gz`, `migrations.txt`, `SHA256SUMS`). A `-pre` suffix makes
   a pre-release.
 - v0.0.1 (2026-12-28): first test release of the M0–M4 state, for trying it on the server through the
-  Installer (`verteron.balthes.eu`).
+  Installer (`<subdomain>`).
 
 ## Next steps
 
 1. Browser check procedure: `python3 tools/serve.py build/web-release/runtime --port 8080` on the server; on
    the workstation `ssh -p 917 -l <user> -i <key> -N -L 8080:127.0.0.1:8080 <server>` (password login is
    disabled), then open http://127.0.0.1:8080/. Automate later with headless Chromium.
-2. M4 and M5 manual browser checks (see the checklists), then M6 — export and runtime packaging; the
-   SDK's local build tool (`vt new/build`, CMake package, `sdk-v*` release).
+2. M4 and M5 manual browser checks (see the checklists), then M6 — export and runtime packaging.
 3. Editor follow-ups: Profiler/WGSL Preview/Upload Manager panels; dropzone target areas drawn by ImGui
    (today an HTML overlay); upload pause/cancel UI.
 4. Module loader follow-ups: per-thread instantiation, asynchronous compilation (Architecture 11.5).

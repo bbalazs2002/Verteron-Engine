@@ -156,12 +156,17 @@ jobs:
         run: |
           cd server
           EMSDK="$HOME/emsdk" EM_CONFIG="$HOME/emsdk/.emscripten" node --test dist/test/compiler.test.js
+      - name: SDK package (vt new/build, cache, errors, source rules, CMake package)
+        run: |
+          source "$HOME/emsdk/emsdk_env.sh"
+          pkg=$(cd server && node scripts/package-sdk.mjs "$RUNNER_TEMP/sdk-package")
+          sdk/smoke.sh "$pkg"
       - name: Game code end to end (new project - starter code - server build - hot load - Play)
         run: |
           CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
           secret="ci-compiler-secret-0123456789abcdefghijkl"
           mkdir -p "$RUNNER_TEMP/compile-cache" "$RUNNER_TEMP/compile-work" "$RUNNER_TEMP/blobs-game"
-          mkdir -p "$RUNNER_TEMP/sdk" && cp -r sdk/include sdk/module-imports.txt sdk/templates "$RUNNER_TEMP/sdk/"
+          mkdir -p "$RUNNER_TEMP/sdk" && cp -r sdk/include sdk/module-imports.txt sdk/module-flags.json sdk/templates "$RUNNER_TEMP/sdk/"
           EMSDK="$HOME/emsdk" EM_CONFIG="$HOME/emsdk/.emscripten" COMPILER_SECRET="$secret" PORT=18090 \
             VERTERON_SDK_DIR="$RUNNER_TEMP/sdk" COMPILER_CACHE_DIR="$RUNNER_TEMP/compile-cache" \
             COMPILER_WORK_DIR="$RUNNER_TEMP/compile-work" node server/dist/src/compiler/main.js > compiler.log 2>&1 &

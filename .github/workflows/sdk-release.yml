@@ -1,0 +1,66 @@
+# Pushing a tag sdk-vX.Y.Z[-pre] packages the Verteron SDK (sdk/, the vt tool, the CMake package), runs its
+# smoke test with the pinned Emscripten and publishes verteron-sdk-<version>.tar.gz and .zip with SHA256SUMS.
+# The tag must agree with sdk/VERSION. SDK releases are never marked latest (the app's v* releases are); the
+# Installer ignores them (their tags are not plain versions).
+name: SDK release
+
+on:
+  push:
+    tags: ["sdk-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  sdk:
+    name: Package, test and publish the SDK
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: server/.node-version
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Version (tag = sdk/VERSION)
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#sdk-v}"
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          test "$(cat sdk/VERSION)" = "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT";; *) echo "prerelease=false" >> "$GITHUB_OUTPUT";; esac
+      - name: Install Emscripten (toolchain/emsdk-version)
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install "$(cat toolchain/emsdk-version)"
+          "$HOME/emsdk/emsdk" activate "$(cat toolchain/emsdk-version)"
+      - name: Package
+        id: package
+        run: |
+          (cd server && npm ci --no-audit --no-fund)
+          echo "dir=$(node server/scripts/package-sdk.mjs "$PWD/dist")" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        run: |
+          source "$HOME/emsdk/emsdk_env.sh"
+          sdk/smoke.sh "${{ steps.package.outputs.dir }}"
+      - name: Archives
+        run: |
+          cd dist
+          name="verteron-sdk-${{ steps.version.outputs.version }}"
+          tar -czf "$name.tar.gz" "$name"
+          zip -qr "$name.zip" "$name"
+          sha256sum "$name.tar.gz" "$name.zip" > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          abi=$(sed -n 's/^#define VT_MODULE_ABI_VERSION \([0-9]*\)u*$/\1/p' sdk/include/verteron/abi.h)
+          flags=(--title "Verteron SDK $version" --latest=false)
+          if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" \
+            --notes "Verteron SDK $version: module ABI $abi, Emscripten $(cat toolchain/emsdk-version). Unpack it and see README.md (vt new, vt build, the CMake package)." \
+            "dist/verteron-sdk-$version.tar.gz" "dist/verteron-sdk-$version.zip" dist/SHA256SUMS
