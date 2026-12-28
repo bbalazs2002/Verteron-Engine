@@ -48,7 +48,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M3 — Editor | done (2026-12-28, CI self-test) |
 | M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
 | M5 — Game code (SDK, hot reload, compiler service) | implemented (2026-12-28); the in-browser build flow needs a manual check (see below) |
-| M6 — Export and deployment | in progress (player, game export, `HOSTING.md`; next: `vt export`, game view in the editor, v0.1.0) |
+| M6 — Export and deployment | implemented except the release (player, game export, `HOSTING.md`, `vt export`, game view); next: v0.1.0 |
 
 ### M1 checklist
 
@@ -291,8 +291,14 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - [x] CI: the starter code built with `vt`, exported with `server/scripts/export-sample.mjs`, served by the
       exported `serve.py` and checked in headless Chrome (`player: game running`, the game's own log line,
       screenshot `export.png`).
-- [ ] `vt export` in the SDK (needs the player in the SDK package), a game-camera view in the editor's Play
-      mode, a camera icon in the viewport, release `v0.1.0` and the first deployment.
+- [x] Game view in the editor: Play mode (and paused) renders through the scene's active camera (toolbar
+      *Game camera*, on by default; gizmos and picking use its matrices, editor camera input is ignored);
+      camera frustum icons in the viewport (*Icons*, pickable).
+- [x] SDK 0.2.0: `vt new` writes `scenes/main.vtscene` (`sdk/templates/main.vtscene`), `vt export`
+      (`--out`, `--name`, `--player`; replaces only an earlier export) with the player in the package
+      (`player/`, built in the SDK release workflow), `vt::Camera` for game code (layout checked on both
+      sides); CI exports with `vt` and the smoke test checks `vt export`.
+- [ ] Release `v0.1.0` (with `sdk-v0.2.0`) and the first deployment.
 - [ ] Manual browser check: edit `src/game.cpp` in Monaco or a local folder → automatic build → hot
       reload keeps the state; build errors in the Output Log.
 - Limitations (documented in Architecture 11.1/11.5): game code is freestanding C++20 plus the

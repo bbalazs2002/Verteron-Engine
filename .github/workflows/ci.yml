@@ -182,15 +182,14 @@ jobs:
             --wait-for "editor selftest: game code ran" --screenshot editor-game-code.png --timeout 300000 \
             --settle 1000 --size 1600x900
           cat compiler.log
-      - name: Game export (starter code - export - exported folder in headless Chrome)
+      - name: Game export (vt new - vt build - vt export - exported folder in headless Chrome)
         run: |
           source "$HOME/emsdk/emsdk_env.sh"
           CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
           game="$RUNNER_TEMP/export-game"
           node server/dist/src/compiler/vt.js new "$game"
           node server/dist/src/compiler/vt.js build "$game"
-          node server/scripts/export-sample.mjs --player build/web-release/runtime --module "$game/build/game.wasm" \
-            --out "$RUNNER_TEMP/exported"
+          node server/dist/src/compiler/vt.js export "$game" --name "Sample Game" --out "$RUNNER_TEMP/exported"
           ls -la "$RUNNER_TEMP/exported"
           python3 "$RUNNER_TEMP/exported/serve.py" --port 8091 > serve-export.log 2>&1 &
           for i in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:8091/ && break; sleep 1; done

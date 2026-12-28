@@ -1,5 +1,6 @@
-# Pushing a tag sdk-vX.Y.Z[-pre] packages the Verteron SDK (sdk/, the vt tool, the CMake package), runs its
-# smoke test with the pinned Emscripten and publishes verteron-sdk-<version>.tar.gz and .zip with SHA256SUMS.
+# Pushing a tag sdk-vX.Y.Z[-pre] packages the Verteron SDK (sdk/, the vt tool, the CMake package, the player
+# for vt export, built here), runs its smoke test with the pinned Emscripten and publishes
+# verteron-sdk-<version>.tar.gz and .zip with SHA256SUMS.
 # The tag must agree with sdk/VERSION. SDK releases are never marked latest (the app's v* releases are); the
 # Installer ignores them (their tags are not plain versions).
 name: SDK release
@@ -36,11 +37,18 @@ jobs:
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
           "$HOME/emsdk/emsdk" install "$(cat toolchain/emsdk-version)"
           "$HOME/emsdk/emsdk" activate "$(cat toolchain/emsdk-version)"
+      - name: Build the player (web runtime)
+        run: |
+          source "$HOME/emsdk/emsdk_env.sh"
+          cmake --preset web-release -DVT_WARNINGS_AS_ERRORS=ON -DVT_BUILD_TESTS=OFF -DVT_BUILD_EDITOR=OFF
+          cmake --build build/web-release --target verteron_runtime -j"$(nproc)"
       - name: Package
         id: package
         run: |
           (cd server && npm ci --no-audit --no-fund)
-          echo "dir=$(node server/scripts/package-sdk.mjs "$PWD/dist")" >> "$GITHUB_OUTPUT"
+          dir=$(node server/scripts/package-sdk.mjs "$PWD/dist" --player build/web-release/runtime)
+          test -f "$dir/player/index.wasm" # a released SDK always has vt export
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
       - name: Smoke test
         run: |
           source "$HOME/emsdk/emsdk_env.sh"
@@ -62,5 +70,5 @@ jobs:
           flags=(--title "Verteron SDK $version" --latest=false)
           if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" "${flags[@]}" \
-            --notes "Verteron SDK $version: module ABI $abi, Emscripten $(cat toolchain/emsdk-version). Unpack it and see README.md (vt new, vt build, the CMake package)." \
+            --notes "Verteron SDK $version: module ABI $abi, Emscripten $(cat toolchain/emsdk-version). Unpack it and see README.md (vt new, vt build, vt export, the CMake package)." \
             "dist/verteron-sdk-$version.tar.gz" "dist/verteron-sdk-$version.zip" dist/SHA256SUMS

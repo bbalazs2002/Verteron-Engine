@@ -109,12 +109,13 @@ export function assembleGameExport(options: {
     engine: string;
     projectFiles: ExportFile[]; // the whole working copy; the game's files are picked here
     player: ExportFile[];       // PLAYER_FILES with their contents
+    hasSources?: boolean;       // the project has game code (default: projectFiles holds src/ files)
 }): GameExport {
     const warnings: string[] = [];
     const game = options.projectFiles.filter((f) => isGameFile(f.path)).sort((a, b) => a.path.localeCompare(b.path));
     if (!game.some((f) => f.path === DEFAULT_SCENE)) throw new Error(`the project has no scene (${DEFAULT_SCENE})`);
     const hasModule = game.some((f) => f.path === MODULE_PATH);
-    const hasSources = options.projectFiles.some((f) => f.path.startsWith("src/"));
+    const hasSources = options.hasSources ?? options.projectFiles.some((f) => f.path.startsWith("src/"));
     if (hasSources && !hasModule) {
         warnings.push("the project has game code but no built module (build/game.wasm): the game runs without it");
     }

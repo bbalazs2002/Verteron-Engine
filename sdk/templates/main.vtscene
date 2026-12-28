@@ -1,0 +1,204 @@
+{
+  "format": "verteron.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": 0,
+      "components": [
+        {
+          "type": "vt::Name",
+          "version": 1,
+          "fields": {
+            "value": "Camera"
+          }
+        },
+        {
+          "type": "vt::LocalTransform",
+          "version": 1,
+          "fields": {
+            "position": [
+              0,
+              3,
+              9
+            ],
+            "rotation": [
+              -0.1305262,
+              0,
+              0,
+              0.9914449
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "vt::Camera",
+          "version": 1,
+          "fields": {
+            "fovDegrees": 55,
+            "nearPlane": 0.1,
+            "farPlane": 200,
+            "active": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "components": [
+        {
+          "type": "vt::Name",
+          "version": 1,
+          "fields": {
+            "value": "Sun"
+          }
+        },
+        {
+          "type": "vt::LocalTransform",
+          "version": 1,
+          "fields": {
+            "position": [
+              2,
+              6,
+              2
+            ],
+            "rotation": [
+              -0.4768585,
+              0.2604189,
+              0.1503529,
+              0.8259431
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "vt::Light",
+          "version": 2,
+          "fields": {
+            "type": 0,
+            "color": [
+              1,
+              0.95,
+              0.9
+            ],
+            "intensity": 2.5,
+            "castShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "components": [
+        {
+          "type": "vt::Name",
+          "version": 1,
+          "fields": {
+            "value": "Ground"
+          }
+        },
+        {
+          "type": "vt::LocalTransform",
+          "version": 1,
+          "fields": {
+            "position": [
+              0,
+              -0.25,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              12,
+              0.5,
+              12
+            ]
+          }
+        },
+        {
+          "type": "vt::MeshRenderer",
+          "version": 2,
+          "fields": {
+            "mesh": "Cube",
+            "material": "Default",
+            "castShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "components": [
+        {
+          "type": "vt::Name",
+          "version": 1,
+          "fields": {
+            "value": "Bobbing Cube"
+          }
+        },
+        {
+          "type": "vt::LocalTransform",
+          "version": 1,
+          "fields": {
+            "position": [
+              0,
+              1,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "vt::MeshRenderer",
+          "version": 2,
+          "fields": {
+            "mesh": "Cube",
+            "material": "Sky",
+            "castShadows": true
+          }
+        },
+        {
+          "type": "vt::Spin",
+          "version": 1,
+          "fields": {
+            "axis": [
+              0,
+              1,
+              0
+            ],
+            "radiansPerSecond": 0.8
+          }
+        },
+        {
+          "type": "Bob",
+          "version": 1,
+          "fields": {
+            "height": 0.6,
+            "speed": 2.5
+          }
+        }
+      ]
+    }
+  ]
+}

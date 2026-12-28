@@ -34,7 +34,7 @@
 #include "verteron/abi.h"
 
 #define VT_SDK_VERSION_MAJOR 0
-#define VT_SDK_VERSION_MINOR 1
+#define VT_SDK_VERSION_MINOR 2
 #define VT_SDK_VERSION_PATCH 0
 
 namespace vt {
@@ -150,6 +150,15 @@ struct Name {
 struct Parent {
     Entity entity;
 };
+// The game's view (the active camera with the lowest entity index looks along its node's -Z axis). Same
+// layout as the engine's vt::Camera (engine/scene/SceneComponents.h checks the same size).
+struct Camera {
+    float fovDegrees = 60.0f;
+    float nearPlane = 0.1f;
+    float farPlane = 500.0f;
+    bool active = true;
+};
+static_assert(sizeof(Camera) == 16 && alignof(Camera) == 4, "vt::Camera must match the engine's layout");
 
 // ------------------------------------------------------------------------------------------------
 // Reflection (component descriptions for the engine)
@@ -645,6 +654,7 @@ inline int32_t Start(const VtModuleHost* host, void (*body)(Registry&)) {
 VT_SDK_ENGINE_COMPONENT(vt::LocalTransform, "vt::LocalTransform");
 VT_SDK_ENGINE_COMPONENT(vt::Name, "vt::Name");
 VT_SDK_ENGINE_COMPONENT(vt::Parent, "vt::Parent");
+VT_SDK_ENGINE_COMPONENT(vt::Camera, "vt::Camera");
 
 // Declares a game component and its fields (inspector, saving, hot reload). Use at global namespace scope.
 #define VT_COMPONENT(Type, VersionNumber, ...)                                                                         \

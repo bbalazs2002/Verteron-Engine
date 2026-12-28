@@ -7,6 +7,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "core/UndoStack.h"
 #include "core/ViewportServices.h"
 #include "ecs/EntitySnapshot.h"
+#include "scene/CameraView.h"
 #include "ecs/World.h"
 #include "render/FrameUniforms.h"
 #include "scene/Hierarchy.h"
@@ -99,6 +101,13 @@ public:
     InterfaceScale& UiScale() { return m_uiScale; }
     bool ShowGrid() const { return m_showGrid; }
     void SetShowGrid(bool show) { m_showGrid = show; }
+    // Game view: in Play mode (and paused) the viewport looks through the scene's active Camera, if it has
+    // one. The application updates the camera every frame (SetGameCamera).
+    bool GameView() const { return m_gameView; }
+    void SetGameView(bool on) { m_gameView = on; }
+    void SetGameCamera(std::optional<ActiveCamera> camera) { m_gameCamera = std::move(camera); }
+    const std::optional<ActiveCamera>& GameCamera() const { return m_gameCamera; }
+    bool GameViewActive() const { return m_gameView && m_mode != EditorMode::Edit && m_gameCamera.has_value(); }
     bool ShowLightIcons() const { return m_showLightIcons; }
     void SetShowLightIcons(bool show) { m_showLightIcons = show; }
 
@@ -146,6 +155,8 @@ private:
     InterfaceScale m_uiScale;
     bool m_showGrid = true;
     bool m_showLightIcons = true;
+    bool m_gameView = true;
+    std::optional<ActiveCamera> m_gameCamera;
     IViewportRenderer* m_viewport = nullptr;
     ProjectSession* m_project = nullptr;
     std::string m_projectRoot;

@@ -101,6 +101,7 @@ private:
     u64 m_selectionRevision = ~0ull;
     RenderDebugMode m_debugMode = RenderDebugMode::None;
     bool m_grid = true;
+    bool m_gameView = false; // rendered through the scene's camera (EditorContext::GameViewActive)
     u32 m_frameIndex = 0;
 };
 

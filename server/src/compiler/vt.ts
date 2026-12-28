@@ -2,8 +2,11 @@
 // machine with exactly the compiler service's pipeline (same flags, source checks, import check and
 // diagnostics), so code that builds here also builds on the server.
 //
-//   vt new <dir>            create a game project: src/game.cpp, CMakeLists.txt (IDE support), .gitignore
+//   vt new <dir>            create a game project: src/game.cpp, scenes/main.vtscene, CMakeLists.txt (IDE
+//                           support), .gitignore
 //   vt build [dir]          compile <dir>/src/** into <dir>/build/game.wasm
+//   vt export [dir]         the playable game for any web server (player + game.pak + HOSTING.md), the
+//                           same folder the editor's File > Export game produces
 //   vt check <module.wasm>  check a module's imports against the engine's allowlist
 //   vt version              SDK, module ABI and toolchain versions
 //
@@ -16,6 +19,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { assembleGameExport, PACKAGE_NAME, PLAYER_FILES } from "../export/gamePackage.js";
 import { GameCompiler } from "./compiler.js";
 import { isSourcePath, type SourceFile } from "./sourcePolicy.js";
 import { disallowedImports, importHint, loadAllowedImports, readWasmInfo } from "./wasmImports.js";
@@ -30,17 +34,24 @@ interface Options {
     positional: string[];
     emsdk: string | undefined;
     sdk: string | undefined;
+    out: string | undefined;
+    name: string | undefined;
+    player: string | undefined;
 }
 
+const VALUE_OPTIONS = { "--emsdk": "emsdk", "--sdk": "sdk", "--out": "out", "--name": "name", "--player": "player" } as const;
+
 function parseArgs(argv: string[]): Options {
-    const options: Options = { command: argv[0] ?? "help", positional: [], emsdk: process.env["EMSDK"], sdk: undefined };
+    const options: Options = {
+        command: argv[0] ?? "help", positional: [], emsdk: process.env["EMSDK"], sdk: undefined,
+        out: undefined, name: undefined, player: undefined,
+    };
     for (let i = 1; i < argv.length; i++) {
         const arg = argv[i]!;
-        if (arg === "--emsdk" || arg === "--sdk") {
+        if (arg in VALUE_OPTIONS) {
             const value = argv[++i];
-            if (value === undefined) throw new UsageError(`${arg} needs a directory`);
-            if (arg === "--emsdk") options.emsdk = value;
-            else options.sdk = value;
+            if (value === undefined) throw new UsageError(`${arg} needs a value`);
+            options[VALUE_OPTIONS[arg as keyof typeof VALUE_OPTIONS]] = value;
         } else if (arg.startsWith("--")) {
             throw new UsageError(`unknown option ${arg}`);
         } else {
@@ -181,9 +192,73 @@ async function commandNew(options: Options): Promise<number> {
     const cmake = (await readFile(path.join(sdk, "templates", "CMakeLists.txt"), "utf8")).replaceAll("@VT_PROJECT_NAME@", name);
     await mkdir(path.join(projectDir, "src"), { recursive: true });
     await writeFile(path.join(projectDir, "src", "game.cpp"), await readFile(path.join(sdk, "templates", "game.cpp")));
+    const scene = path.join(projectDir, "scenes", "main.vtscene");
+    if (!existsSync(scene)) {
+        await mkdir(path.dirname(scene), { recursive: true });
+        await writeFile(scene, await readFile(path.join(sdk, "templates", "main.vtscene")));
+    }
     if (!existsSync(path.join(projectDir, "CMakeLists.txt"))) await writeFile(path.join(projectDir, "CMakeLists.txt"), cmake);
     if (!existsSync(path.join(projectDir, ".gitignore"))) await writeFile(path.join(projectDir, ".gitignore"), "build/\n");
-    console.log(`vt: created ${target} (src/game.cpp, CMakeLists.txt). Build it with: vt build ${target}`);
+    console.log(`vt: created ${target} (src/game.cpp, scenes/main.vtscene, CMakeLists.txt). Build it with: vt build ${target}`);
+    return 0;
+}
+
+// The player: <sdk>/player in the package; in the repository the web runtime build.
+function findPlayer(sdk: string, given: string | undefined): string {
+    const candidates = given ? [path.resolve(given)] : [path.join(sdk, "player"), path.resolve(sdk, "..", "build", "web-release", "runtime")];
+    for (const dir of candidates) {
+        if (PLAYER_FILES.every((file) => existsSync(path.join(dir, file)))) return dir;
+    }
+    throw new UsageError(given ? `${given} does not hold the player (${PLAYER_FILES.join(", ")})` : "this SDK has no player; pass --player <dir>");
+}
+
+async function listFiles(root: string, dir = ""): Promise<string[]> {
+    const result: string[] = [];
+    for (const entry of await readdir(path.join(root, dir), { withFileTypes: true })) {
+        const relative = dir ? `${dir}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) result.push(...await listFiles(root, relative));
+        else if (entry.isFile()) result.push(relative);
+    }
+    return result;
+}
+
+async function commandExport(options: Options): Promise<number> {
+    const sdk = findSdk(options.sdk);
+    const projectDir = path.resolve(options.positional[0] ?? ".");
+    const player = findPlayer(sdk, options.player);
+    const outDir = path.resolve(options.out ?? path.join(projectDir, "build", "export"));
+    // Only a previous export is replaced, never a folder with other content.
+    if (existsSync(outDir) && (await readdir(outDir)).length > 0 && !existsSync(path.join(outDir, PACKAGE_NAME))) {
+        console.error(`vt: ${outDir} is not empty and holds no earlier export; choose another --out`);
+        return 1;
+    }
+    const projectFiles = [];
+    for (const relative of [...await listFiles(projectDir, "scenes").catch(() => []), ...await listFiles(projectDir, "assets").catch(() => [])]) {
+        projectFiles.push({ path: relative, data: new Uint8Array(await readFile(path.join(projectDir, relative))) });
+    }
+    const module = path.join(projectDir, MODULE_PATH);
+    if (existsSync(module)) projectFiles.push({ path: "build/game.wasm", data: new Uint8Array(await readFile(module)) });
+    const playerFiles = await Promise.all(PLAYER_FILES.map(async (file) => ({ path: file, data: new Uint8Array(await readFile(path.join(player, file))) })));
+    const name = options.name ?? path.basename(projectDir);
+    let result;
+    try {
+        result = assembleGameExport({
+            name, engine: `SDK ${sdkVersion(sdk)}`, projectFiles, player: playerFiles,
+            hasSources: existsSync(path.join(projectDir, "src")),
+        });
+    } catch (error) {
+        console.error(`vt: ${(error as Error).message}`);
+        return 1;
+    }
+    for (const warning of result.warnings) console.warn(`vt: warning: ${warning}`);
+    await rm(outDir, { recursive: true, force: true });
+    for (const file of result.files) {
+        const target = path.join(outDir, file.path);
+        await mkdir(path.dirname(target), { recursive: true });
+        await writeFile(target, file.data);
+    }
+    const where = path.relative(process.cwd(), outDir) || ".";
+    console.log(`vt: exported ${result.packaged.length} project files to ${where}; try it with: python3 ${path.join(where, "serve.py")}`);
     return 0;
 }
 
@@ -209,14 +284,18 @@ async function commandVersion(options: Options): Promise<number> {
 
 const HELP = `Usage: vt <command> [options]
 
-  vt new <dir>            create a game project (src/game.cpp, CMakeLists.txt, .gitignore)
+  vt new <dir>            create a game project (src/game.cpp, scenes/main.vtscene, CMakeLists.txt, .gitignore)
   vt build [dir]          compile <dir>/src/** into <dir>/build/game.wasm
+  vt export [dir]         the playable game (player, game.pak, HOSTING.md, serve.py) in <dir>/build/export
   vt check <module.wasm>  check a module's imports against the engine's allowlist
   vt version              show the SDK, module ABI and Emscripten versions
 
 Options:
   --emsdk <dir>  the Emscripten SDK (default: $EMSDK, set by emsdk_env)
   --sdk <dir>    the Verteron SDK (default: the directory this tool is in)
+  --out <dir>    vt export: the output folder (default: <project>/build/export)
+  --name <name>  vt export: the game's name (default: the project folder's name)
+  --player <dir> vt export: the player files (default: the SDK's player/)
 `;
 
 async function main(argv: string[]): Promise<number> {
@@ -224,6 +303,7 @@ async function main(argv: string[]): Promise<number> {
     switch (options.command) {
         case "new": return commandNew(options);
         case "build": return commandBuild(options);
+        case "export": return commandExport(options);
         case "check": return commandCheck(options);
         case "version": case "--version": return commandVersion(options);
         case "help": case "--help": case "-h":

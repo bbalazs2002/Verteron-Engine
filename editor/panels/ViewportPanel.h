@@ -29,11 +29,13 @@ private:
     void HandleCamera(EditorContext& context, bool hovered);
     void HandleSelection(EditorContext& context, bool hovered);
     void DrawGizmo(EditorContext& context);
-    void DrawLightIcons(EditorContext& context);
+    void DrawSceneIcons(EditorContext& context);
     void DrawHud(EditorContext& context);
     // Screen position of a world point (nullopt behind the camera).
     std::optional<ImVec2> Project(glm::vec3 world) const;
-    Entity LightIconAt(EditorContext& context, ImVec2 mouse) const;
+    // The camera the viewport currently looks through (no icon for it).
+    static bool IsViewedCamera(const EditorContext& context, Entity entity);
+    Entity SceneIconAt(EditorContext& context, ImVec2 mouse) const;
 
     ImVec2 m_origin{0, 0}; // image rect in screen pixels
     ImVec2 m_size{1, 1};

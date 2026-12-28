@@ -10,7 +10,8 @@ the same build locally, for offline work, your own IDE, or servers without the c
 | `bin/vt`, `bin/vt.mjs` | The `vt` tool: the compiler service's build pipeline (same flags, source checks, import check) |
 | `include/verteron/` | The SDK headers (`sdk.h` for game code, `abi.h` for the module ABI) |
 | `cmake/` | CMake package: `find_package(VerteronSDK)` and `verteron_add_game_module()` |
-| `templates/` | The starter game and the project `CMakeLists.txt` that `vt new` writes |
+| `templates/` | The starter game, the starter scene and the project `CMakeLists.txt` that `vt new` writes |
+| `player/` | The Verteron player that `vt export` puts next to the game |
 | `module-flags.json` | Compile and link flags of a game module (the single source for every build path) |
 | `module-imports.txt` | The functions a module may import from the engine |
 | `emsdk-version` | The Emscripten version the SDK is built and tested with |
@@ -27,11 +28,18 @@ the same build locally, for offline work, your own IDE, or servers without the c
 source /path/to/emsdk/emsdk_env.sh
 /path/to/verteron-sdk/bin/vt new mygame
 /path/to/verteron-sdk/bin/vt build mygame      # -> mygame/build/game.wasm
+/path/to/verteron-sdk/bin/vt export mygame     # -> mygame/build/export/
+python3 mygame/build/export/serve.py           # play it at http://localhost:8000/
 ```
 
 `vt build` compiles `src/**` (`.cpp`, `.cc`, `.cxx` units, headers `.h`, `.hpp`, `.hh`, `.inl`) into
 `build/game.wasm`, reporting errors as `file:line:column: error: ...`. Compiled files are cached in
 `build/cache/`, so a rebuild after a small change compiles one file.
+
+`vt new` also writes `scenes/main.vtscene`: a camera, a light, a ground plate and a cube that the starter
+code bobs. `vt export` packs the scenes, `assets/` and the built module into `game.pak` next to the player,
+with `HOSTING.md` (the two headers a web server must send, and examples) and `serve.py`; it is the same
+folder as the editor's *File > Export game*.
 
 ### Using it with the editor
 
@@ -57,7 +65,9 @@ headers and language constructs): run `vt build` before you rely on a server bui
 
 Freestanding C++20 with the header-only part of the standard library (`<vector>`, `<array>`,
 `<algorithm>`, `<optional>`, `<functional>`, `<cmath>`, ...), and the SDK (`verteron/sdk.h`): components,
-systems, queries, entities, input, logging, math and fixed-size strings (`vt::String<N>`). Library parts
+systems, queries, entities, input, logging, math and fixed-size strings (`vt::String<N>`); the engine's
+`vt::LocalTransform`, `vt::Name`, `vt::Parent` and `vt::Camera` (the active camera with the lowest entity
+index is the game's view). Library parts
 that need compiled code (`std::string`, `std::to_string`, `std::unordered_map`, iostreams, threads, files)
 are not available; the build names the function and suggests a replacement. `ctx.ParallelEach<A, B>(fn)`
 spreads a query over the engine's worker threads: `fn` may only change the components it is given and may
@@ -67,8 +77,11 @@ document, chapter 11, for the details.
 ## Commands
 
 ```
-vt new <dir>            create a game project (src/game.cpp, CMakeLists.txt, .gitignore)
+vt new <dir>            create a game project (src/game.cpp, scenes/main.vtscene, CMakeLists.txt, .gitignore)
 vt build [dir]          compile <dir>/src/** into <dir>/build/game.wasm
+vt export [dir]         the playable game in <dir>/build/export (player, game.pak, HOSTING.md, serve.py)
+  --out <dir>           another output folder (only an earlier export is replaced)
+  --name <name>         the game's name (page title; default: the project folder's name)
 vt check <module.wasm>  check a module's imports against the engine's allowlist
 vt version              show the SDK, module ABI and Emscripten versions
   --emsdk <dir>         the Emscripten SDK (default: $EMSDK)

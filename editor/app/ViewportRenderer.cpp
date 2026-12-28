@@ -235,7 +235,7 @@ bool ViewportRenderer::Render(const wgpu::CommandEncoder& encoder, const EditorC
     const bool dirty = m_invalidated || frame.sceneChanged || frame.lightsChanged ||
                        camera.Revision() != m_cameraRevision || context.GetSelection().Revision() != m_selectionRevision ||
                        context.DebugMode() != m_debugMode || context.ShowGrid() != m_grid ||
-                       context.Mode() == EditorMode::Play;
+                       context.Mode() == EditorMode::Play || context.GameViewActive() != m_gameView;
     bool recorded = false;
     if (dirty) {
         m_invalidated = false;
@@ -243,12 +243,21 @@ bool ViewportRenderer::Render(const wgpu::CommandEncoder& encoder, const EditorC
         m_selectionRevision = context.GetSelection().Revision();
         m_debugMode = context.DebugMode();
         m_grid = context.ShowGrid();
+        m_gameView = context.GameViewActive();
 
         RenderView view;
         view.width = m_width;
         view.height = m_height;
-        view.view = camera.View();
-        view.projection = camera.Projection(static_cast<f32>(m_width) / static_cast<f32>(m_height));
+        const f32 aspect = static_cast<f32>(m_width) / static_cast<f32>(m_height);
+        if (m_gameView) {
+            const ActiveCamera& game = *context.GameCamera();
+            const CameraView gameView = MakeCameraView(game.camera, game.world, aspect);
+            view.view = gameView.view;
+            view.projection = gameView.projection;
+        } else {
+            view.view = camera.View();
+            view.projection = camera.Projection(aspect);
+        }
         view.seconds = frame.seconds;
         view.delta = frame.delta;
         view.frameIndex = m_frameIndex++;

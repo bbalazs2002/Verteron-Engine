@@ -19,6 +19,7 @@
 #include "panels/BuiltinPanels.h"
 #include "platform/PlatformServices.h"
 #include "scene/Animation.h"
+#include "scene/CameraView.h"
 #include "scene/SceneComponents.h"
 #include "scene/SceneSerializer.h"
 
@@ -527,6 +528,8 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     if (sceneChanged) {
         m_context->MarkSceneChanged();
     }
+    // The game view follows the scene's camera (only looked up while playing or paused).
+    m_context->SetGameCamera(m_context->Mode() != EditorMode::Edit ? FindActiveCameraPose(*m_world) : std::nullopt);
 
     // UI. A new interface size or pixel ratio (another monitor) re-applies the theme between frames; the
     // fonts are rasterized at the new size on demand.

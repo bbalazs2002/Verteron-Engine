@@ -19,6 +19,7 @@
 #include "panels/BuiltinPanels.h"
 #include "platform/PlatformServices.h"
 #include "scene/Animation.h"
+#include "scene/CameraView.h"
 #include "scene/SceneComponents.h"
 
 namespace vt::editor {
@@ -164,6 +165,24 @@ TEST_F(EditorFixture, ReparentKeepsWorldTransformAndRejectsCycles) {
     EXPECT_TRUE(ParentOf(world, sun).IsNull());
     context.UndoLast();
     EXPECT_EQ(ParentOf(world, planet), orbit);
+}
+
+TEST_F(EditorFixture, GameViewOnlyWhilePlayingWithACamera) {
+    EXPECT_TRUE(context.GameView()); // on by default
+    const Entity camera = world.Create();
+    world.Add(camera, LocalTransform{glm::vec3(0, 2, 5)});
+    world.Add(camera, Camera{});
+    context.SetGameCamera(FindActiveCameraPose(world));
+    EXPECT_FALSE(context.GameViewActive()); // Edit mode: the editor camera
+    context.Play();
+    EXPECT_TRUE(context.GameViewActive());
+    EXPECT_EQ(context.GameCamera()->entity, camera);
+    context.SetGameView(false);
+    EXPECT_FALSE(context.GameViewActive());
+    context.SetGameView(true);
+    context.SetGameCamera(std::nullopt); // the scene has no active camera
+    EXPECT_FALSE(context.GameViewActive());
+    context.Stop();
 }
 
 TEST_F(EditorFixture, PlayAndStopRestoreTheScene) {

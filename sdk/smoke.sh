@@ -15,7 +15,7 @@ expect_wasm() {
 
 "$vt" version
 "$vt" new game
-test -f game/src/game.cpp && test -f game/CMakeLists.txt && test -f game/.gitignore
+test -f game/src/game.cpp && test -f game/scenes/main.vtscene && test -f game/CMakeLists.txt && test -f game/.gitignore
 "$vt" build game | tee build.log
 grep -q "1 compiled, 0 cached" build.log
 expect_wasm game/build/game.wasm
@@ -37,6 +37,21 @@ printf '#include <fstream>\n' > game/src/io.cpp
 if "$vt" build game 2> policy.log; then echo "a refused source built"; exit 1; fi
 grep -q "src/io.cpp" policy.log
 rm game/src/io.cpp
+
+echo "--- vt export (when the package has the player)"
+if [ -d "$sdk/player" ]; then
+    "$vt" export game --name "Smoke Test" | tee export.log
+    for f in index.html index.js index.wasm game.pak HOSTING.md serve.py brand/verteron-icon.svg; do test -f "game/build/export/$f"; done
+    head -c 8 game/build/export/game.pak | grep -q VTPAK001
+    grep -q '<meta name="verteron-package" content="game.pak">' game/build/export/index.html
+    grep -q '<title>Smoke Test</title>' game/build/export/index.html
+    "$vt" export game > /dev/null # replaces its own earlier export
+    mkdir other && touch other/keep
+    if "$vt" export game --out other 2> out.log; then echo "vt export overwrote a foreign folder"; exit 1; fi
+    test -f other/keep
+else
+    echo "(no player in this package: skipped)"
+fi
 
 echo "--- vt new does not overwrite sources"
 if "$vt" new game; then echo "vt new overwrote a project"; exit 1; fi

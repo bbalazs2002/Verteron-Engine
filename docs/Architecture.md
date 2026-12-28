@@ -817,9 +817,12 @@ saját TypeScript-kódja egy szkriptbe csomagolva, így ugyanazok a kapcsolók, 
 és hibaüzenetek), `include/verteron/`, CMake-csomag (`find_package(VerteronSDK)` +
 `verteron_add_game_module()`), sablonok, `module-flags.json`, `module-imports.txt`, `emsdk-version`.
 
-- `vt new <mappa>` projektet hoz létre (`src/game.cpp`, `CMakeLists.txt`, `.gitignore`); `vt build`
-  a `src/**`-t a `build/game.wasm`-ba fordítja (objektum-gyorsítótár a `build/cache/`-ben); `vt check`
-  egy modul importjait ellenőrzi; `vt version` az SDK-, ABI- és Emscripten-verziót mutatja.
+- `vt new <mappa>` projektet hoz létre (`src/game.cpp`, `scenes/main.vtscene` kamerával, fénnyel és a
+  kezdőkód által mozgatott kockával, `CMakeLists.txt`, `.gitignore`); `vt build` a `src/**`-t a
+  `build/game.wasm`-ba fordítja (objektum-gyorsítótár a `build/cache/`-ben); `vt export` a játszható
+  mappát írja a `build/export/`-ba (ugyanaz, mint a szerkesztő *Export game*-je; a lejátszó az SDK
+  `player/` mappájában van); `vt check` egy modul importjait ellenőrzi; `vt version` az SDK-, ABI- és
+  Emscripten-verziót mutatja.
 - A fordítókapcsolók egyetlen forrása az `sdk/module-flags.json`: ezt olvassa a fordítószolgáltatás, a
   `vt`, a CMake-csomag és a motor tesztfixture-jei. A szolgáltatás image-ében az Emscripten-gyorsítótárat
   is a `vt build` tölti fel (utána fagyasztott).
@@ -1398,7 +1401,7 @@ A telepítéshez **Installer ≥ 0.4.0** kell. A `deploy.json` vázlata:
 
 **File > Export game (.zip)** a szerkesztőben: a C++ a jelenlegi jelenetet a munkapéldányba írja, a bridge
 letölti a lejátszót az app szolgáltatásból (`/player-app/`), és a böngészőben állítja össze a ZIP-et
-(`server/src/export/gamePackage.ts`, a `vt export` is ezt használja majd):
+(`server/src/export/gamePackage.ts`, a `vt export` is ezt használja):
 
 ```
 <Game>/index.html          a lejátszó oldala (<meta name="verteron-package" content="game.pak">, cím = a játék neve)
@@ -1415,6 +1418,9 @@ letölti a lejátszót az app szolgáltatásból (`/player-app/`), és a böngé
   lejátszó kibontja `/project` alá, importálja a modelleket (`ProjectAssets`, közös a szerkesztővel),
   betölti a modult a háttérben minden szálra, majd a jelenetet, és az aktív `Camera`-ból rajzol; a
   billentyűzet a játéké. Csomag nélkül a motor demóját mutatja (rögzített lépés, CI-képek).
+- **Játéknézet a szerkesztőben:** Play módban (és szüneteltetve) a viewport az aktív kamerán át néz
+  (*Game camera* kapcsoló), a gizmók és a kijelölés ennek mátrixaival dolgoznak, a szerkesztőkamera
+  addig nem mozdul. A kamerák kis frustummal látszanak a nézetben (*Icons*), és onnan kijelölhetők.
 - **Hosztolás:** HTTPS (vagy localhost), `Cross-Origin-Opener-Policy: same-origin`,
   `Cross-Origin-Embedder-Policy: require-corp` (szálak), `application/wasm`, ajánlott tömörítés. A GitHub
   Pages nem tud saját fejlécet küldeni. Ha a WebGPU nem érhető el, hibaoldal jelenik meg útmutatóval (pl.

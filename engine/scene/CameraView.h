@@ -20,6 +20,15 @@ struct CameraView {
     f32 farPlane = 500.0f;
 };
 
+struct ActiveCamera {
+    Entity entity;
+    Camera camera;
+    glm::mat4 world{1.0f}; // the node's world matrix
+};
+
+// The active camera with the lowest entity index (with its world matrix), or nothing.
+std::optional<ActiveCamera> FindActiveCameraPose(World& world);
+
 // The active camera with the lowest entity index (a stable choice when a scene has several), or nothing if
 // the scene has no active camera with a LocalTransform. `aspect` is width / height of the target.
 std::optional<CameraView> FindActiveCamera(World& world, f32 aspect);

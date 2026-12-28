@@ -29,21 +29,27 @@ CameraView MakeCameraView(const Camera& camera, const glm::mat4& world, f32 aspe
     return result;
 }
 
-std::optional<CameraView> FindActiveCamera(World& world, f32 aspect) {
-    std::optional<Entity> best;
-    Camera chosen;
+std::optional<ActiveCamera> FindActiveCameraPose(World& world) {
+    std::optional<ActiveCamera> best;
     world.Select<const Camera, const LocalTransform>().EachWithEntity(
         [&](Entity entity, const Camera& camera, const LocalTransform&) {
-            if (camera.active && (!best || entity.index < best->index)) {
-                best = entity;
-                chosen = camera;
+            if (camera.active && (!best || entity.index < best->entity.index)) {
+                best = ActiveCamera{entity, camera, glm::mat4(1.0f)};
             }
         });
-    if (!best) {
+    if (best) {
+        best->world = WorldMatrix(world, best->entity);
+    }
+    return best;
+}
+
+std::optional<CameraView> FindActiveCamera(World& world, f32 aspect) {
+    const std::optional<ActiveCamera> pose = FindActiveCameraPose(world);
+    if (!pose) {
         return std::nullopt;
     }
-    CameraView view = MakeCameraView(chosen, WorldMatrix(world, *best), aspect);
-    view.entity = *best;
+    CameraView view = MakeCameraView(pose->camera, pose->world, aspect);
+    view.entity = pose->entity;
     return view;
 }
 

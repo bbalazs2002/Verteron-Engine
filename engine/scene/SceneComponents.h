@@ -66,6 +66,7 @@ struct Camera {
     f32 farPlane = 500.0f;
     bool active = true;
 };
+static_assert(sizeof(Camera) == 16 && alignof(Camera) == 4, "game code sees vt::Camera with this layout (sdk.h)");
 
 class ComponentRegistry;
 // Registers every component above (the editor and the player know the same scene types).

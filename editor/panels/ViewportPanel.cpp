@@ -62,8 +62,16 @@ void ViewportPanel::OnGui(EditorContext& context) {
     m_origin = ImGui::GetCursorScreenPos();
     m_size = ImVec2(std::max(available.x, 1.0f), std::max(available.y, 1.0f));
     const f32 aspect = m_size.x / m_size.y;
-    m_view = context.Camera().View();
-    m_projection = context.Camera().Projection(aspect);
+    // In the game view the image comes from the scene's camera: gizmos, icons and picking use its matrices.
+    if (context.GameViewActive()) {
+        const ActiveCamera& game = *context.GameCamera();
+        const CameraView view = MakeCameraView(game.camera, game.world, aspect);
+        m_view = view.view;
+        m_projection = view.projection;
+    } else {
+        m_view = context.Camera().View();
+        m_projection = context.Camera().Projection(aspect);
+    }
 
     IViewportRenderer* renderer = context.Viewport();
     if (renderer != nullptr) {
@@ -81,9 +89,11 @@ void ViewportPanel::OnGui(EditorContext& context) {
     // Content Browser drops land at the orbit pivot (in front of the camera).
     context.AcceptAssetDrop(kNullEntity, context.Camera().Pivot());
 
-    HandleCamera(context, hovered);
+    if (!context.GameViewActive()) {
+        HandleCamera(context, hovered); // the game camera is the game's to move
+    }
     if (context.ShowLightIcons()) {
-        DrawLightIcons(context);
+        DrawSceneIcons(context);
     }
     DrawGizmo(context);
     HandleSelection(context, hovered);
@@ -166,7 +176,11 @@ void ViewportPanel::HandleCamera(EditorContext& context, bool hovered) {
     }
 }
 
-Entity ViewportPanel::LightIconAt(EditorContext& context, ImVec2 mouse) const {
+bool ViewportPanel::IsViewedCamera(const EditorContext& context, Entity entity) {
+    return context.GameViewActive() && context.GameCamera()->entity == entity;
+}
+
+Entity ViewportPanel::SceneIconAt(EditorContext& context, ImVec2 mouse) const {
     if (!context.ShowLightIcons()) {
         return kNullEntity;
     }
@@ -174,7 +188,7 @@ Entity ViewportPanel::LightIconAt(EditorContext& context, ImVec2 mouse) const {
     Entity best;
     f32 bestDistance = radius * radius;
     World& world = context.GetWorld();
-    world.Select<const Light>().EachWithEntity([&](Entity e, const Light&) {
+    auto consider = [&](Entity e) {
         const std::optional<ImVec2> p = Project(glm::vec3(WorldMatrix(world, e)[3]));
         if (!p) {
             return;
@@ -184,6 +198,12 @@ Entity ViewportPanel::LightIconAt(EditorContext& context, ImVec2 mouse) const {
         if (dx * dx + dy * dy <= bestDistance) {
             bestDistance = dx * dx + dy * dy;
             best = e;
+        }
+    };
+    world.Select<const Light>().EachWithEntity([&](Entity e, const Light&) { consider(e); });
+    world.Select<const Camera>().EachWithEntity([&](Entity e, const Camera&) {
+        if (!IsViewedCamera(context, e)) {
+            consider(e);
         }
     });
     return best;
@@ -223,13 +243,13 @@ void ViewportPanel::HandleSelection(EditorContext& context, bool hovered) {
         }
         m_pickToggle = io.KeyCtrl || io.KeySuper;
         m_pickAdditive = io.KeyShift;
-        if (const Entity light = LightIconAt(context, io.MousePos); !light.IsNull()) {
+        if (const Entity icon = SceneIconAt(context, io.MousePos); !icon.IsNull()) {
             if (m_pickToggle) {
-                context.GetSelection().Toggle(light);
+                context.GetSelection().Toggle(icon);
             } else if (m_pickAdditive) {
-                context.GetSelection().Add(light);
+                context.GetSelection().Add(icon);
             } else {
-                context.GetSelection().Set(light);
+                context.GetSelection().Set(icon);
             }
             return;
         }
@@ -289,7 +309,7 @@ void ViewportPanel::DrawGizmo(EditorContext& context) {
     m_gizmoWasUsing = using_;
 }
 
-void ViewportPanel::DrawLightIcons(EditorContext& context) {
+void ViewportPanel::DrawSceneIcons(EditorContext& context) {
     World& world = context.GetWorld();
     ImDrawList* draw = ImGui::GetWindowDrawList();
     draw->PushClipRect(m_origin, ImVec2(m_origin.x + m_size.x, m_origin.y + m_size.y), true);
@@ -316,6 +336,44 @@ void ViewportPanel::DrawLightIcons(EditorContext& context) {
         if (light.type == static_cast<u32>(LightType::Directional)) {
             draw->AddCircle(*p, r + 5.0f * s, color, 0, 1.0f * s); // sun ring
         }
+    });
+    // Cameras: a small view frustum along the node's -Z axis (not the one the viewport looks through).
+    world.Select<const Camera>().EachWithEntity([&](Entity e, const Camera& camera) {
+        if (IsViewedCamera(context, e)) {
+            return;
+        }
+        const glm::mat4 matrix = WorldMatrix(world, e);
+        const glm::vec3 origin(matrix[3]);
+        const std::optional<ImVec2> p = Project(origin);
+        if (!p) {
+            return;
+        }
+        const glm::vec3 forward = -glm::normalize(glm::vec3(matrix[2]));
+        const glm::vec3 up = glm::normalize(glm::vec3(matrix[1]));
+        const glm::vec3 right = glm::normalize(glm::cross(forward, up));
+        const f32 depth = 1.2f;
+        const f32 halfHeight = depth * std::tan(glm::radians(std::clamp(camera.fovDegrees, 5.0f, 150.0f)) * 0.5f);
+        const f32 halfWidth = halfHeight * 16.0f / 9.0f;
+        const bool selected = context.GetSelection().Contains(e);
+        const ImU32 color = selected ? Palette::Beam : (camera.active ? Palette::Rgb(0xf1f5f9, 230) : Palette::TextMuted);
+        std::optional<ImVec2> corners[4];
+        const f32 sx[4] = {-1, 1, 1, -1};
+        const f32 sy[4] = {-1, -1, 1, 1};
+        for (int i = 0; i < 4; ++i) {
+            corners[i] = Project(origin + forward * depth + right * (sx[i] * halfWidth) + up * (sy[i] * halfHeight));
+        }
+        for (int i = 0; i < 4; ++i) {
+            if (corners[i]) {
+                draw->AddLine(*p, *corners[i], color, 1.0f * s);
+                if (corners[(i + 1) % 4]) {
+                    draw->AddLine(*corners[i], *corners[(i + 1) % 4], color, 1.0f * s);
+                }
+            }
+        }
+        const f32 r = 5.0f * s;
+        draw->AddRectFilled(ImVec2(p->x - r - 2.0f * s, p->y - r - 2.0f * s), ImVec2(p->x + r + 2.0f * s, p->y + r + 2.0f * s),
+                            selected ? Palette::Beam : Palette::Rgb(0x0b0d12, 200), 2.0f * s);
+        draw->AddRectFilled(ImVec2(p->x - r, p->y - r), ImVec2(p->x + r, p->y + r), color, 1.5f * s);
     });
     draw->PopClipRect();
 }
@@ -376,8 +434,18 @@ void ViewportPanel::DrawHud(EditorContext& context) {
         }
         ImGui::SameLine();
         bool icons = context.ShowLightIcons();
-        if (EditorTheme::ToolButton("Lights", icons)) {
+        if (EditorTheme::ToolButton("Icons", icons)) {
             context.SetShowLightIcons(!icons);
+        }
+        ImGui::SameLine();
+        bool game = context.GameView();
+        if (EditorTheme::ToolButton("Game camera", game)) {
+            context.SetGameView(!game);
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip(context.GameCamera() || context.Mode() == EditorMode::Edit
+                                  ? "In Play mode, look through the scene's active camera (what the exported game shows)."
+                                  : "The scene has no active camera: Play mode uses the editor camera.");
         }
     }
     EndPill();
@@ -389,7 +457,10 @@ void ViewportPanel::DrawHud(EditorContext& context) {
         ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextMuted);
         const std::string_view backend = renderer != nullptr ? renderer->BackendName() : std::string_view("none");
         // Frame rate only while playing: the editor redraws on demand, so an average would be meaningless.
-        if (context.Mode() == EditorMode::Play) {
+        if (context.GameViewActive()) {
+            ImGui::Text("Game camera · %.*s · %.0f fps", static_cast<int>(backend.size()), backend.data(),
+                        static_cast<double>(ImGui::GetIO().Framerate));
+        } else if (context.Mode() == EditorMode::Play) {
             ImGui::Text("Perspective · %.*s · %.0f fps", static_cast<int>(backend.size()), backend.data(),
                         static_cast<double>(ImGui::GetIO().Framerate));
         } else {
