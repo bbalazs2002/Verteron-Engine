@@ -24,6 +24,7 @@ Without `DATABASE_URL` the service keeps everything in memory (development only)
 | `BASE_PATH` | `/` | optional path prefix behind a proxy that strips it (the deployment uses its own subdomain) |
 | `VERTERON_BLOB_DIR` | `/data/blobs` | project files (content-addressed) and the CSRF key |
 | `VERTERON_EDITOR_DIR` | – | the built web editor (`index.html`, `index.js`, `index.wasm`, `brand/`) |
+| `VERTERON_PLAYER_DIR` | – | the built player (`build/web-release/runtime`) that game exports contain (served at `/player-app/`) |
 | `VERTERON_COOKIE_SECURE` | `true` | `Secure` session cookie (HTTPS) |
 | `VERTERON_TRUST_PROXY` | `true` | trust `X-Forwarded-*` from the reverse proxy |
 | `VERTERON_REGISTRATION` | `open` | `closed`: no new accounts |

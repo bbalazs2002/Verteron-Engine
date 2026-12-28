@@ -19,6 +19,8 @@ add_library(vt_core STATIC
     asset/ObjImporter.cpp
     asset/ImageDecoder.cpp
     asset/AssetDatabase.cpp
+    asset/GamePackage.cpp
+    project/GameManifest.cpp
     core/Guid.cpp
     core/memory/MemoryStats.cpp
     core/memory/RangeAllocator.cpp
@@ -35,6 +37,8 @@ add_library(vt_core STATIC
     scene/Animation.cpp
     scene/Hierarchy.cpp
     scene/SceneSerializer.cpp
+    scene/CameraView.cpp
+    scene/SceneComponents.cpp
     ecs/EntitySnapshot.cpp
 )
 add_library(vt::core ALIAS vt_core)
@@ -85,6 +89,14 @@ if(VT_GPU_ENABLED)
         target_link_libraries(vt_gpu PUBLIC dawn::webgpu_dawn)
     endif()
     vt_target_warnings(vt_gpu)
+endif()
+
+# vt_project: a project's content on the GPU (its models under assets/), shared by the editor and the player.
+if(VT_GPU_ENABLED)
+    add_library(vt_project STATIC project/ProjectAssets.cpp)
+    add_library(vt::project ALIAS vt_project)
+    target_link_libraries(vt_project PUBLIC vt_gpu vt_core)
+    vt_target_warnings(vt_project)
 endif()
 
 # vt_module: loader for relocatable user modules (own heap per module, full unload).

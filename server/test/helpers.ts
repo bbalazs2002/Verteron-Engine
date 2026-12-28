@@ -38,6 +38,7 @@ export async function createTestApp(overrides: Partial<Config> = {}, store: Stor
         databaseUrl: null,
         blobDir: path.join(dir, "blobs"),
         editorDir: path.join(dir, "editor"),
+        playerDir: path.join(dir, "player"),
         cookieSecure: false,
         version: "0.1.0-test",
         authRatePerMinute: 10_000,

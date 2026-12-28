@@ -278,6 +278,14 @@ void DemoScene::BuildEntities(World& world, const AssetCatalog& catalog) const {
             world.Add(root, Name{"Column"});
         }
     }
+
+    // The game camera: the same view the runtime used before scenes had cameras.
+    const Entity camera = world.Create();
+    world.Add(camera, Name{"Camera"});
+    const glm::vec3 eye(0.0f, 9.0f, 14.0f);
+    world.Add(camera, LocalTransform{eye, glm::quatLookAt(glm::normalize(glm::vec3(0.0f, 0.0f, -1.5f) - eye),
+                                                          glm::vec3(0, 1, 0)), glm::vec3(1.0f)});
+    world.Add(camera, Camera{50.0f, 0.1f, 200.0f, true});
 }
 
 } // namespace vt

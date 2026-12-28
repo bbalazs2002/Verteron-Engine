@@ -48,6 +48,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M3 — Editor | done (2026-12-28, CI self-test) |
 | M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
 | M5 — Game code (SDK, hot reload, compiler service) | implemented (2026-12-28); the in-browser build flow needs a manual check (see below) |
+| M6 — Export and deployment | in progress (player, game export, `HOSTING.md`; next: `vt export`, game view in the editor, v0.1.0) |
 
 ### M1 checklist
 
@@ -268,6 +269,30 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - [x] Asynchronous compilation: `ModuleLoader::BeginLoad`/`Poll` (`WebAssembly.compile`),
       `GameCode::BeginLoad`/`PollLoad`/`FinishLoad`, the editor polls every frame and swaps in the module
       (stopping Play first); a newer build replaces one still compiling.
+
+### M6 checklist
+
+- [x] Player (`runtime/PlayerApp`): the runtime runs an exported game (`game.pak` named by the page) or,
+      without one, the engine demo (fixed step, CI screenshots). Game: unpack into `/project`, read
+      `project.json`, import the models (`ProjectAssets`, moved into the engine as `vt_project`), load the
+      module in the background on every worker (`GameCode`), load the scene, play from its active camera,
+      keyboard to the game; the page title is the game's name; errors on the page.
+- [x] `Camera` component (fov, near, far, active) + `FindActiveCamera` (lowest entity index among the active
+      ones, view from the world transform without scale); new and demo scenes get one;
+      `RegisterSceneComponents` shared by the editor and the player.
+- [x] `game.pak` (`engine/asset/GamePackage`, `server/src/export/gamePackage.ts`): flat archive with a
+      validated table (safe relative paths, bounds, no duplicates, no overlap with the table); the same
+      golden bytes are tested in C++ and TypeScript. `project.json` (`engine/project/GameManifest`).
+- [x] Editor: File > Export game (.zip) writes the current scene into the working copy, then the bridge
+      fetches the player from the app service (`/player-app/`, `VERTERON_PLAYER_DIR`, in the image under
+      `/app/player`) and builds `<Game>.zip` in the browser: player, `game.pak` (scenes, assets,
+      `build/game.wasm`; no sources), `HOSTING.md` (headers, nginx/Apache/Caddy/Netlify examples) and
+      `serve.py` (local server with COOP/COEP).
+- [x] CI: the starter code built with `vt`, exported with `server/scripts/export-sample.mjs`, served by the
+      exported `serve.py` and checked in headless Chrome (`player: game running`, the game's own log line,
+      screenshot `export.png`).
+- [ ] `vt export` in the SDK (needs the player in the SDK package), a game-camera view in the editor's Play
+      mode, a camera icon in the viewport, release `v0.1.0` and the first deployment.
 - [ ] Manual browser check: edit `src/game.cpp` in Monaco or a local folder → automatic build → hot
       reload keeps the state; build errors in the Output Log.
 - Limitations (documented in Architecture 11.1/11.5): game code is freestanding C++20 plus the

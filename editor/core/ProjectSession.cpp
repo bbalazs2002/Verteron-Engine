@@ -70,6 +70,10 @@ void ProjectSession::ExportZip() {
     Send(Request("export_zip"));
 }
 
+void ProjectSession::ExportGame() {
+    Send(Request("export_game"));
+}
+
 void ProjectSession::ImportFiles() {
     Send(Request("import_files"));
 }

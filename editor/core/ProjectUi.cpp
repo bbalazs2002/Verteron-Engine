@@ -108,6 +108,13 @@ void ProjectUi::DrawFileMenuItems() {
     if (ImGui::MenuItem("Export project (.zip)")) {
         m_session.ExportZip();
     }
+    if (ImGui::MenuItem("Export game (.zip)") && m_actions.exportGame) {
+        m_actions.exportGame();
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("The playable game for any web server: the player, the scene, the assets and the built "
+                          "game code, with HOSTING.md.");
+    }
     ImGui::Separator();
     if (ImGui::MenuItem("Back to projects")) {
         if (m_actions.dirty && m_actions.dirty()) {

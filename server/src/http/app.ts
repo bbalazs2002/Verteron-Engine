@@ -54,6 +54,18 @@ export async function buildApp(ctx: AppContext, options: BuildOptions = {}): Pro
         });
     }
 
+    if (existsSync(ctx.config.playerDir)) {
+        // The player files a game export packs (fetched by the editor page; Architecture 18).
+        await app.register(fastifyStatic, {
+            root: ctx.config.playerDir,
+            prefix: "/player-app/",
+            decorateReply: false,
+            index: false,
+            cacheControl: true,
+            maxAge: 0,
+        });
+    }
+
     // Raw bodies (blob uploads) stay streams; routes read them with their own limits.
     app.addContentTypeParser("application/octet-stream", (_request, payload, done) => done(null, payload));
 

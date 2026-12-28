@@ -9,7 +9,7 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "app/ProjectAssets.h"
+#include "project/ProjectAssets.h"
 #include "app/ViewportRenderer.h"
 #include "app/WebProjectHost.h"
 #include "asset/AssetCatalog.h"
@@ -61,6 +61,9 @@ private:
     void OpenProject(const BridgeInfo& info);
     // Loads the project's models and its scene (the demo scene for a new project).
     void LoadProject();
+    // Writes the scene into the working copy (save, export).
+    bool WriteSceneFile();
+    void ExportGame();
     bool LoadProjectScene();
     void ProcessProjectEvents();
     // Writes a finished build's diagnostics into the log.

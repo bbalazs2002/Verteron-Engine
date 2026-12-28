@@ -1,4 +1,4 @@
-#include "app/ProjectAssets.h"
+#include "project/ProjectAssets.h"
 
 #include <algorithm>
 #include <cctype>
@@ -12,7 +12,7 @@
 #include "core/Log.h"
 #include "scene/SceneComponents.h"
 
-namespace vt::editor {
+namespace vt {
 
 namespace {
 
@@ -230,4 +230,4 @@ void ProjectAssets::ReleaseAll() {
     }
 }
 
-} // namespace vt::editor
+} // namespace vt

@@ -11,6 +11,7 @@ import type { Bootstrap, BridgeEvent, BridgeRequest, EmscriptenModule } from "./
 import { Workspace } from "./workspace.js";
 import { WorkingCopy, sha256Hex } from "./workingCopy.js";
 import { buildZip } from "./zip.js";
+import { assembleGameExport, PLAYER_FILES } from "../../src/export/gamePackage.js";
 
 declare global {
     interface Window {
@@ -92,6 +93,9 @@ function start(boot: Bootstrap): void {
             case "export_zip":
                 exportZip();
                 break;
+            case "export_game":
+                await exportGame();
+                break;
             case "import_files":
                 pickFiles();
                 break;
@@ -129,18 +133,47 @@ function start(boot: Bootstrap): void {
         }
     }
 
-    function exportZip(): void {
-        if (!copy) return;
-        const files = copy.list().map((f) => ({ path: f.path, data: copy!.read(f.path) }));
-        const url = URL.createObjectURL(buildZip(files));
+    function download(blob: Blob, name: string): void {
+        const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `${boot.project.name.replace(/[^\w.-]+/g, "_") || "project"}.zip`;
+        link.download = name;
         document.body.appendChild(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
-        emit({ type: "message", level: "info", text: `exported ${files.length} files as ${link.download}` });
+    }
+
+    function exportZip(): void {
+        if (!copy) return;
+        const files = copy.list().map((f) => ({ path: f.path, data: copy!.read(f.path) }));
+        const name = `${boot.project.name.replace(/[^\w.-]+/g, "_") || "project"}.zip`;
+        download(buildZip(files), name);
+        emit({ type: "message", level: "info", text: `exported ${files.length} files as ${name}` });
+    }
+
+    // The playable game: the player from this server plus the project's scenes, assets and built module
+    // (server/src/export/gamePackage.ts). The editor wrote the current scene into the working copy first.
+    async function exportGame(): Promise<void> {
+        if (!copy) return;
+        try {
+            const player = await Promise.all(PLAYER_FILES.map(async (path) => {
+                const response = await fetch(`${boot.playerBase}/${path}`, { cache: "no-cache" });
+                if (!response.ok) {
+                    throw new Error(response.status === 404 ? `the player is not installed on this server (${path})` : `${path}: HTTP ${response.status}`);
+                }
+                return { path, data: new Uint8Array(await response.arrayBuffer()) };
+            }));
+            const projectFiles = copy.list().map((f) => ({ path: f.path, data: copy!.read(f.path) }));
+            const result = assembleGameExport({ name: boot.project.name, engine: boot.version, projectFiles, player });
+            for (const warning of result.warnings) emit({ type: "message", level: "warning", text: `export: ${warning}` });
+            const zip = buildZip(result.files.map((f) => ({ path: `${result.folder}/${f.path}`, data: f.data })));
+            download(zip, `${result.folder}.zip`);
+            const megabytes = (zip.size / (1024 * 1024)).toFixed(1);
+            emit({ type: "message", level: "info", text: `exported the game as ${result.folder}.zip (${result.packaged.length} project files, ${megabytes} MB); see HOSTING.md inside` });
+        } catch (error) {
+            emit({ type: "message", level: "error", text: `game export failed: ${(error as Error).message}` });
+        }
     }
 
     // --- Import: file picker and drag and drop ------------------------------------------------------------

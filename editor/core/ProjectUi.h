@@ -21,6 +21,8 @@ struct ProjectUiActions {
     std::function<bool()> autoBuild;
     std::function<void(bool)> setAutoBuild;
     std::function<std::string()> gameCodeStatus;
+    // Writes the scene into the working copy, then asks the session to export the game (player + package).
+    std::function<void()> exportGame;
 };
 
 class ProjectUi {

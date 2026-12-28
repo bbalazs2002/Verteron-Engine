@@ -41,7 +41,8 @@ ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     PORT=2580 \
     VERTERON_VERSION=${VERSION} \
     VERTERON_BLOB_DIR=/data/blobs \
-    VERTERON_EDITOR_DIR=/app/editor
+    VERTERON_EDITOR_DIR=/app/editor \
+    VERTERON_PLAYER_DIR=/app/player
 WORKDIR /app
 COPY --from=build /src/server/package.json ./
 COPY --from=build /src/server/node_modules ./node_modules
@@ -51,6 +52,9 @@ COPY --from=build /src/server/views ./views
 COPY --from=build /src/server/migrations ./migrations
 COPY build/web-release/editor/index.html build/web-release/editor/index.js build/web-release/editor/index.wasm ./editor/
 COPY build/web-release/editor/brand ./editor/brand
+# The player that game exports contain (Architecture 18).
+COPY build/web-release/runtime/index.html build/web-release/runtime/index.js build/web-release/runtime/index.wasm ./player/
+COPY build/web-release/runtime/brand ./player/brand
 RUN mkdir -p /data/blobs && chown -R node:node /data
 USER node
 VOLUME ["/data/blobs"]

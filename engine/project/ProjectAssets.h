@@ -1,10 +1,10 @@
 #pragma once
 
-// The models of a server project: every OBJ file under <root>/assets is imported (with its MTL and height
-// maps), uploaded to the GPU and added to the catalog under stable names derived from its path
-// ("assets/rock/Rock.0" for meshes, "assets/rock/Granite" for materials), which scene files refer to.
-// A changed OBJ (or a changed MTL/texture next to it) is imported again and the scene's renderers are moved
-// over to the new GPU data by name before the old data is released.
+// The models of a project (the editor's working copy, an exported game): every OBJ file under <root>/assets
+// is imported (with its MTL and height maps), uploaded to the GPU and added to the catalog under stable
+// names derived from its path ("assets/rock/Rock.0" for meshes, "assets/rock/Granite" for materials), which
+// scene files refer to. A changed OBJ (or a changed MTL/texture next to it) is imported again and the
+// scene's renderers are moved over to the new GPU data by name before the old data is released.
 
 #include <string>
 #include <vector>
@@ -16,7 +16,7 @@
 #include "gpu/GpuResources.h"
 #include "gpu/ModelUploader.h"
 
-namespace vt::editor {
+namespace vt {
 
 struct ProjectAssetsResult {
     std::vector<std::string> loaded; // project paths of the (re)imported OBJ files
@@ -48,4 +48,4 @@ private:
     std::string m_root;
 };
 
-} // namespace vt::editor
+} // namespace vt

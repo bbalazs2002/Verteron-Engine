@@ -12,6 +12,7 @@ export interface Config {
     databaseUrl: string | null; // null: in-memory store (development without a database)
     blobDir: string;
     editorDir: string;           // the built web editor (index.html, index.js, index.wasm, brand/)
+    playerDir: string;           // the built player (build/web-release/runtime) that game exports contain
     rootDir: string;             // server package root (views/, public/, migrations/)
     cookieSecure: boolean;
     registration: RegistrationMode;
@@ -63,6 +64,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
         databaseUrl: process.env["DATABASE_URL"] ? String(process.env["DATABASE_URL"]) : null,
         blobDir: env("VERTERON_BLOB_DIR", "/data/blobs"),
         editorDir: env("VERTERON_EDITOR_DIR", path.join(packageRoot, "editor")),
+        playerDir: env("VERTERON_PLAYER_DIR", path.join(packageRoot, "player")),
         rootDir: packageRoot,
         cookieSecure: env("VERTERON_COOKIE_SECURE", "true") !== "false",
         registration,

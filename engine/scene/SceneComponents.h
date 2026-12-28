@@ -58,6 +58,19 @@ struct Light {
     f32 shadowBias = 1.5f;                          // in shadow-map texels (slope-scaled in the shader)
 };
 
+// The view a game is rendered from (scene/CameraView.h): the active camera with the lowest entity index
+// looks along its node's -Z axis (like lights), with +Y up. The node's scale does not affect the view.
+struct Camera {
+    f32 fovDegrees = 60.0f; // vertical field of view
+    f32 nearPlane = 0.1f;
+    f32 farPlane = 500.0f;
+    bool active = true;
+};
+
+class ComponentRegistry;
+// Registers every component above (the editor and the player know the same scene types).
+void RegisterSceneComponents(ComponentRegistry& registry);
+
 } // namespace vt
 
 VT_COMPONENT(vt::LocalTransform, 1, VT_FIELD(position), VT_FIELD(rotation), VT_FIELD(scale));
@@ -71,3 +84,5 @@ VT_COMPONENT(vt::Light, 2, VT_FIELD(type, vt::EnumNames("Directional\0Point\0Spo
              VT_FIELD(shadowBias, vt::Range(0.0f, 10.0f)));
 VT_COMPONENT(vt::Name, 1, VT_FIELD(value));
 VT_COMPONENT(vt::Spin, 1, VT_FIELD(axis), VT_FIELD(radiansPerSecond, vt::Range(-20.0f, 20.0f)));
+VT_COMPONENT(vt::Camera, 1, VT_FIELD(fovDegrees, vt::Range(5.0f, 150.0f)), VT_FIELD(nearPlane, vt::Range(0.001f, 100.0f)),
+             VT_FIELD(farPlane, vt::Range(0.01f, 100000.0f)), VT_FIELD(active));

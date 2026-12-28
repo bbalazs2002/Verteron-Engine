@@ -234,7 +234,7 @@ verteron-engine/
 |---|---|---|
 | `engine_lib` | motor, statikus könyvtár (WASM + natív) | minden más erre épül |
 | `editor` | `engine_lib` + ImGui + szerkesztő | a felhasználói modult a saját modulbetöltő tölti be ([11.4](#114-saját-modulbetöltő-szivárgásmentes-hot-reload)) |
-| `runtime` | `engine_lib` + játékindító | statikus link a felhasználói kóddal, LTO; ImGui és szerkesztőkód nélkül |
+| `runtime` | `engine_lib` + lejátszó | exportált játékok (`game.pak`) és a demó; a játékkódot a modulbetöltő tölti be (18. fejezet); ImGui és szerkesztőkód nélkül |
 | `sdk` | publikus headerek, előfordított könyvtárak, PCH, eszközök, CMake csomag | GitHub release-asset |
 | `tools` | `vt` CLI, shader-preprocesszor, asset-baker | natív; az SDK része |
 
@@ -802,9 +802,15 @@ VT_GAME_MODULE(registry) {
 
 | | Szerkesztő | Export |
 |---|---|---|
-| Kimenet | áthelyezhető (relocatable) WASM modul (`build/game.wasm` a projektben) | `game.wasm` (motor + játék), LTO, `wasm-opt` |
-| Betöltés | **saját modulbetöltő** (11.4) | `runtime` |
-| Fordítás | szerver (`compiler` szolgáltatás) vagy helyben (SDK) | szerver vagy helyben (`vt export`) |
+| Kimenet | áthelyezhető (relocatable) WASM modul (`build/game.wasm` a projektben) | ugyanaz a modul a `game.pak`-ban |
+| Betöltés | **saját modulbetöltő** (11.4) | a lejátszó (`runtime`) ugyanazzal a betöltővel |
+| Fordítás | szerver (`compiler` szolgáltatás) vagy helyben (SDK) | nincs külön fordítás: az export a meglévő modult csomagolja |
+
+**Döntés (M6):** az export nem linkeli statikusan (LTO-val) a játékot a motorral, hanem a közös, előre
+fordított lejátszó tölti be ugyanazt az oldalmodult, mint a szerkesztő. Így az exporthoz nem kell a motor
+könyvtára a fordító-image-ben, az export azonnali (a böngészőben készül), és a szerkesztőben tesztelt
+kódút fut. Ára a host-hívások táblán át történő hívása és a motor+játék közötti LTO hiánya; a statikus
+link később optimalizációként (`vt export --static`) hozzáadható ugyanarra a csomagformátumra.
 
 **Helyi fordítás (SDK, `sdk-v*` kiadás).** A `verteron-sdk-<verzió>` csomag: `bin/vt` (a fordítószolgáltatás
 saját TypeScript-kódja egy szkriptbe csomagolva, így ugyanazok a kapcsolók, forrásszabályok, importellenőrzés
@@ -1390,9 +1396,29 @@ A telepítéshez **Installer ≥ 0.4.0** kell. A `deploy.json` vázlata:
 
 ## 18. Játékexport és saját hosztolás
 
-Az export csomag (`index.html`, `game.js`, `game.wasm`, `assets.pak`, `HOSTING.md`, helyi kiszolgáló szkript)
-és a hosztolási követelmények (HTTPS, COOP/COEP, `application/wasm`, tömörítés) az 1. tervezet szerint.
-Ha a WebGPU nem érhető el, egy hibaoldal jelenik meg útmutatóval (pl. Linuxon a `chrome://flags` beállítás).
+**File > Export game (.zip)** a szerkesztőben: a C++ a jelenlegi jelenetet a munkapéldányba írja, a bridge
+letölti a lejátszót az app szolgáltatásból (`/player-app/`), és a böngészőben állítja össze a ZIP-et
+(`server/src/export/gamePackage.ts`, a `vt export` is ezt használja majd):
+
+```
+<Game>/index.html          a lejátszó oldala (<meta name="verteron-package" content="game.pak">, cím = a játék neve)
+<Game>/index.js, index.wasm, brand/   a lejátszó (build/web-release/runtime)
+<Game>/game.pak            project.json + scenes/ + assets/ + build/game.wasm (a forrás nem kerül bele)
+<Game>/HOSTING.md          követelmények és szerverpéldák (nginx, Apache, Caddy, Netlify/Cloudflare)
+<Game>/serve.py            helyi tesztszerver COOP/COEP fejlécekkel
+```
+
+- **`game.pak`** (`engine/asset/GamePackage.h`): `VTPAK001`, fájltábla (relatív, biztonságos útvonalak,
+  határ- és duplikátum-ellenőrzés), majd az adatok; egyetlen letöltés folyamatjelzéssel. A
+  **`project.json`** (`verteron.game`, 1. verzió): név, jelenet, modul (ha van), az exportáló verzió.
+- **Lejátszó** (`runtime/PlayerApp`): a shell a `main()` előtt letölti a csomagot (`/game.pak`), a
+  lejátszó kibontja `/project` alá, importálja a modelleket (`ProjectAssets`, közös a szerkesztővel),
+  betölti a modult a háttérben minden szálra, majd a jelenetet, és az aktív `Camera`-ból rajzol; a
+  billentyűzet a játéké. Csomag nélkül a motor demóját mutatja (rögzített lépés, CI-képek).
+- **Hosztolás:** HTTPS (vagy localhost), `Cross-Origin-Opener-Policy: same-origin`,
+  `Cross-Origin-Embedder-Policy: require-corp` (szálak), `application/wasm`, ajánlott tömörítés. A GitHub
+  Pages nem tud saját fejlécet küldeni. Ha a WebGPU nem érhető el, hibaoldal jelenik meg útmutatóval (pl.
+  Linuxon a `chrome://flags` beállítás).
 
 ---
 

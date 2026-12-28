@@ -46,6 +46,8 @@ export async function editorRoutes(app: FastifyInstance, ctx: AppContext): Promi
             limits: { directBlobBytes: LIMITS.directBlobBytes, maxBlobBytes: LIMITS.maxBlobBytes, chunkBytes: LIMITS.chunkBytes },
             manualSaveLimit: ctx.config.manualSaveLimit,
             projectsUrl: `${base}/projects`,
+            playerBase: `${base}/player-app`,
+            version: ctx.config.version,
         };
         const html = injectEditorPage(await loadShell(), bootstrap, base);
         return reply.header("Cache-Control", "no-store").type("text/html; charset=utf-8").send(html);

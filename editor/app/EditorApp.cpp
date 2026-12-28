@@ -77,12 +77,7 @@ bool EditorApp::Init(u32 width, u32 height) {
     m_width = std::max(width, 1u);
     m_height = std::max(height, 1u);
     // Every component the editor can show, add or serialize (the Details panel lists the registry).
-    m_registry.Register<LocalTransform>();
-    m_registry.Register<Parent>();
-    m_registry.Register<MeshRenderer>();
-    m_registry.Register<Light>();
-    m_registry.Register<Name>();
-    m_registry.Register<Spin>();
+    RegisterSceneComponents(m_registry);
     m_world = std::make_unique<World>(m_registry);
     m_sync = std::make_unique<SceneSync>(*m_world);
     m_lights = std::make_unique<LightSync>(*m_world);
@@ -215,6 +210,7 @@ void EditorApp::OpenProject(const BridgeInfo& info) {
     actions.autoBuild = [this] { return m_gameCode->AutoBuild(); };
     actions.setAutoBuild = [this](bool enabled) { m_gameCode->SetAutoBuild(enabled); };
     actions.gameCodeStatus = [this] { return m_gameCode->StatusText(); };
+    actions.exportGame = [this] { ExportGame(); };
     m_projectUi = std::make_unique<ProjectUi>(*m_context, *m_project, std::move(actions));
     m_shell->SetProjectUi(m_projectUi.get());
     VT_LOG_INFO("project: {}", info.projectName);
@@ -292,15 +288,7 @@ void EditorApp::SaveProject(SaveKind kind, std::string label, std::string replac
         }
         return; // saving the play state would store the simulation, not the edited scene
     }
-    namespace fs = std::filesystem;
-    const std::string path = std::string(kProjectRoot) + "/" + kProjectScene;
-    std::error_code error;
-    fs::create_directories(fs::path(path).parent_path(), error);
-    JsonWriteOptions options;
-    options.indent = 2;
-    NativeFileWriter writer;
-    if (!writer.WriteText(path, WriteJson(SaveScene(*m_world, m_catalog, m_gameCode->PendingComponents()), options))) {
-        VT_LOG_ERROR("project: cannot write {}", path);
+    if (!WriteSceneFile()) {
         m_context->SetStatus("Save failed: the scene could not be written");
         return;
     }
@@ -311,6 +299,39 @@ void EditorApp::SaveProject(SaveKind kind, std::string label, std::string replac
     m_nextAutosave = m_now + m_autosaveSeconds;
     m_context->ProjectFilesChanged();
     RequestRedraw();
+}
+
+bool EditorApp::WriteSceneFile() {
+    namespace fs = std::filesystem;
+    const std::string path = std::string(kProjectRoot) + "/" + kProjectScene;
+    std::error_code error;
+    fs::create_directories(fs::path(path).parent_path(), error);
+    JsonWriteOptions options;
+    options.indent = 2;
+    NativeFileWriter writer;
+    if (!writer.WriteText(path, WriteJson(SaveScene(*m_world, m_catalog, m_gameCode->PendingComponents()), options))) {
+        VT_LOG_ERROR("project: cannot write {}", path);
+        return false;
+    }
+    return true;
+}
+
+void EditorApp::ExportGame() {
+    if (!m_project) {
+        return;
+    }
+    if (m_context->Mode() != EditorMode::Edit) {
+        m_context->SetStatus("Stop Play mode to export the game");
+        return; // the play state is the simulation, not the edited scene
+    }
+    // The export takes the scene as it is now, saved or not.
+    if (!WriteSceneFile()) {
+        m_context->SetStatus("Export failed: the scene could not be written");
+        return;
+    }
+    m_project->FilesWritten({kProjectScene});
+    m_project->ExportGame();
+    m_context->SetStatus("Exporting the game...");
 }
 
 void EditorApp::ApplyChangedFiles(const std::vector<std::string>& paths) {
@@ -425,7 +446,7 @@ void EditorApp::ReportBuild() {
 
 void EditorApp::NewScene() {
     m_context->ReplaceScene([this](World& world) {
-        // A minimal lit scene: a sun-like directional light and a ground plate.
+        // A minimal lit scene: a sun-like directional light, a ground plate and the game camera.
         const Entity light = world.Create();
         world.Add(light, Name{"Directional Light"});
         LocalTransform transform;
@@ -444,6 +465,11 @@ void EditorApp::NewScene() {
         plate.scale = glm::vec3(20.0f, 0.5f, 20.0f);
         world.Add(ground, plate);
         world.Add(ground, MeshRenderer{m_demo.BoxMesh(), m_demo.DefaultMaterial(), true});
+        const Entity camera = world.Create();
+        world.Add(camera, Name{"Camera"});
+        const glm::vec3 eye(0.0f, 5.0f, 12.0f);
+        world.Add(camera, LocalTransform{eye, glm::quatLookAt(glm::normalize(-eye), glm::vec3(0, 1, 0)), glm::vec3(1.0f)});
+        world.Add(camera, Camera{});
     });
     m_context->SetStatus("New scene");
     RequestRedraw();

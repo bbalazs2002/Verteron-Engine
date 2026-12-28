@@ -6,7 +6,7 @@
 // through IProjectHost, events come back through Apply(). It holds only state (saves, uploads, workspace);
 // the application does the scene work the events ask for (ProjectEffects).
 //
-// Requests: save {kind, label, replace?}, list_saves, restore {id}, delete_save {id}, export_zip,
+// Requests: save {kind, label, replace?}, list_saves, restore {id}, delete_save {id}, export_zip, export_game,
 // import_files, workspace_open, workspace_reconnect, workspace_disconnect, workspace_resolve {use},
 // open_code {path}, files_written {paths}, dirty {value}, leave, build.
 // Events: saved, save_failed, saves, restored, upload, files_changed, workspace, autosave_now, message,
@@ -96,6 +96,8 @@ public:
     void Restore(const std::string& saveId);
     void DeleteSave(const std::string& saveId);
     void ExportZip();
+    // The playable game as a ZIP (the bridge packs the working copy with the player; Architecture 18).
+    void ExportGame();
     void ImportFiles();
     void OpenWorkspace();
     void ReconnectWorkspace();
