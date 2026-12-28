@@ -1,6 +1,6 @@
 # Verteron app service
 
-Web pages (accounts, projects), the project API and the editor page. Node.js 24, TypeScript, Fastify,
+Web pages (accounts, projects), the project API and the editor page. Node.js 26.15.1 (pinned, see below), TypeScript, Fastify,
 EJS, PostgreSQL. Design: [docs/Architecture.md](../docs/Architecture.md) sections 12–13 and 15.
 
 ## Develop
@@ -21,7 +21,7 @@ Without `DATABASE_URL` the service keeps everything in memory (development only)
 |---|---|---|
 | `PORT`, `HOST` | `2580`, `0.0.0.0` | listen address |
 | `DATABASE_URL` | – | PostgreSQL; migrations run at start |
-| `BASE_PATH` | `/` | public path prefix behind a proxy that strips it |
+| `BASE_PATH` | `/` | optional path prefix behind a proxy that strips it (the deployment uses its own subdomain) |
 | `VERTERON_BLOB_DIR` | `/data/blobs` | project files (content-addressed) and the CSRF key |
 | `VERTERON_EDITOR_DIR` | – | the built web editor (`index.html`, `index.js`, `index.wasm`, `brand/`) |
 | `VERTERON_COOKIE_SECURE` | `true` | `Secure` session cookie (HTTPS) |
@@ -39,6 +39,12 @@ Without `DATABASE_URL` the service keeps everything in memory (development only)
   `storage/` (blob store), `db/` (migrations).
 - `client/` browser code: `editor/` (bridge, working copy, sync, local folder, Monaco, ZIP), `site.ts`.
 - `views/` EJS pages, `public/css/`, `migrations/`, `scripts/` (bundling, CI session helper).
+
+## Node.js version
+
+Pinned exactly in three places that CI checks against each other: `.node-version` (CI and local tools),
+`package.json` `engines`, and the `NODE_IMAGE` tag + digest in the `Dockerfile`. Upgrading Node is a
+separate maintenance task: change all three (and `@types/node`), then run the full CI.
 
 ## Image and deployment
 

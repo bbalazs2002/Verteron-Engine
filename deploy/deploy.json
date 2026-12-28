@@ -2,11 +2,26 @@
   "schemaVersion": 2,
   "name": "verteron",
   "displayName": "Verteron Engine",
-  "images": [{ "name": "verteron", "asset": "image.tar.gz" }],
+  "images": [
+    {
+      "name": "verteron",
+      "asset": "image.tar.gz"
+    }
+  ],
   "mainService": "app",
-  "compose": { "file": "docker-compose.deploy.yml", "projectName": "verteron" },
-  "port": { "default": 2580, "env": "PORT" },
-  "health": { "path": "/healthz", "timeoutSeconds": 120, "versionField": "version" },
+  "compose": {
+    "file": "docker-compose.deploy.yml",
+    "projectName": "verteron"
+  },
+  "port": {
+    "default": 2580,
+    "env": "PORT"
+  },
+  "health": {
+    "path": "/healthz",
+    "timeoutSeconds": 120,
+    "versionField": "version"
+  },
   "database": {
     "required": true,
     "engine": "postgres",
@@ -16,15 +31,13 @@
     "defaultDatabase": "verteron",
     "defaultUser": "verteron"
   },
-  "migrations": { "listAsset": "migrations.txt" },
+  "migrations": {
+    "listAsset": "migrations.txt"
+  },
   "env": [
-    { "name": "NODE_ENV", "fixed": "production" },
     {
-      "name": "BASE_PATH",
-      "description": "Public path of the app behind Apache (Apache strips it; the app builds its links with it)",
-      "default": "/verteron/",
-      "validate": "^/([A-Za-z0-9._~-]+/)*$",
-      "group": "basic"
+      "name": "NODE_ENV",
+      "fixed": "production"
     },
     {
       "name": "VERTERON_REGISTRATION",
@@ -49,16 +62,20 @@
     }
   ],
   "volumes": [
-    { "name": "blobs", "description": "Project files and saves (content-addressed)", "mountPath": "/data/blobs" }
+    {
+      "name": "blobs",
+      "description": "Project files and saves (content-addressed)",
+      "mountPath": "/data/blobs"
+    }
   ],
   "proxy": {
-    "note": "Into the Apache VirtualHost :443 block (the installer does not change it). The app sets the cross-origin isolation headers the editor's threads need; do not strip them.",
-    "snippet": "ProxyPass \"{basePath}\" \"http://127.0.0.1:{port}/\"\nProxyPassReverse \"{basePath}\" \"http://127.0.0.1:{port}/\"\nProxyPreserveHost On\nRequestHeader set X-Forwarded-Proto \"https\"\n# Large assets are uploaded in 4 MiB chunks; the default LimitRequestBody is enough.\n# If mod_cache is loaded, keep the API out of it:\n# CacheDisable {basePath}api"
+    "note": "The app runs at the root of its own subdomain (one VirtualHost :443 per container). Put this into that VirtualHost; the installer does not change Apache (needs mod_proxy, mod_proxy_http, mod_headers). The app sets the cross-origin isolation headers the editor needs: do not strip them.",
+    "snippet": "ProxyPass \"/\" \"http://127.0.0.1:{port}/\"\nProxyPassReverse \"/\" \"http://127.0.0.1:{port}/\"\nProxyPreserveHost On\nRequestHeader set X-Forwarded-Proto \"https\"\n# Large assets are uploaded in 4 MiB chunks; the default LimitRequestBody is enough.\n# If mod_cache is loaded, keep the API out of it:\n# CacheDisable /api"
   },
   "postInstall": [
-    "Apache: add the block above to the :443 VirtualHost, then apache2ctl configtest && systemctl reload apache2.",
-    "Check: <server>{basePath}healthz answers status ok and the installed version.",
-    "Open <server>{basePath}, create the first account, then set VERTERON_REGISTRATION=closed if the server is private."
+    "Apache: create the subdomain's VirtualHost :443 (certificate included) with the block above, then apache2ctl configtest && systemctl reload apache2.",
+    "Check: https://<subdomain>/healthz answers status ok and the installed version.",
+    "Open https://<subdomain>/, create the first account, then set VERTERON_REGISTRATION=closed if the server is private."
   ],
   "keep": 3
 }

@@ -3,7 +3,11 @@
 # (build/web-release/editor); see .dockerignore for what is sent.
 #   docker build -f server/Dockerfile -t verteron:<version> --build-arg VERSION=<version> .
 
-FROM node:24-alpine AS build
+# Node.js is pinned exactly (tag and digest) and matches server/.node-version; CI checks that they agree.
+# Upgrading Node is a separate maintenance task: change both, then run the full CI.
+ARG NODE_IMAGE=node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+
+FROM ${NODE_IMAGE} AS build
 WORKDIR /src/server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -12,7 +16,7 @@ COPY docs/design/logos /src/docs/design/logos
 COPY editor/assets/fonts /src/editor/assets/fonts
 RUN npm run build && npm prune --omit=dev
 
-FROM node:24-alpine
+FROM ${NODE_IMAGE}
 ARG VERSION=0.0.0-dev
 ENV NODE_ENV=production \
     PORT=2580 \
