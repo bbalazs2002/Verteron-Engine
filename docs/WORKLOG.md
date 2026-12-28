@@ -476,6 +476,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - v0.0.1 (2026-12-28): first test release of the M0–M4 state, for trying it on the server through the
   Installer (`<subdomain>`).
 - v0.0.2 (2026-12-28): M5 game code (second image `verteron-compiler`, `COMPILER_SECRET`).
+- v0.0.3 (2026-12-28): module ABI 3 (`ParallelEach`, per-thread instances), background compilation,
+  slim images (compiler image toolchain subset).
 - SDK: push a tag `sdk-vX.Y.Z` (= `sdk/VERSION` = the `VT_SDK_VERSION_*` macros in `sdk.h`);
   `.github/workflows/sdk-release.yml` packages, smoke-tests and publishes `verteron-sdk-X.Y.Z.tar.gz`/`.zip`.
 

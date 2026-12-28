@@ -2,6 +2,17 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.0.3
+
+- Game modules run on every worker thread: `ParallelEach` queries (module ABI 3) spread a system's
+  chunks over the job system. Modules built with the [SDK 0.1.0](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.1.0)
+  (`vt build`, local builds) need this version.
+- Game code compiles in the background: the editor stays responsive and swaps the module in when it
+  is ready.
+- Much smaller images: the compiler image keeps only the toolchain files a game module build uses
+  (download about 200 MB instead of 865 MB); the app image drops npm and development-only files.
+- No new settings, volumes or migrations: updating from 0.0.2 needs no input.
+
 ## New in 0.0.2: game code (M5)
 
 - Projects get a C++ game module (`src/**`): a starter `src/game.cpp` is written into new projects.
