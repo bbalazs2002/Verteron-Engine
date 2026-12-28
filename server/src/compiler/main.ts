@@ -105,7 +105,7 @@ function parseFiles(text: string): SourceFile[] | null {
 const server = createServer((request, response) => {
     void (async () => {
         if (request.method === "GET" && request.url === "/healthz") {
-            send(response, 200, { status: "ok", version, toolchain, waiting });
+            send(response, 200, { status: "ok", version, toolchain, node: process.version, waiting });
             return;
         }
         if (request.method !== "POST" || request.url !== "/compile") {

@@ -162,18 +162,20 @@ jobs:
           secret="ci-compiler-secret-0123456789abcdefghijkl"
           mkdir -p "$RUNNER_TEMP/compile-cache" "$RUNNER_TEMP/compile-work" "$RUNNER_TEMP/blobs-game"
           mkdir -p "$RUNNER_TEMP/sdk" && cp -r sdk/include sdk/module-imports.txt sdk/templates "$RUNNER_TEMP/sdk/"
-          EMSDK="$HOME/emsdk" EM_CONFIG="$HOME/emsdk/.emscripten" COMPILER_SECRET="$secret" PORT=8090 \
+          EMSDK="$HOME/emsdk" EM_CONFIG="$HOME/emsdk/.emscripten" COMPILER_SECRET="$secret" PORT=18090 \
             VERTERON_SDK_DIR="$RUNNER_TEMP/sdk" COMPILER_CACHE_DIR="$RUNNER_TEMP/compile-cache" \
             COMPILER_WORK_DIR="$RUNNER_TEMP/compile-work" node server/dist/src/compiler/main.js > compiler.log 2>&1 &
           VERTERON_EDITOR_DIR="$PWD/build/web-release/editor" VERTERON_BLOB_DIR="$RUNNER_TEMP/blobs-game" \
-            VERTERON_COOKIE_SECURE=false HOST=127.0.0.1 PORT=8084 \
-            COMPILER_URL=http://127.0.0.1:8090 COMPILER_SECRET="$secret" node server/dist/src/main.js > server-game.log 2>&1 &
-          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8090/healthz > /dev/null && curl -fs http://127.0.0.1:8084/healthz > /dev/null && break; sleep 1; done
-          node server/scripts/e2e-session.mjs http://127.0.0.1:8084 > "$RUNNER_TEMP/session-game.env"
+            VERTERON_COOKIE_SECURE=false HOST=127.0.0.1 PORT=18084 \
+            COMPILER_URL=http://127.0.0.1:18090 COMPILER_SECRET="$secret" node server/dist/src/main.js > server-game.log 2>&1 &
+          trap 'status=$?; if [ $status -ne 0 ]; then echo "--- compiler.log"; cat compiler.log; echo "--- server-game.log"; cat server-game.log; fi' EXIT
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:18090/healthz > /dev/null && curl -fs http://127.0.0.1:18084/healthz > /dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:18090/healthz && echo && curl -fsS http://127.0.0.1:18084/healthz && echo
+          node server/scripts/e2e-session.mjs http://127.0.0.1:18084 > "$RUNNER_TEMP/session-game.env"
           source "$RUNNER_TEMP/session-game.env"
           node tools/webcheck.mjs --chrome "$CHROME" --url "$EDITOR_URL?selftest=game-code" --cookie "$COOKIE" \
             --wait-for "editor selftest: game code ran" --screenshot editor-game-code.png --timeout 300000 \
-            --settle 1000 --size 1600x900 || { cat compiler.log server-game.log; exit 1; }
+            --settle 1000 --size 1600x900
           cat compiler.log
       - name: Docker image (build, start, health check)
         run: |

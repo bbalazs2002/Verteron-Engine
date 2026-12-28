@@ -15,7 +15,11 @@ for i in $(seq 1 60); do
     if docker exec "$name" node -e "fetch('http://127.0.0.1:2581/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"; then break; fi
     sleep 1
 done
-docker exec "$name" node -e "fetch('http://127.0.0.1:2581/healthz').then(r=>r.json()).then(j=>console.log(JSON.stringify(j)))"
+health=$(docker exec "$name" node -e "fetch('http://127.0.0.1:2581/healthz').then(r=>r.json()).then(j=>console.log(JSON.stringify(j)))")
+echo "$health"
+# The service must run on the pinned Node.js (server/.node-version), not on the one the emsdk image ships.
+pin=$(cat "$(dirname "$0")/../server/.node-version")
+echo "$health" | grep -q "\"node\":\"v$pin\"" || { echo "the compiler runs on the wrong Node.js (expected v$pin)"; exit 1; }
 docker exec "$name" sh -c 'command -v tar' > /dev/null # the Installer backs up volumes with the image's tar
 
 docker exec -e SECRET="$secret" "$name" node --input-type=module -e '

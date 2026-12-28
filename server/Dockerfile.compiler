@@ -20,6 +20,8 @@ FROM ${NODE_IMAGE} AS node
 FROM ${EMSDK_IMAGE}
 ARG VERSION=0.0.0-dev
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
+# The emsdk image puts its own Node.js first in PATH; the service runs on the pinned one.
+ENV PATH=/usr/local/bin:${PATH}
 COPY sdk/include /opt/verteron/sdk/include
 COPY sdk/module-imports.txt /opt/verteron/sdk/module-imports.txt
 COPY sdk/templates /opt/verteron/sdk/templates
@@ -34,9 +36,9 @@ RUN set -eux; \
     em++ -O2 -sSIDE_MODULE=2 -Wl,--shared-memory -matomics -mbulk-memory \
          -sEXPORTED_FUNCTIONS=_vt_module_register,_vt_module_shutdown game.o -o game.wasm; \
     cd /; rm -rf "$work"; \
-    useradd --system --uid 10001 --home-dir /tmp --shell /usr/sbin/nologin compiler; \
+    useradd --uid 10001 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin compiler; \
     mkdir -p /cache; chown compiler:compiler /cache; \
-    node --version
+    test "$(command -v node)" = /usr/local/bin/node; node --version
 ENV NODE_ENV=production \
     PORT=2581 \
     VERTERON_VERSION=${VERSION} \
@@ -50,4 +52,4 @@ VOLUME ["/cache"]
 EXPOSE 2581
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
     CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "/opt/verteron/compiler/main.js"]
+CMD ["/usr/local/bin/node", "/opt/verteron/compiler/main.js"]
