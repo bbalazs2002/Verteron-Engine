@@ -1,0 +1,25 @@
+<%- include('partials/head') %>
+<section class="hero">
+  <div class="hero-inner">
+    <div>
+      <span class="badge"><span class="dot"></span>WebGPU game engine</span>
+      <h1><img class="hero-logo" src="<%= base %>/static/brand/verteron-logo-dark.svg" alt="Verteron Engine"></h1>
+      <p class="lead">Build 2D and 3D games in the browser: a GPU-driven renderer, an editor with a scene outliner,
+        gizmos and undo, and your own C++ game code and WGSL shaders.</p>
+      <div class="actions">
+        <% if (registrationOpen) { %><a class="btn-beam" href="<%= base %>/register">Create an account</a><% } %>
+        <a class="btn-ghost" href="<%= base %>/login">Sign in</a>
+      </div>
+    </div>
+    <div class="card code">
+      <div class="card-head"><span>forward.wgsl</span><span class="tag">WGSL</span></div>
+<pre><span class="attr">@fragment</span>
+<span class="kw">fn</span> fs_main(input: VertexOutput) -&gt; <span class="attr">@location(0)</span> vec4f {
+  <span class="kw">let</span> n = normalize(input.normal);
+  <span class="kw">let</span> lit = shade_clustered(input, n);
+  <span class="kw">return</span> vec4f(lit, <span class="num">1.0</span>);
+}</pre>
+    </div>
+  </div>
+</section>
+<%- include('partials/foot') %>

@@ -1,0 +1,8 @@
+<%- include('partials/head') %>
+<section class="narrow error-page">
+  <img src="<%= base %>/static/brand/verteron-logo-dark.svg" alt="Verteron Engine" class="error-logo">
+  <h1><%= status %></h1>
+  <p><%= message %></p>
+  <p><a class="btn-ghost" href="<%= base %><%= user ? '/projects' : '/' %>">Back</a></p>
+</section>
+<%- include('partials/foot') %>

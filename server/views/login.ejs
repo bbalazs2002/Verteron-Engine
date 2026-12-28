@@ -1,0 +1,13 @@
+<%- include('partials/head') %>
+<section class="narrow">
+  <h1>Sign in</h1>
+  <% if (error) { %><p class="alert err" role="alert"><%= error %></p><% } %>
+  <form method="post" action="<%= base %>/login" class="stack">
+    <input type="hidden" name="next" value="<%= next %>">
+    <label>Email <input type="email" name="email" value="<%= email %>" autocomplete="username" required autofocus></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn-beam">Sign in</button>
+  </form>
+  <% if (registrationOpen) { %><p class="muted">No account yet? <a href="<%= base %>/register">Create one</a>.</p><% } %>
+</section>
+<%- include('partials/foot') %>

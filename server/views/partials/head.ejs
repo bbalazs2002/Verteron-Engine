@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · Verteron</title>
+  <link rel="icon" type="image/svg+xml" href="<%= base %>/static/brand/verteron-icon.svg">
+  <link rel="stylesheet" href="<%= base %>/static/css/site.css?v=<%= version %>">
+  <script src="<%= base %>/static/js/site.js?v=<%= version %>" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="<%= base %><%= user ? '/projects' : '/' %>"><img src="<%= base %>/static/brand/verteron-mark.svg" alt="" width="22" height="22"><span>VERTERON</span></a>
+  <nav>
+    <% if (user) { %>
+      <a href="<%= base %>/projects">Projects</a>
+      <a href="<%= base %>/account">Account</a>
+      <form method="post" action="<%= base %>/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">Sign out</button></form>
+    <% } else { %>
+      <a href="<%= base %>/login">Sign in</a>
+      <% if (registrationOpen) { %><a class="btn-beam small" href="<%= base %>/register">Create account</a><% } %>
+    <% } %>
+  </nav>
+</header>
+<main>

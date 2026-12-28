@@ -1,0 +1,46 @@
+<%- include('partials/head') %>
+<%
+  const mb = (n) => (n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) + ' MB';
+  const when = (d) => d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+%>
+<section class="wide">
+  <div class="row-between">
+    <h1>Projects</h1>
+    <span class="usage" title="Storage used by your saves"><progress value="<%= Math.min(usage, quota) %>" max="<%= Math.max(quota, 1) %>"></progress><%= mb(usage) %> of <%= mb(quota) %></span>
+  </div>
+  <% if (error) { %><p class="alert err" role="alert"><%= error %></p><% } %>
+  <form method="post" action="<%= base %>/projects" class="new-project">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="text" name="name" placeholder="New project name" maxlength="80" required aria-label="New project name">
+    <button class="btn-beam">Create project</button>
+  </form>
+  <% if (projects.length === 0) { %>
+    <p class="empty">No projects yet. Create one above: it opens in the editor with a starter scene.</p>
+  <% } else { %>
+    <ul class="projects">
+      <% for (const p of projects) { %>
+        <li class="project">
+          <a class="open" href="<%= base %>/editor/<%= p.id %>">
+            <span class="name"><%= p.name %></span>
+            <span class="meta">Engine <%= p.engineVersion %> · changed <%= when(p.updatedAt) %></span>
+          </a>
+          <details class="menu">
+            <summary aria-label="Project actions">⋯</summary>
+            <div class="menu-body">
+              <form method="post" action="<%= base %>/projects/<%= p.id %>/rename" class="stack">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <label>Name <input type="text" name="name" value="<%= p.name %>" maxlength="80" required></label>
+                <button class="btn-ghost small">Rename</button>
+              </form>
+              <form method="post" action="<%= base %>/projects/<%= p.id %>/delete" data-confirm="Delete '<%= p.name %>' with all its saves? This cannot be undone.">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button class="btn-danger small">Delete project</button>
+              </form>
+            </div>
+          </details>
+        </li>
+      <% } %>
+    </ul>
+  <% } %>
+</section>
+<%- include('partials/foot') %>

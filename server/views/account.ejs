@@ -1,0 +1,28 @@
+<%- include('partials/head') %>
+<% const mb = (n) => (n / (1024 * 1024)).toFixed(1) + ' MB'; %>
+<section class="narrow">
+  <h1>Account</h1>
+  <% if (message) { %><p class="alert ok" role="status"><%= message %></p><% } %>
+  <% if (error) { %><p class="alert err" role="alert"><%= error %></p><% } %>
+  <dl class="facts">
+    <dt>Email</dt><dd><%= user.email %></dd>
+    <dt>Storage</dt><dd><%= mb(usage) %> of <%= mb(quota) %></dd>
+    <dt>Sign-in methods</dt><dd><%= providers.join(', ') %></dd>
+  </dl>
+  <% if (providers.includes('password')) { %>
+  <h2>Change password</h2>
+  <form method="post" action="<%= base %>/account/password" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+    <label>New password <input type="password" name="next" autocomplete="new-password" minlength="10" required></label>
+    <label>New password again <input type="password" name="next2" autocomplete="new-password" minlength="10" required></label>
+    <button class="btn-beam">Change password</button>
+  </form>
+  <% } %>
+  <h2>Sessions</h2>
+  <form method="post" action="<%= base %>/account/sessions/revoke">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <button class="btn-ghost">Sign out every other session</button>
+  </form>
+</section>
+<%- include('partials/foot') %>

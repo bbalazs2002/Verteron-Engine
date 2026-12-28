@@ -1,0 +1,20 @@
+<%- include('partials/head') %>
+<section class="narrow">
+  <h1>Create account</h1>
+  <% if (!registrationOpen) { %>
+    <p class="alert warn">Registration is closed on this server.</p>
+  <% } else { %>
+    <% if (error) { %><p class="alert err" role="alert"><%= error %></p><% } %>
+    <form method="post" action="<%= base %>/register" class="stack">
+      <label>Email <input type="email" name="email" value="<%= email %>" autocomplete="email" required autofocus
+        <%- field === 'email' ? 'aria-invalid="true"' : '' %>></label>
+      <label>Password <input type="password" name="password" autocomplete="new-password" minlength="10" required
+        <%- field === 'password' ? 'aria-invalid="true"' : '' %>><span class="hint">At least 10 characters.</span></label>
+      <label>Password again <input type="password" name="password2" autocomplete="new-password" minlength="10" required
+        <%- field === 'password2' ? 'aria-invalid="true"' : '' %>></label>
+      <button class="btn-beam">Create account</button>
+    </form>
+  <% } %>
+  <p class="muted">Already registered? <a href="<%= base %>/login">Sign in</a>.</p>
+</section>
+<%- include('partials/foot') %>
