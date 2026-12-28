@@ -246,9 +246,14 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       volume (no backup), `COMPILER_SECRET` (generated); validated with the Installer's parser, volume and
       image checks and compose review (only the resource-limit notices).
 - [x] CI: Node/Emscripten pin checks for both Dockerfiles, the real em++ compiler test in the web job, a
-      `compiler-image` job (build + `deploy/compiler-smoke.sh`); the release ships `image-compiler.tar.gz`.
-- [ ] Manual browser check: new project → starter code → build → Play; edit `src/game.cpp` in Monaco or
-      a local folder → automatic build → hot reload keeps the state.
+      `compiler-image` job (build + `deploy/compiler-smoke.sh`, which also checks that the service runs on
+      the pinned Node.js); the release ships `image-compiler.tar.gz`.
+- [x] CI end to end in headless Chrome (`?selftest=game-code`): a new project writes the starter code, the
+      app service builds it through a locally started compiler service (real em++), the editor hot-loads
+      the module, adds a `Bob` and checks in Play mode that the entity moves (screenshot
+      `editor-game-code.png`: the runtime component shows in the Details panel).
+- [ ] Manual browser check: edit `src/game.cpp` in Monaco or a local folder → automatic build → hot
+      reload keeps the state; build errors in the Output Log.
 - Limitations (documented in Architecture 11.1/11.5): game code is freestanding C++20 plus the
   header-only part of the standard library; modules run on the main thread only and compile
   synchronously; the SDK's local build tool (`vt` CLI, CMake package) is still to do.
