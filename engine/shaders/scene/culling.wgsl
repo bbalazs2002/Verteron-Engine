@@ -6,7 +6,7 @@
 // late_view (= view_count) holds the camera's late (occlusion) pass.
 //
 // Two-pass occlusion culling for the camera (Architecture 6.2): `cull` draws, in the early pass, only what
-// was visible last frame (`visibility`, one entry per renderable); after the early forward pass the depth
+// was visible last frame (one visibility entry per renderable); after the early forward pass the depth
 // buffer becomes a Hi-Z pyramid and `cull_late` tests every renderable in the frustum against it, records
 // the result for the next frame and appends the newly visible ones to the late slot.
 #include "scene/frame.wgsl"
@@ -21,7 +21,7 @@ struct CullParams {
     late_view : u32, // slot of the camera's late pass (= view_count)
     occlusion : u32, // 0: no occlusion culling (early pass draws everything in the frustum)
     hiz_levels : u32,
-    pad : u32,
+    visibility_offset : u32, // start of the per-renderable visibility in `visible`
 }
 
 @group(0) @binding(0) var<uniform> frame : Frame;
@@ -35,7 +35,9 @@ struct CullParams {
 @group(0) @binding(8) var<storage, read_write> visible : array<u32>;
 @group(0) @binding(9) var<storage, read> shadow_views : array<ShadowView>;
 @group(0) @binding(10) var hiz : texture_2d<f32>;
-@group(0) @binding(11) var<storage, read_write> visibility : array<u32>; // per renderable, last frame
+// `visible` also holds the per-renderable visibility of the last frame after the instance lists
+// (visible[visibility_offset + renderable index]): a separate buffer would exceed the default limit of 8
+// storage buffers per shader stage.
 
 @compute @workgroup_size(64)
 fn reset(@builtin(global_invocation_id) id : vec3u) {
@@ -132,7 +134,7 @@ fn cull(@builtin(global_invocation_id) id : vec3u) {
         return;
     }
     // Early camera pass with occlusion culling: only what was visible last frame.
-    if (id.y == 0u && params.occlusion != 0u && visibility[id.x] == 0u) {
+    if (id.y == 0u && params.occlusion != 0u && visible[params.visibility_offset + id.x] == 0u) {
         return;
     }
     let slot = renderable[id.x];
@@ -163,8 +165,8 @@ fn cull_late(@builtin(global_invocation_id) id : vec3u) {
     if (bounds.valid && sphere_in_planes(frame.frustum, bounds.center, bounds.radius)) {
         visible_now = !occluded(bounds.center, bounds.radius);
     }
-    let was_visible = visibility[id.x] != 0u;
-    visibility[id.x] = select(0u, 1u, visible_now);
+    let was_visible = visible[params.visibility_offset + id.x] != 0u;
+    visible[params.visibility_offset + id.x] = select(0u, 1u, visible_now);
     if (visible_now && !was_visible) {
         append_visible(params.late_view, slot);
     }

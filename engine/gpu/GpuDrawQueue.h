@@ -8,6 +8,7 @@
 // Bind group convention for scene draw pipelines: 0 = frame + scene (DrawLayout()), 1 = pass,
 // 2 = material, 3 = draw batch (BatchLayout(), dynamic offset). Pipelines build their layout from these.
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 
@@ -67,6 +68,8 @@ public:
 
 private:
     void RebuildBatches(const SceneSync& sync, const GpuMeshPool& meshes);
+    // Index (in u32) of the per-renderable visibility inside m_visible.
+    u32 VisibilityOffset() const { return std::max(m_batches.InstanceCapacity(), 1u) * (m_viewCount + 1); }
     wgpu::Buffer CreateBuffer(const char* label, u64 size, wgpu::BufferUsage usage) const;
 
     GpuResources& m_resources;
@@ -93,11 +96,9 @@ private:
     bool m_bindingsDirty = true;
 
     wgpu::Buffer m_params;        // CullParams
-    wgpu::Buffer m_visibility;    // u32 per renderable: visible last frame
-    u64 m_visibilityCapacity = 0;
     wgpu::Buffer m_primitiveDraw; // vec2u per primitive
     wgpu::Buffer m_drawArgs;      // 5 x u32 per batch
-    wgpu::Buffer m_visible;       // u32 per renderable
+    wgpu::Buffer m_visible;       // instance lists [slot][capacity], then u32 visibility per renderable
     wgpu::Buffer m_batchUniforms; // DrawBatch per batch at 256-byte stride
     u64 m_primitiveDrawCapacity = 0;
     u64 m_drawArgsCapacity = 0;

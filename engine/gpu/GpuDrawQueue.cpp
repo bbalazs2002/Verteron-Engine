@@ -58,8 +58,7 @@ GpuDrawQueue::GpuDrawQueue(GpuResources& resources, ShaderCompiler& shaders) : m
                                  BufferEntry(5, S::Compute, B::ReadOnlyStorage),
                                  BufferEntry(6, S::Compute, B::ReadOnlyStorage), BufferEntry(7, S::Compute, B::Storage),
                                  BufferEntry(8, S::Compute, B::Storage),
-                                 BufferEntry(9, S::Compute, B::ReadOnlyStorage), HiZEntry(10),
-                                 BufferEntry(11, S::Compute, B::Storage)});
+                                 BufferEntry(9, S::Compute, B::ReadOnlyStorage), HiZEntry(10)});
     m_drawLayout = CreateLayout(device, "scene draw",
                                 {BufferEntry(0, S::Vertex | S::Fragment, B::Uniform),
                                  BufferEntry(1, S::Vertex | S::Fragment, B::ReadOnlyStorage),
@@ -100,7 +99,6 @@ GpuDrawQueue::~GpuDrawQueue() {
     m_drawGroup = nullptr;
     m_batchGroup = nullptr;
     m_resources.Retire(std::move(m_params));
-    m_resources.Retire(std::move(m_visibility));
     m_resources.Retire(std::move(m_primitiveDraw));
     m_resources.Retire(std::move(m_drawArgs));
     m_resources.Retire(std::move(m_visible));
@@ -184,7 +182,8 @@ void GpuDrawQueue::RebuildBatches(const SceneSync& sync, const GpuMeshPool& mesh
         m_drawArgs = CreateBuffer("indirect draw args", m_drawArgsCapacity, U::Storage | U::Indirect | U::CopySrc);
         m_bindingsDirty = true;
     }
-    const u64 visibleBytes = std::max<u64>(m_batches.InstanceCapacity(), 1) * views * 4;
+    const u64 renderables = sync.RenderableSlots().size();
+    const u64 visibleBytes = (std::max<u64>(m_batches.InstanceCapacity(), 1) * views + renderables + 1) * 4;
     if (visibleBytes > m_visibleCapacity) {
         m_visibleCapacity = Grow(visibleBytes, 1024);
         m_resources.Retire(std::move(m_visible));
@@ -228,15 +227,8 @@ void GpuDrawQueue::RebuildBatches(const SceneSync& sync, const GpuMeshPool& mesh
     }
     m_renderableCount = static_cast<u32>(sync.RenderableSlots().size());
     // Renderable indices changed: forget last frame's visibility (everything is tested in the late pass).
-    const u64 visibilityBytes = std::max<u64>(m_renderableCount, 1) * 4;
-    if (visibilityBytes > m_visibilityCapacity) {
-        m_visibilityCapacity = Grow(visibilityBytes, 256);
-        m_resources.Retire(std::move(m_visibility));
-        m_visibility = CreateBuffer("renderable visibility", m_visibilityCapacity, U::Storage);
-        m_bindingsDirty = true;
-    }
-    const std::vector<u32> zeros(m_visibilityCapacity / 4, 0);
-    queue.WriteBuffer(m_visibility, 0, zeros.data(), m_visibilityCapacity);
+    const std::vector<u32> zeros(m_renderableCount + 1, 0);
+    queue.WriteBuffer(m_visible, VisibilityOffset() * 4, zeros.data(), zeros.size() * 4);
 }
 
 void GpuDrawQueue::Update(const SceneSync& sync, const GpuScene& scene, const GpuMeshPool& meshes,
@@ -266,7 +258,7 @@ void GpuDrawQueue::Update(const SceneSync& sync, const GpuScene& scene, const Gp
         m_meshContentVersion = meshes.ContentVersion();
     }
     const u32 params[8] = {m_renderableCount, BatchCount(),      m_viewCount, m_batches.InstanceCapacity(),
-                           m_viewCount,       m_occlusion ? 1u : 0u, m_hizLevels, 0};
+                           m_viewCount,       m_occlusion ? 1u : 0u, m_hizLevels, VisibilityOffset()};
     m_resources.Queue().WriteBuffer(m_params, 0, params, sizeof(params));
     if (scene.Generation() != m_sceneGeneration || meshes.Generation() != m_meshGeneration) {
         m_bindingsDirty = true;
@@ -287,7 +279,6 @@ void GpuDrawQueue::Update(const SceneSync& sync, const GpuScene& scene, const Gp
         {.binding = 8, .buffer = m_visible},
         {.binding = 9, .buffer = m_shadowViews},
         {.binding = 10, .textureView = m_hizView},
-        {.binding = 11, .buffer = m_visibility},
     };
     wgpu::BindGroupDescriptor cull;
     cull.label = "culling";
