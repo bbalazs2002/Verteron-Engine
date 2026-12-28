@@ -246,17 +246,19 @@ void EditorShell::DrawTopBar() {
             Gradient(draw, ImVec2(barMin.x, barMax.y - 6.0f * s), barMax, true);
             draw->AddLine(ImVec2(barMin.x, barMax.y - 1.0f), ImVec2(barMax.x, barMax.y - 1.0f), Palette::BorderBeam);
 
-            // Brand: mark (centred in the bar) + wordmark (on the bar's text line, like the menu titles).
-            const f32 textY = ImGui::GetCursorPosY();
+            // Brand: the mark is drawn centred in the bar and only reserves width, so the layout line stays
+            // the bar's text line, which the wordmark and the menu titles share (vertically centred by the
+            // bar's frame padding). An Image item would make the following items follow its line instead.
             const f32 mark = 20.0f * s;
             if (m_brand != ImTextureID{}) {
-                ImGui::SetCursorPosY((ImGui::GetWindowHeight() - mark) * 0.5f);
-                ImGui::Image(ImTextureRef(m_brand), ImVec2(mark, mark));
+                const ImVec2 cursor = ImGui::GetCursorScreenPos();
+                const f32 top = barMin.y + (ImGui::GetWindowHeight() - mark) * 0.5f;
+                draw->AddImage(ImTextureRef(m_brand), ImVec2(cursor.x, top), ImVec2(cursor.x + mark, top + mark));
+                ImGui::Dummy(ImVec2(mark, ImGui::GetTextLineHeight()));
                 ImGui::SameLine();
             }
             ImGui::PushFont(EditorTheme::Fonts().uiBold, FontSize::Ui);
             ImGui::PushStyleColor(ImGuiCol_Text, Palette::BeamHover);
-            ImGui::SetCursorPosY(textY);
             ImGui::TextUnformatted("VERTERON");
             ImGui::PopStyleColor();
             ImGui::PopFont();
