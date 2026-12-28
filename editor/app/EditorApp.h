@@ -15,6 +15,7 @@
 #include "asset/AssetCatalog.h"
 #include "core/EditorContext.h"
 #include "core/EditorShell.h"
+#include "core/GameCodeController.h"
 #include "core/ImGuiPlatform.h"
 #include "core/LogCapture.h"
 #include "core/PanelRegistry.h"
@@ -62,6 +63,8 @@ private:
     void LoadProject();
     bool LoadProjectScene();
     void ProcessProjectEvents();
+    // Writes a finished build's diagnostics into the log.
+    void ReportBuild();
     void SaveProject(SaveKind kind, std::string label, std::string replaceId);
     void ApplyChangedFiles(const std::vector<std::string>& paths);
     bool ProjectDirty() const;
@@ -106,6 +109,7 @@ private:
     std::unique_ptr<ProjectSession> m_project;
     std::unique_ptr<ProjectUi> m_projectUi;
     std::unique_ptr<ProjectAssets> m_projectAssets;
+    std::unique_ptr<GameCodeController> m_gameCode; // the project's game module (Play, hot reload, builds)
     u64 m_savedRevision = 0;      // undo revision at the last save (or load)
     u64 m_savingRevision = 0;     // undo revision the running save captured
     u64 m_fileChanges = 0;        // working-copy changes outside the scene (uploads, folder, code editor)

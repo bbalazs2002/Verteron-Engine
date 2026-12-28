@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include "asset/AssetCatalog.h"
+#include <cstring>
+
 #include "ecs/World.h"
 #include "scene/SceneComponents.h"
 #include "scene/SceneSerializer.h"
@@ -100,6 +102,48 @@ TEST(SceneSerializer, RejectsOtherDocumentsWithoutCreatingEntities) {
     ASSERT_TRUE(ParseJson(R"({"format": "verteron.scene", "version": 99, "entities": []})", json, error));
     EXPECT_FALSE(LoadScene(f.world, json, f.catalog).ok);
     EXPECT_EQ(f.world.EntityCount(), 0u);
+}
+
+TEST(SceneSerializer, KeepsComponentsOfUnloadedGameCodeUntilTheirTypeExists) {
+    SceneFixture f;
+    JsonValue scene;
+    std::string error;
+    ASSERT_TRUE(ParseJson(R"({"format":"verteron.scene","version":1,"entities":[
+        {"id":0,"components":[{"type":"vt::Name","version":1,"fields":{"value":"Player"}},
+                              {"type":"game::Health","version":1,"fields":{"current":75.0,"target":1}}]},
+        {"id":1,"components":[{"type":"vt::Name","version":1,"fields":{"value":"Enemy"}}]}]})",
+                          scene, error))
+        << error;
+    SceneLoadResult loaded = LoadScene(f.world, scene, f.catalog);
+    ASSERT_TRUE(loaded.ok) << loaded.error;
+    ASSERT_EQ(loaded.unknown.size(), 1u);
+    EXPECT_EQ(loaded.unknown[0].type, "game::Health");
+
+    // Saving without the type writes the component back unchanged.
+    const std::string text = WriteJson(SaveScene(f.world, f.catalog, loaded.unknown));
+    EXPECT_NE(text.find("game::Health"), std::string::npos);
+    EXPECT_NE(text.find("75"), std::string::npos);
+
+    // Once the game code registers the type, the kept data is added (references resolved by the file's ids).
+    RuntimeComponentDesc desc;
+    desc.name = "game::Health";
+    desc.size = 12;
+    desc.alignment = 4;
+    desc.fields = {{"current", FieldType::F32, 0, 4, {}}, {"target", FieldType::Entity, 4, 8, {}}};
+    ASSERT_TRUE(f.registry.RegisterRuntime(desc, error).has_value()) << error;
+    const PendingComponent& kept = loaded.unknown[0];
+    ASSERT_TRUE(AddSceneComponent(f.world, kept.entity, kept.component, f.catalog, kept.localIds.get(), nullptr));
+    const ComponentId id = *f.registry.FindByName("game::Health");
+    const auto* data = static_cast<const u8*>(f.world.GetRaw(kept.entity, id, false));
+    f32 current = 0.0f;
+    Entity target;
+    std::memcpy(&current, data, 4);
+    std::memcpy(&target, data + 4, 8);
+    EXPECT_FLOAT_EQ(current, 75.0f);
+    EXPECT_EQ(target, loaded.entities[1]);
+    // Now the type exists, so it is saved from the world and not twice.
+    const std::string again = WriteJson(SaveScene(f.world, f.catalog, loaded.unknown));
+    EXPECT_EQ(again.find("game::Health"), again.rfind("game::Health"));
 }
 
 } // namespace

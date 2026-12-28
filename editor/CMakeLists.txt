@@ -6,7 +6,7 @@ file(GLOB VT_EDITOR_CORE_SOURCES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/panels/*.cpp")
 add_library(vt_editor_core STATIC ${VT_EDITOR_CORE_SOURCES})
 target_include_directories(vt_editor_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(vt_editor_core PUBLIC vt_core vt_platform vt_imgui)
+target_link_libraries(vt_editor_core PUBLIC vt_core vt_script vt_platform vt_imgui)
 vt_target_warnings(vt_editor_core)
 
 if(EMSCRIPTEN)

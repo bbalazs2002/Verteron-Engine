@@ -14,6 +14,7 @@
 #include "asset/ImageDecoder.h"
 #include "core/EditorSelfTest.h"
 #include "core/EditorTheme.h"
+#include "core/Format.h"
 #include "core/Log.h"
 #include "panels/BuiltinPanels.h"
 #include "platform/PlatformServices.h"
@@ -138,6 +139,7 @@ bool EditorApp::CreateEditor() {
 
     RegisterBuiltinPanels(m_panels, m_log);
     m_shell = std::make_unique<EditorShell>(*m_context, m_panels);
+    m_gameCode = std::make_unique<GameCodeController>(*m_context, m_catalog);
     m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }});
     if (bridge) {
         OpenProject(*bridge);
@@ -207,6 +209,9 @@ void EditorApp::OpenProject(const BridgeInfo& info) {
         SaveProject(kind, std::move(label), std::move(replaceId));
     };
     actions.dirty = [this] { return ProjectDirty(); };
+    actions.autoBuild = [this] { return m_gameCode->AutoBuild(); };
+    actions.setAutoBuild = [this](bool enabled) { m_gameCode->SetAutoBuild(enabled); };
+    actions.gameCodeStatus = [this] { return m_gameCode->StatusText(); };
     m_projectUi = std::make_unique<ProjectUi>(*m_context, *m_project, std::move(actions));
     m_shell->SetProjectUi(m_projectUi.get());
     VT_LOG_INFO("project: {}", info.projectName);
@@ -216,6 +221,8 @@ void EditorApp::OpenProject(const BridgeInfo& info) {
 void EditorApp::LoadProject() {
     const ProjectAssetsResult assets = m_projectAssets->LoadAll(*m_world);
     (void)assets;
+    // The game module first: the scene may hold its components.
+    m_gameCode->LoadFromProject(kProjectRoot);
     if (!LoadProjectScene()) {
         // A new project starts from the demo scene; the first save writes it into the project.
         LoadDemoScene();
@@ -250,6 +257,7 @@ bool EditorApp::LoadProjectScene() {
     for (const std::string& warning : loaded.warnings) {
         VT_LOG_WARN("project: {}: {}", kProjectScene, warning);
     }
+    m_gameCode->SetPendingComponents(std::move(loaded.unknown));
     VT_LOG_INFO("project: scene loaded ({} entities)", loaded.entities.size());
     m_context->SetStatus("Project loaded");
     RequestRedraw();
@@ -282,7 +290,7 @@ void EditorApp::SaveProject(SaveKind kind, std::string label, std::string replac
     JsonWriteOptions options;
     options.indent = 2;
     NativeFileWriter writer;
-    if (!writer.WriteText(path, WriteJson(SaveScene(*m_world, m_catalog), options))) {
+    if (!writer.WriteText(path, WriteJson(SaveScene(*m_world, m_catalog, m_gameCode->PendingComponents()), options))) {
         VT_LOG_ERROR("project: cannot write {}", path);
         m_context->SetStatus("Save failed: the scene could not be written");
         return;
@@ -303,6 +311,7 @@ void EditorApp::ApplyChangedFiles(const std::vector<std::string>& paths) {
     for (const std::string& path : paths) {
         sceneChanged = sceneChanged || path == kProjectScene;
     }
+    m_gameCode->OnFilesChanged(kProjectRoot, paths, m_now);
     const ProjectAssetsResult assets = m_projectAssets->Update(*m_world, paths);
     if (assets.remapped) {
         // Undo entries hold the old GPU ids of the replaced model.
@@ -340,6 +349,7 @@ void EditorApp::ProcessProjectEvents() {
             m_context->SetStatus(m_project->LastSavedKind() == SaveKind::Manual ? "Saved" : "Autosaved");
         }
         if (effects.reloadProject) {
+            m_gameCode->Unload();
             m_projectAssets->ReleaseAll();
             m_context->Undo().Clear();
             LoadProject();
@@ -347,6 +357,9 @@ void EditorApp::ProcessProjectEvents() {
         }
         if (!effects.changedFiles.empty()) {
             ApplyChangedFiles(effects.changedFiles);
+        }
+        if (effects.buildFinished) {
+            ReportBuild();
         }
         if (effects.autosaveNow && ProjectDirty()) {
             SaveProject(SaveKind::Autosave, {}, {});
@@ -356,6 +369,9 @@ void EditorApp::ProcessProjectEvents() {
         RequestRedraw();
         KeepRedrawing();
     }
+    if (m_gameCode->TakeBuildRequest(m_now)) {
+        m_project->Build(); // sources changed (debounced); the server keeps at most one waiting build
+    }
     // Autosave: every few minutes while there are changes (not in Play mode).
     if (m_now >= m_nextAutosave) {
         m_nextAutosave = m_now + m_autosaveSeconds;
@@ -364,6 +380,34 @@ void EditorApp::ProcessProjectEvents() {
         }
     }
     m_project->SetDirty(ProjectDirty());
+}
+
+void EditorApp::ReportBuild() {
+    const BuildState state = m_project->BuildStatus();
+    for (const BuildDiagnostic& d : m_project->BuildDiagnostics()) {
+        const std::string where = d.line > 0 ? Format("{}:{}:{}", d.file, d.line, d.column) : d.file;
+        if (d.severity == "error") {
+            VT_LOG_ERROR("build: {}: {}", where, d.message);
+        } else {
+            VT_LOG_WARN("build: {}: {} {}", where, d.severity, d.message);
+        }
+    }
+    if (state == BuildState::Succeeded) {
+        VT_LOG_INFO("build: {}", m_project->BuildMessage().empty() ? "succeeded" : m_project->BuildMessage());
+        m_context->SetStatus("Build succeeded");
+    } else {
+        if (m_project->BuildDiagnostics().empty() && !m_project->BuildLog().empty()) {
+            // No parsed diagnostics (e.g. a rejected module): show the raw log, a bounded number of lines.
+            usize start = 0;
+            for (int lines = 0; start < m_project->BuildLog().size() && lines < 40; ++lines) {
+                const usize end = m_project->BuildLog().find('\n', start);
+                VT_LOG_ERROR("build: {}", m_project->BuildLog().substr(start, end == std::string::npos ? std::string::npos : end - start));
+                start = end == std::string::npos ? m_project->BuildLog().size() : end + 1;
+            }
+        }
+        VT_LOG_ERROR("build: {}", m_project->BuildMessage().empty() ? "failed" : m_project->BuildMessage());
+        m_context->SetStatus(state == BuildState::Unavailable ? "Build unavailable" : "Build failed (see the Output Log)");
+    }
 }
 
 void EditorApp::NewScene() {
@@ -433,6 +477,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     }
 
     // Gameplay (Play mode), then the scene upload.
+    m_gameCode->Tick(frame.deltaSeconds);
     m_context->Tick(frame.deltaSeconds);
     const SceneSyncStats stats = m_sync->Sync();
     const bool lightsChanged = m_lights->Sync(*m_sync);
@@ -525,10 +570,19 @@ bool EditorApp::Frame(const FrameInfo& frame) {
 void EditorApp::OnEvent(const Event& event) {
     std::visit(
         [this](const auto& e) {
-            if constexpr (std::is_same_v<std::decay_t<decltype(e)>, ResizeEvent>) {
+            using T = std::decay_t<decltype(e)>;
+            if constexpr (std::is_same_v<T, ResizeEvent>) {
                 m_width = std::max(e.width, 1u);
                 m_height = std::max(e.height, 1u);
                 m_gpu.Resize(m_width, m_height);
+            } else if constexpr (std::is_same_v<T, KeyEvent>) {
+                if (m_gameCode && (!m_imguiReady || !ImGui::GetIO().WantTextInput)) {
+                    m_gameCode->OnKey(e.keyCode, e.pressed); // used only while playing
+                }
+            } else if constexpr (std::is_same_v<T, FocusEvent>) {
+                if (m_gameCode && !e.focused) {
+                    m_gameCode->ReleaseKeys();
+                }
             }
         },
         event);
@@ -555,6 +609,7 @@ void EditorApp::Shutdown() {
         m_projectAssets.reset();
     }
     m_project.reset();
+    m_gameCode.reset(); // before the world and context it acts on
     m_context.reset();
     m_viewport.reset();
     m_brandView = nullptr;

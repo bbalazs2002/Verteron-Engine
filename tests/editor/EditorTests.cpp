@@ -13,6 +13,7 @@
 #include "core/LogCapture.h"
 #include "core/ProjectSession.h"
 #include "core/Log.h"
+#include "core/GameCodeController.h"
 #include "core/InterfaceScale.h"
 #include "panels/BuiltinPanels.h"
 #include "platform/PlatformServices.h"
@@ -550,6 +551,52 @@ TEST(ProjectSession, EventsBecomeEffectsAndState) {
         dirtyMessages += request.Find("type")->AsString() == "dirty" ? 1 : 0;
     }
     EXPECT_EQ(dirtyMessages, 2u);
+}
+
+TEST(ProjectSession, BuildRequestsAndResults) {
+    RecordingHost host;
+    ProjectSession session(host, "P", 5);
+    session.Build();
+    EXPECT_EQ(host.LastType(), "build");
+    EXPECT_TRUE(session.Building());
+    EXPECT_FALSE(session.Apply(ParseOrDie(R"({"type":"build","state":"running"})")).buildFinished);
+    EXPECT_EQ(session.BuildStatus(), BuildState::Running);
+    const ProjectEffects failed = session.Apply(ParseOrDie(R"({"type":"build","state":"failed","message":"1 error",
+        "log":"...","diagnostics":[{"file":"src/game.cpp","line":12,"column":5,"severity":"error","message":"expected ';'"}]})"));
+    EXPECT_TRUE(failed.buildFinished);
+    EXPECT_FALSE(session.Building());
+    ASSERT_EQ(session.BuildDiagnostics().size(), 1u);
+    EXPECT_EQ(session.BuildDiagnostics()[0].line, 12u);
+    EXPECT_EQ(session.BuildDiagnostics()[0].file, "src/game.cpp");
+}
+
+TEST_F(EditorFixture, GameCodeControllerDebouncesBuildsAndKeepsUnknownComponents) {
+    GameCodeController game(context, catalog);
+    game.OnFilesChanged("/nowhere", {"assets/rock.obj", "scenes/main.vtscene"}, 10.0);
+    EXPECT_FALSE(game.TakeBuildRequest(20.0)); // no source changed
+    game.OnFilesChanged("/nowhere", {"src/game.cpp"}, 10.0);
+    EXPECT_FALSE(game.TakeBuildRequest(10.2)); // debounced
+    game.OnFilesChanged("/nowhere", {"src/player.h"}, 10.5);
+    EXPECT_FALSE(game.TakeBuildRequest(11.0));
+    EXPECT_TRUE(game.TakeBuildRequest(11.4));
+    EXPECT_FALSE(game.TakeBuildRequest(12.0)); // once
+    game.SetAutoBuild(false);
+    game.OnFilesChanged("/nowhere", {"src/game.cpp"}, 20.0);
+    EXPECT_FALSE(game.TakeBuildRequest(30.0));
+
+    // Unknown component types stay pending (saved back by SaveScene) until a module registers them.
+    const Entity planet = Find("Planet 1");
+    JsonValue component = JsonValue::MakeObject();
+    component.Set("type", "game::Orbit");
+    game.SetPendingComponents({PendingComponent{planet, "game::Orbit", component, nullptr}});
+    EXPECT_EQ(game.PendingComponents().size(), 1u);
+    EXPECT_FALSE(game.LoadFromProject("/nowhere")); // no module file
+    // Play and Stop without a module are harmless.
+    context.Play();
+    game.Tick(0.016f);
+    context.Stop();
+    game.Tick(0.016f);
+    EXPECT_FALSE(game.Loaded());
 }
 
 } // namespace

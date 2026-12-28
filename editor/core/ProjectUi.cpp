@@ -47,6 +47,9 @@ void ProjectUi::HandleShortcuts() {
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, ImGuiInputFlags_RouteGlobal)) {
         m_actions.save(SaveKind::Manual, {}, {});
     }
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_B, ImGuiInputFlags_RouteGlobal)) {
+        m_session.Build();
+    }
 }
 
 void ProjectUi::DrawFileMenuItems() {
@@ -64,6 +67,16 @@ void ProjectUi::DrawFileMenuItems() {
     }
     if (ImGui::MenuItem("Saves...")) {
         OpenSaves();
+    }
+    ImGui::Separator();
+    if (ImGui::MenuItem("Build game code", "Ctrl+B", false, !m_session.Building())) {
+        m_session.Build();
+    }
+    if (m_actions.autoBuild && ImGui::MenuItem("Build on save", nullptr, m_actions.autoBuild())) {
+        m_actions.setAutoBuild(!m_actions.autoBuild());
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Compile the game code whenever a file under src/ is saved.");
     }
     ImGui::Separator();
     if (ImGui::MenuItem("Import files...")) {
@@ -353,6 +366,55 @@ void ProjectUi::DrawConfirmPopups() {
     }
 }
 
+void ProjectUi::DrawBuildStatus() {
+    const f32 s = EditorTheme::Scale();
+    const BuildState state = m_session.BuildStatus();
+    const std::string gameCode = m_actions.gameCodeStatus ? m_actions.gameCodeStatus() : std::string();
+    if (state == BuildState::Idle && gameCode.empty()) {
+        return;
+    }
+    ImGui::SameLine(0.0f, 18.0f * s);
+    switch (state) {
+    case BuildState::Queued:
+    case BuildState::Running:
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::BeamHover);
+        ImGui::TextUnformatted(state == BuildState::Queued ? "Build queued..." : "Building...");
+        ImGui::PopStyleColor();
+        return;
+    case BuildState::Failed:
+    case BuildState::Unavailable: {
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::Err);
+        usize errors = 0;
+        for (const BuildDiagnostic& d : m_session.BuildDiagnostics()) {
+            errors += d.severity == "error" ? 1 : 0;
+        }
+        if (state == BuildState::Unavailable) {
+            ImGui::TextUnformatted("Build unavailable");
+        } else if (errors > 0) {
+            ImGui::Text("Build failed: %zu error%s", errors, errors == 1 ? "" : "s");
+        } else {
+            ImGui::TextUnformatted("Build failed");
+        }
+        ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s\n(details in the Output Log)", m_session.BuildMessage().c_str());
+        }
+        return;
+    }
+    default:
+        break;
+    }
+    if (!gameCode.empty()) {
+        const bool stopped = gameCode.find("stopped") != std::string::npos || gameCode.find("not loaded") != std::string::npos;
+        ImGui::PushStyleColor(ImGuiCol_Text, stopped ? Palette::Err : Palette::Ok);
+        ImGui::TextUnformatted(stopped ? "Game code stopped" : "Game code ready");
+        ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", gameCode.c_str());
+        }
+    }
+}
+
 void ProjectUi::DrawStatus() {
     const f32 s = EditorTheme::Scale();
     ImGui::SameLine(0.0f, 18.0f * s);
@@ -381,6 +443,7 @@ void ProjectUi::DrawStatus() {
         ImGui::Text("Uploading %s %d%%", upload.name.c_str(), percent);
         break; // one at a time in the bar
     }
+    DrawBuildStatus();
     if (m_session.Workspace() == WorkspaceState::Connected) {
         ImGui::SameLine(0.0f, 18.0f * s);
         ImGui::PushStyleColor(ImGuiCol_Text, Palette::AccentSky);

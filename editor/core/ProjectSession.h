@@ -8,8 +8,9 @@
 //
 // Requests: save {kind, label, replace?}, list_saves, restore {id}, delete_save {id}, export_zip,
 // import_files, workspace_open, workspace_reconnect, workspace_disconnect, workspace_resolve {use},
-// open_code {path}, files_written {paths}, dirty {value}, leave.
-// Events: saved, save_failed, saves, restored, upload, files_changed, workspace, autosave_now, message.
+// open_code {path}, files_written {paths}, dirty {value}, leave, build.
+// Events: saved, save_failed, saves, restored, upload, files_changed, workspace, autosave_now, message,
+// build {state, message, log, diagnostics: [{file, line, column, severity, message}]}.
 
 #include <optional>
 #include <string>
@@ -54,12 +55,30 @@ enum class WorkspaceState : u8 {
     Unsupported,     // no File System Access API (non-Chromium browser)
 };
 
+enum class BuildState : u8 {
+    Idle,        // no build requested in this session
+    Queued,      // waiting for the compiler service
+    Running,     // being compiled
+    Succeeded,   // the new module arrives as a files_changed event (build/game.wasm)
+    Failed,      // compile errors (see BuildDiagnostics) or a rejected module
+    Unavailable, // no compiler service on this server
+};
+
+struct BuildDiagnostic {
+    std::string file; // project path, e.g. "src/game.cpp"
+    u32 line = 0;
+    u32 column = 0;
+    std::string severity; // "error", "warning", "note"
+    std::string message;
+};
+
 // What the application has to do after an event.
 struct ProjectEffects {
     bool reloadProject = false;            // the working copy was replaced (restore): reload assets and scene
     std::vector<std::string> changedFiles; // project paths changed outside the scene file
     bool autosaveNow = false;              // the page is being hidden or closed
     bool saved = false;                    // a save finished (see LastSavedKind)
+    bool buildFinished = false;            // a build succeeded or failed (log in BuildLog)
 };
 
 class ProjectSession {
@@ -86,6 +105,8 @@ public:
     void FilesWritten(const std::vector<std::string>& paths);
     void SetDirty(bool dirty); // sent only when it changes (the page warns before closing with changes)
     void LeaveToProjects();
+    // Compiles the project's game code (src/) on the server; the result arrives as build events.
+    void Build();
 
     // ---- Events ----
     ProjectEffects Apply(const JsonValue& event);
@@ -113,6 +134,12 @@ public:
     const std::vector<std::string>& WorkspaceConflicts() const { return m_conflicts; }
     bool Dirty() const { return m_dirty; }
 
+    BuildState BuildStatus() const { return m_buildState; }
+    const std::string& BuildMessage() const { return m_buildMessage; }
+    const std::string& BuildLog() const { return m_buildLog; }
+    const std::vector<BuildDiagnostic>& BuildDiagnostics() const { return m_buildDiagnostics; }
+    bool Building() const { return m_buildState == BuildState::Queued || m_buildState == BuildState::Running; }
+
 private:
     void Send(JsonValue request);
     static SaveEntry ParseSave(const JsonValue& json);
@@ -133,6 +160,10 @@ private:
     std::string m_workspaceName;
     std::vector<std::string> m_conflicts;
     bool m_dirty = false;
+    BuildState m_buildState = BuildState::Idle;
+    std::string m_buildMessage;
+    std::string m_buildLog;
+    std::vector<BuildDiagnostic> m_buildDiagnostics;
 };
 
 // The working copy's root in the file system and the scene file inside it.

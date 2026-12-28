@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <memory>
 #include <unordered_map>
 
 #include "core/Format.h"
@@ -21,7 +22,7 @@ bool IsAssetField(const FieldInfo& field) {
 
 } // namespace
 
-JsonValue SaveScene(const World& world, const AssetNameResolver& assets) {
+JsonValue SaveScene(const World& world, const AssetNameResolver& assets, std::span<const PendingComponent> pending) {
     World& mutableWorld = const_cast<World&>(world); // GetRaw(markChanged = false) does not modify
     const ComponentRegistry& registry = mutableWorld.Registry();
 
@@ -64,6 +65,11 @@ JsonValue SaveScene(const World& world, const AssetNameResolver& assets) {
             }
             components.Append(std::move(component));
         }
+        for (const PendingComponent& kept : pending) {
+            if (kept.entity == entity && !registry.FindByName(kept.type)) {
+                components.Append(kept.component); // not loaded: written back as it was read
+            }
+        }
         JsonValue item = JsonValue::MakeObject();
         item.Set("id", i);
         item.Set("components", std::move(components));
@@ -75,6 +81,69 @@ JsonValue SaveScene(const World& world, const AssetNameResolver& assets) {
     scene.Set("version", kSceneFormatVersion);
     scene.Set("entities", std::move(list));
     return scene;
+}
+
+bool AddSceneComponent(World& world, Entity entity, const JsonValue& source, const AssetNameResolver& assets,
+                       const std::unordered_map<u64, Entity>* byLocalId, std::vector<std::string>* warnings) {
+    auto warn = [warnings](std::string text) {
+        if (warnings != nullptr) {
+            warnings->push_back(std::move(text));
+        }
+    };
+    ComponentRegistry& registry = world.Registry();
+    const std::string& type = source.Find("type") ? source.Find("type")->AsString() : std::string();
+    const std::optional<ComponentId> id = registry.FindByName(type);
+    if (!id || !world.IsAlive(entity)) {
+        return false;
+    }
+    const ComponentInfo& info = registry.Info(*id);
+    // Turn references back into this session's values before the generic field reader runs.
+    JsonValue component = source;
+    if (JsonValue* fields = const_cast<JsonValue*>(component.Find("fields")); fields != nullptr) {
+        for (const FieldInfo& field : info.fields) {
+            const JsonValue* value = fields->Find(field.name);
+            if (value == nullptr) {
+                continue;
+            }
+            if (field.type == FieldType::Entity) {
+                Entity target = kNullEntity;
+                if (value->IsNumber() && byLocalId != nullptr) {
+                    const auto it = byLocalId->find(static_cast<u64>(value->AsNumber()));
+                    if (it != byLocalId->end()) {
+                        target = it->second;
+                    } else {
+                        warn(Format("{}.{}: entity {} is not in the scene", info.name, field.name, value->AsNumber()));
+                    }
+                }
+                JsonValue pair = JsonValue::MakeArray();
+                if (target.IsNull()) {
+                    fields->Set(field.name, JsonValue(nullptr));
+                } else {
+                    pair.Append(target.index);
+                    pair.Append(target.generation);
+                    fields->Set(field.name, std::move(pair));
+                }
+            } else if (IsAssetField(field)) {
+                u32 assetId = 0;
+                if (value->IsString()) {
+                    if (const std::optional<u32> found = assets.FindAsset(field.attributes.asset, value->AsString())) {
+                        assetId = *found;
+                    } else {
+                        warn(Format("{}.{}: asset '{}' is not loaded", info.name, field.name, value->AsString()));
+                    }
+                }
+                fields->Set(field.name, assetId);
+            }
+        }
+    }
+    std::vector<u8> scratch(info.size + info.alignment, 0);
+    void* aligned = scratch.data() + (info.alignment - reinterpret_cast<uintptr_t>(scratch.data()) % info.alignment) % info.alignment;
+    if (!DeserializeComponent(info, component, aligned, warnings)) {
+        warn(Format("component '{}' could not be read", type));
+        return false;
+    }
+    std::memcpy(world.AddRaw(entity, *id), aligned, info.size);
+    return true;
 }
 
 SceneLoadResult LoadScene(World& world, const JsonValue& scene, const AssetNameResolver& assets) {
@@ -119,8 +188,7 @@ SceneLoadResult LoadScene(World& world, const JsonValue& scene, const AssetNameR
         result.entities.push_back(e);
     }
 
-    ComponentRegistry& registry = world.Registry();
-    std::vector<u8> scratch;
+    const auto localIds = std::make_shared<const std::unordered_map<u64, Entity>>(std::move(byLocalId));
     for (usize i = 0; i < order.size(); ++i) {
         const Entity entity = result.entities[i];
         const JsonValue* components = list->AsArray()[i].Find("components");
@@ -129,60 +197,13 @@ SceneLoadResult LoadScene(World& world, const JsonValue& scene, const AssetNameR
         }
         for (const JsonValue& source : components->AsArray()) {
             const std::string& type = source.Find("type") ? source.Find("type")->AsString() : std::string();
-            const std::optional<ComponentId> id = registry.FindByName(type);
-            if (!id) {
-                result.warnings.push_back(Format("unknown component type '{}' skipped", type));
+            if (!world.Registry().FindByName(type)) {
+                // Kept as it is (e.g. a component of game code that is not loaded yet); saved back unchanged.
+                result.warnings.push_back(Format("component type '{}' is not loaded; kept for later", type));
+                result.unknown.push_back(PendingComponent{entity, type, source, localIds});
                 continue;
             }
-            const ComponentInfo& info = registry.Info(*id);
-            // Turn references back into this session's values before the generic field reader runs.
-            JsonValue component = source;
-            if (JsonValue* fields = const_cast<JsonValue*>(component.Find("fields")); fields != nullptr) {
-                for (const FieldInfo& field : info.fields) {
-                    const JsonValue* value = fields->Find(field.name);
-                    if (value == nullptr) {
-                        continue;
-                    }
-                    if (field.type == FieldType::Entity) {
-                        Entity target = kNullEntity;
-                        if (value->IsNumber()) {
-                            const auto it = byLocalId.find(static_cast<u64>(value->AsNumber()));
-                            if (it != byLocalId.end()) {
-                                target = it->second;
-                            } else {
-                                result.warnings.push_back(Format("{}.{}: entity {} is not in the scene", info.name,
-                                                                 field.name, value->AsNumber()));
-                            }
-                        }
-                        JsonValue pair = JsonValue::MakeArray();
-                        if (target.IsNull()) {
-                            fields->Set(field.name, JsonValue(nullptr));
-                        } else {
-                            pair.Append(target.index);
-                            pair.Append(target.generation);
-                            fields->Set(field.name, std::move(pair));
-                        }
-                    } else if (IsAssetField(field)) {
-                        u32 assetId = 0;
-                        if (value->IsString()) {
-                            if (const std::optional<u32> found = assets.FindAsset(field.attributes.asset, value->AsString())) {
-                                assetId = *found;
-                            } else {
-                                result.warnings.push_back(Format("{}.{}: asset '{}' is not loaded", info.name,
-                                                                 field.name, value->AsString()));
-                            }
-                        }
-                        fields->Set(field.name, assetId);
-                    }
-                }
-            }
-            scratch.assign(info.size + info.alignment, 0);
-            void* aligned = scratch.data() + (info.alignment - reinterpret_cast<uintptr_t>(scratch.data()) % info.alignment) % info.alignment;
-            if (!DeserializeComponent(info, component, aligned, &result.warnings)) {
-                result.warnings.push_back(Format("component '{}' could not be read", type));
-                continue;
-            }
-            std::memcpy(world.AddRaw(entity, *id), aligned, info.size);
+            AddSceneComponent(world, entity, source, assets, localIds.get(), &result.warnings);
         }
     }
     result.ok = true;

@@ -125,6 +125,12 @@ void ProjectSession::LeaveToProjects() {
     Send(Request("leave"));
 }
 
+void ProjectSession::Build() {
+    m_buildState = BuildState::Queued;
+    m_buildMessage = "Build requested";
+    Send(Request("build"));
+}
+
 SaveEntry ProjectSession::ParseSave(const JsonValue& json) {
     SaveEntry entry;
     entry.id = Str(json, "id");
@@ -247,6 +253,31 @@ ProjectEffects ProjectSession::Apply(const JsonValue& event) {
         }
         if (!Str(event, "message").empty()) {
             VT_LOG_WARN("workspace: {}", Str(event, "message"));
+        }
+    } else if (type == "build") {
+        const std::string& state = Str(event, "state");
+        m_buildState = state == "queued"      ? BuildState::Queued
+                       : state == "running"   ? BuildState::Running
+                       : state == "succeeded" ? BuildState::Succeeded
+                       : state == "failed"    ? BuildState::Failed
+                                              : BuildState::Unavailable;
+        m_buildMessage = Str(event, "message");
+        if (m_buildState == BuildState::Succeeded || m_buildState == BuildState::Failed ||
+            m_buildState == BuildState::Unavailable) {
+            m_buildLog = Str(event, "log");
+            m_buildDiagnostics.clear();
+            if (const JsonValue* list = event.Find("diagnostics"); list != nullptr && list->IsArray()) {
+                for (const JsonValue& item : list->AsArray()) {
+                    BuildDiagnostic diagnostic;
+                    diagnostic.file = Str(item, "file");
+                    diagnostic.line = static_cast<u32>(std::max(0.0, Num(item, "line")));
+                    diagnostic.column = static_cast<u32>(std::max(0.0, Num(item, "column")));
+                    diagnostic.severity = Str(item, "severity");
+                    diagnostic.message = Str(item, "message");
+                    m_buildDiagnostics.push_back(std::move(diagnostic));
+                }
+            }
+            effects.buildFinished = true;
         }
     } else if (type == "autosave_now") {
         effects.autosaveNow = true;

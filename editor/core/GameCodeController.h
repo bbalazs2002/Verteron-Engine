@@ -1,0 +1,74 @@
+#pragma once
+
+// The game code of the open project in the editor (Architecture 11.3–11.5):
+// - loads the project's built module (build/game.wasm in the working copy) before the scene, and again
+//   whenever a build or the local folder replaces it (hot reload with state transfer, GameCode);
+// - runs its systems in Play mode (Start when Play begins) and hands it the keyboard;
+// - asks for a build when sources under src/ change (debounced), and reports build results in the log;
+// - keeps scene components of types the module does not (yet) register, so saving never loses them.
+// A hot reload in Play mode stops Play first: the snapshot taken at Play holds component ids that the
+// reload changes. Undo history is cleared after a reload for the same reason.
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core/EditorContext.h"
+#include "module/ModuleLoader.h"
+#include "scene/SceneSerializer.h"
+#include "script/GameCode.h"
+
+namespace vt::editor {
+
+inline constexpr const char* kGameModulePath = "build/game.wasm";
+inline constexpr const char* kGameSourceDir = "src/";
+
+class GameCodeController {
+public:
+    GameCodeController(EditorContext& context, const AssetNameResolver& assets);
+    ~GameCodeController();
+    VT_NON_COPYABLE(GameCodeController);
+
+    // Loads <root>/build/game.wasm if it exists (project open or restore). True if a module is loaded.
+    bool LoadFromProject(const std::string& root);
+    // Changed project paths: reloads a new module; notes source changes for the automatic build.
+    void OnFilesChanged(const std::string& root, const std::vector<std::string>& paths, f64 now);
+    // Unloads the module (project closed or replaced).
+    void Unload();
+
+    // Call every frame before the editor ticks: starts the game on Play, runs it while playing.
+    void Tick(f32 deltaSeconds);
+    // Keyboard for the game (Play mode only; released when Play stops).
+    void OnKey(u32 keyCode, bool down);
+    void ReleaseKeys() { m_game->Host().ClearKeys(); }
+
+    // Automatic build: true once the debounce time after a source change has passed (then it resets).
+    bool TakeBuildRequest(f64 now);
+    void SetAutoBuild(bool enabled) { m_autoBuild = enabled; }
+    bool AutoBuild() const { return m_autoBuild; }
+
+    // Scene components of unknown types (from LoadScene); added when the module registers their types.
+    void SetPendingComponents(std::vector<PendingComponent> pending);
+    const std::vector<PendingComponent>& PendingComponents() const { return m_pending; }
+
+    bool Loaded() const { return m_game->Loaded(); }
+    const GameCode& Game() const { return *m_game; }
+    // Short state for the status bar ("Game code: 2 systems", "Game code stopped: ...").
+    const std::string& StatusText() const { return m_statusText; }
+
+private:
+    bool LoadFile(const std::string& path, bool reload);
+    void ApplyPending();
+
+    EditorContext& m_context;
+    const AssetNameResolver& m_assets;
+    std::unique_ptr<ModuleLoader> m_loader;
+    std::unique_ptr<GameCode> m_game;
+    std::vector<PendingComponent> m_pending;
+    std::string m_statusText;
+    bool m_playing = false;
+    bool m_autoBuild = true;
+    f64 m_buildAt = -1.0; // when the debounced automatic build is due (< 0: none)
+};
+
+} // namespace vt::editor

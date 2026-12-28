@@ -1,0 +1,164 @@
+#include "core/GameCodeController.h"
+
+#include <algorithm>
+
+#include "asset/FileReader.h"
+#include "core/Format.h"
+#include "core/Log.h"
+
+namespace vt::editor {
+
+namespace {
+
+constexpr f64 kBuildDebounceSeconds = 0.8;
+
+bool IsSourcePath(const std::string& path) {
+    if (path.rfind(kGameSourceDir, 0) != 0) {
+        return false;
+    }
+    for (const char* extension : {".cpp", ".cc", ".h", ".hpp", ".inl"}) {
+        const std::string_view ext(extension);
+        if (path.size() > ext.size() && path.compare(path.size() - ext.size(), ext.size(), ext) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+GameCodeController::GameCodeController(EditorContext& context, const AssetNameResolver& assets)
+    : m_context(context), m_assets(assets), m_loader(std::make_unique<ModuleLoader>()),
+      m_game(std::make_unique<GameCode>(context.GetWorld(), *m_loader)) {}
+
+GameCodeController::~GameCodeController() {
+    m_game.reset(); // unloads the module before the loader goes
+    m_loader.reset();
+}
+
+bool GameCodeController::LoadFromProject(const std::string& root) {
+    return LoadFile(root + "/" + kGameModulePath, false);
+}
+
+bool GameCodeController::LoadFile(const std::string& path, bool reload) {
+    NativeFileReader files;
+    const std::optional<std::string> text = files.ReadText(path); // whole file, bytes unchanged
+    if (!text) {
+        return false;
+    }
+    const std::vector<u8> bytes(text->begin(), text->end());
+    if (!ModuleLoader::IsSupported()) {
+        m_statusText = "Game code needs the web editor";
+        return false;
+    }
+    if (m_context.Mode() != EditorMode::Edit) {
+        m_context.Stop(); // the Play snapshot refers to the old component ids
+        m_context.SetStatus("Play stopped for the game code reload");
+    }
+    std::string error;
+    std::vector<std::string> warnings;
+    if (!m_game->Load(bytes, "game", error, &warnings)) {
+        VT_LOG_ERROR("game: {}", error);
+        m_statusText = "Game code not loaded";
+        m_context.SetStatus(reload ? "Game code reload failed (the previous version keeps running)" : "Game code failed to load");
+        return false;
+    }
+    for (const std::string& warning : warnings) {
+        VT_LOG_WARN("game: {}", warning);
+    }
+    ApplyPending();
+    if (reload) {
+        m_context.Undo().Clear(); // undo entries hold component ids of the old module
+        m_context.SetStatus("Game code reloaded");
+    }
+    m_statusText = Format("Game code: {} components, {} systems", m_game->Host().Components().size(),
+                          m_game->Host().Systems().size());
+    m_context.MarkSceneChanged();
+    return true;
+}
+
+void GameCodeController::OnFilesChanged(const std::string& root, const std::vector<std::string>& paths, f64 now) {
+    bool moduleChanged = false;
+    bool sourcesChanged = false;
+    for (const std::string& path : paths) {
+        moduleChanged = moduleChanged || path == kGameModulePath;
+        sourcesChanged = sourcesChanged || IsSourcePath(path);
+    }
+    if (moduleChanged) {
+        LoadFile(root + "/" + kGameModulePath, true);
+    }
+    if (sourcesChanged && m_autoBuild) {
+        m_buildAt = now + kBuildDebounceSeconds;
+    }
+}
+
+bool GameCodeController::TakeBuildRequest(f64 now) {
+    if (m_buildAt < 0.0 || now < m_buildAt) {
+        return false;
+    }
+    m_buildAt = -1.0;
+    return true;
+}
+
+void GameCodeController::Unload() {
+    m_game->Unload();
+    m_pending.clear();
+    m_playing = false;
+    m_statusText.clear();
+}
+
+void GameCodeController::Tick(f32 deltaSeconds) {
+    const EditorMode mode = m_context.Mode();
+    if (mode == EditorMode::Edit) {
+        if (m_playing) {
+            m_playing = false;
+            m_game->Host().ClearKeys();
+        }
+        return;
+    }
+    if (!m_playing) {
+        m_playing = true;
+        m_game->BeginPlay();
+    }
+    if (mode != EditorMode::Play || !m_game->Loaded()) {
+        return;
+    }
+    std::string error;
+    if (!m_game->Update(deltaSeconds, error)) {
+        VT_LOG_ERROR("game: {}", error);
+        m_statusText = "Game code stopped: " + error;
+        m_context.SetStatus("Game code stopped (see the Output Log)");
+    }
+}
+
+void GameCodeController::OnKey(u32 keyCode, bool down) {
+    if (m_playing) {
+        m_game->Host().SetKeyDown(keyCode, down);
+    }
+}
+
+void GameCodeController::SetPendingComponents(std::vector<PendingComponent> pending) {
+    m_pending = std::move(pending);
+    ApplyPending();
+}
+
+void GameCodeController::ApplyPending() {
+    World& world = m_context.GetWorld();
+    std::vector<std::string> warnings;
+    auto it = std::remove_if(m_pending.begin(), m_pending.end(), [&](const PendingComponent& item) {
+        if (!world.IsAlive(item.entity)) {
+            return true; // the entity is gone: nothing to keep
+        }
+        if (!world.Registry().FindByName(item.type)) {
+            return false;
+        }
+        AddSceneComponent(world, item.entity, item.component, m_assets, item.localIds.get(), &warnings);
+        return true;
+    });
+    m_pending.erase(it, m_pending.end());
+    for (const std::string& warning : warnings) {
+        VT_LOG_WARN("game: {}", warning);
+    }
+}
+
+} // namespace vt::editor

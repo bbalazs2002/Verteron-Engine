@@ -17,6 +17,10 @@ struct ProjectUiActions {
     std::function<void(SaveKind kind, std::string label, std::string replaceId)> save;
     // True if the scene or the working copy has changes since the last save.
     std::function<bool()> dirty;
+    // Game code: automatic build on source changes (get / set) and the loaded module's state text.
+    std::function<bool()> autoBuild;
+    std::function<void(bool)> setAutoBuild;
+    std::function<std::string()> gameCodeStatus;
 };
 
 class ProjectUi {
@@ -27,6 +31,7 @@ public:
     void DrawFileMenuItems();
     void DrawPopups();
     void DrawStatus();
+    void DrawBuildStatus();
     void HandleShortcuts();
 
     // Opens the "Saves" dialog (also used by tests and the save-limit dialog).
