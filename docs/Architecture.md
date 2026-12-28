@@ -644,7 +644,10 @@ erőforrás-limit), és hogy a fények fontosság szerint kaphassanak eltérő f
   (`engine/shaders/relief/cone_step.wgsl`, `linear_search.wgsl`).
 - A CSM és a tesszeláció dinamikus váltása egyelőre nem része a tervnek (fejlesztési lehetőség, [22. fejezet](#22-fejlesztési-lehetőségek)).
 - A thesis debug-nézetei (sugárútvonalak, lépésszám, kúpok, belépési és kilépési mélység) a szerkesztő
-  *Viewport* debug-módjai lesznek.
+  *Viewport* debug-módjai lesznek. Elkészült: `RenderDebugMode` (lépésszám-hőtérkép, magasság,
+  kúpnyílás, fényszám klaszterenként) a `FrameUniforms::debug` mezőn át.
+- Magasságtérkép-asset: az MTL `disp` képe (stb_image, 16 bites PNG is) a `ModelUploader`-ben a kúptérkép
+  rétegméretére mintavételeződik, és saját kúptérkép-réteget kap (`disp -bm <mélység> -s <u> <v> <w>`).
 
 ### 7.7 2D útvonal, utófeldolgozás, debug
 
@@ -1264,6 +1267,8 @@ Ha a WebGPU nem érhető el, egy hibaoldal jelenik meg útmutatóval (pl. Linuxo
 - OAuth-bejelentkezés (GitHub, Google) — a hitelesítési modul már előkészített.
 - Saját szerkesztőpanelek a játékmodulokból.
 - Microfacet és PBR árnyalás — az árnyalási modell interfésze már előkészített.
+- Képkockánkénti feltöltési ring (staging ring a `queue.writeBuffer` helyett): csak akkor, ha mérés szerint a
+  `writeBuffer` szűk keresztmetszet; a delta-feltöltés ma is csak a változott tartományokat küldi.
 - Hálózati többjátékos mód; közös, valós idejű szerkesztés; fordítás a kliensen.
 
 ---

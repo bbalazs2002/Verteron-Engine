@@ -12,7 +12,14 @@ struct Frame {
     time : vec4f,              // seconds, delta, frame index, 0
     inverse_view : mat4x4f,
     projection : vec4f,        // tan(fov_x / 2), tan(fov_y / 2), near, far (perspective)
+    debug : vec4u,             // x: DEBUG_* view (RenderDebugMode)
 }
+
+const DEBUG_NONE : u32 = 0u;
+const DEBUG_RELIEF_STEPS : u32 = 1u;
+const DEBUG_RELIEF_HEIGHT : u32 = 2u;
+const DEBUG_RELIEF_CONE : u32 = 3u;
+const DEBUG_LIGHT_COUNT : u32 = 4u;
 
 fn camera_forward(frame : Frame) -> vec3f {
     return -frame.inverse_view[2].xyz;

@@ -31,6 +31,18 @@ endif()
 add_library(vt_tinyobjloader INTERFACE)
 target_include_directories(vt_tinyobjloader SYSTEM INTERFACE "${tinyobjloader_SOURCE_DIR}")
 
+# stb_image: image decoding (PNG, JPEG, ...) for texture and height map assets. Pinned to a commit (the
+# repository has no release tags); used as a single header compiled in one engine source file.
+FetchContent_Declare(stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7)
+FetchContent_GetProperties(stb)
+if(NOT stb_POPULATED)
+    FetchContent_Populate(stb)
+endif()
+add_library(vt_stb INTERFACE)
+target_include_directories(vt_stb SYSTEM INTERFACE "${stb_SOURCE_DIR}")
+
 if(VT_BUILD_TESTS)
     FetchContent_Declare(googletest
         GIT_REPOSITORY https://github.com/google/googletest.git

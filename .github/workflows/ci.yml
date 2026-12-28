@@ -18,7 +18,7 @@ jobs:
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Configure
-        run: cmake --preset native-debug -DWG_WARNINGS_AS_ERRORS=ON
+        run: cmake --preset native-debug -DVT_WARNINGS_AS_ERRORS=ON
       - name: Build
         run: cmake --build build/native-debug -j"$(nproc)"
       - name: Test
@@ -56,7 +56,7 @@ jobs:
       - name: Configure, build and test (tests run under Node.js)
         run: |
           source "$HOME/emsdk/emsdk_env.sh"
-          cmake --preset web-release -DWG_WARNINGS_AS_ERRORS=ON
+          cmake --preset web-release -DVT_WARNINGS_AS_ERRORS=ON
           cmake --build build/web-release -j"$(nproc)"
           ctest --preset web-release
       - name: Render check in headless Chrome (software WebGPU)
@@ -67,7 +67,13 @@ jobs:
           python3 tools/serve.py build/web-release/runtime --port 8080 &
           sleep 1
           node tools/webcheck.mjs --chrome "$CHROME" --url http://127.0.0.1:8080/ \
-            --wait-for "culling: 23 of 25 renderables visible||conemap: GPU matches CPU reference" --screenshot runtime.png --timeout 120000 --settle 2000
+            --wait-for "culling: 25 of 27 renderables visible||conemap: GPU matches CPU reference||model: column.obj, 2 parts, 2 materials, 1 relief maps" \
+            --screenshot runtime.png --timeout 120000 --settle 2000
+          # Debug views (Viewport modes): relief step heat map and lights per cluster.
+          node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8080/?debug=relief-steps" \
+            --wait-for "debug view: relief-steps||culling: 25 of 27" --screenshot runtime-relief-steps.png --timeout 120000 --settle 2000
+          node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8080/?debug=light-count" \
+            --wait-for "debug view: light-count||culling: 25 of 27" --screenshot runtime-light-count.png --timeout 120000 --settle 2000
       - name: Upload runtime and screenshot
         if: always()
         uses: actions/upload-artifact@v7
@@ -76,4 +82,4 @@ jobs:
           path: |
             build/web-release/runtime/index.*
             build/web-release/runtime/brand/
-            runtime.png
+            runtime*.png

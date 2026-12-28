@@ -6,6 +6,7 @@ add_executable(tests_core
     core/ReflectionTests.cpp
     ecs/WorldTests.cpp
     asset/ObjImporterTests.cpp
+    asset/ImageDecoderTests.cpp
     asset/AssetStoreTests.cpp
     core/JsonTests.cpp
     core/MemoryStatsTests.cpp
@@ -14,6 +15,7 @@ add_executable(tests_core
     asset/AssetDatabaseTests.cpp
     shader/ShaderPreprocessorTests.cpp
     scene/SceneSyncTests.cpp
+    scene/ModelInstanceTests.cpp
     geometry/MeshPackingTests.cpp
     render/DrawBatchesTests.cpp
     render/ShadingDataTests.cpp
@@ -22,7 +24,7 @@ add_executable(tests_core
     module/ModuleHeapTests.cpp
     module/ModuleLoaderTests.cpp
 )
-target_link_libraries(tests_core PRIVATE vt::core vt::module GTest::gtest_main)
+target_link_libraries(tests_core PRIVATE vt::core vt::module vt_stb GTest::gtest_main)
 vt_target_warnings(tests_core)
 
 if(EMSCRIPTEN)

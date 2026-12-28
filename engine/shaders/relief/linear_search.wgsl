@@ -5,13 +5,15 @@
 // until it is below the surface, then a binary refinement between the last two points. Needs only the
 // height channel, so it also works for maps without a (valid) cone channel; it can miss features thinner
 // than a step.
-fn linear_search_mapping(uv : vec2f, view_tangent : vec3f, layer : u32, scale : f32, steps : u32) -> vec2f {
+fn linear_search_mapping(uv : vec2f, view_tangent : vec3f, layer : u32, scale : f32, steps : u32) -> ReliefHit {
     let v = vec3f(-view_tangent.xy / max(view_tangent.z, 0.05) * scale, -1.0);
     let step = v / f32(max(steps, 1u));
     var above = vec3f(uv, 1.0);
     var below = above;
     var hit = false;
+    var taken = 0u;
     for (var i = 0u; i < steps; i = i + 1u) {
+        taken = taken + 1u;
         below = above + step;
         if (below.z <= relief_height(below.xy, layer)) {
             hit = true;
@@ -20,7 +22,7 @@ fn linear_search_mapping(uv : vec2f, view_tangent : vec3f, layer : u32, scale : 
         above = below;
     }
     if (!hit) {
-        return below.xy;
+        return ReliefHit(below.xy, below.z, taken);
     }
     for (var i = 0u; i < 6u; i = i + 1u) {
         let middle = 0.5 * (above + below);
@@ -30,5 +32,5 @@ fn linear_search_mapping(uv : vec2f, view_tangent : vec3f, layer : u32, scale : 
             above = middle;
         }
     }
-    return below.xy;
+    return ReliefHit(below.xy, below.z, taken + 6u);
 }

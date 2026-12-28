@@ -106,9 +106,10 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
     EnsureTargets(view.width, view.height);
     const FrameUniforms uniforms = FrameUniforms::Make(
         view.view, view.projection, {static_cast<f32>(view.width), static_cast<f32>(view.height)}, view.seconds,
-        view.delta, static_cast<f32>(view.frameIndex), view.ambient);
+        view.delta, static_cast<f32>(view.frameIndex), view.ambient, view.debugMode);
     m_resources.Queue().WriteBuffer(m_frameUniforms, 0, &uniforms, sizeof(uniforms));
-    m_tone->SetExposure(view.exposure);
+    m_tone->SetExposure(view.exposure,
+                        view.debugMode == RenderDebugMode::None ? ToneCurve::AcesFit : ToneCurve::Clamp);
 
     {
         const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();

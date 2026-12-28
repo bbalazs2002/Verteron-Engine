@@ -22,6 +22,13 @@ fn cotangent_frame(normal : vec3f, dp_dx : vec3f, dp_dy : vec3f, duv_dx : vec2f,
     return mat3x3f(t * scale, b * scale, normal);
 }
 
+// Result of a relief ray march: where the ray met the height field, and how many steps that took.
+struct ReliefHit {
+    uv : vec2f,
+    height : f32,
+    steps : u32,
+}
+
 fn relief_height(uv : vec2f, layer : u32) -> f32 {
     return textureSampleLevel(conemaps, relief_sampler, uv, layer, 0.0).r;
 }

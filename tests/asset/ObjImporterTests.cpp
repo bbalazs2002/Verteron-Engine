@@ -49,7 +49,7 @@ map_Kd red.png
 newmtl Stone
 Kd 0.5 0.5 0.5
 norm stone_normal.png
-disp stone_height.png
+disp -bm 0.08 -s 3 3 1 stone_height.png
 d 0.75
 )";
 
@@ -82,6 +82,9 @@ TEST(ObjImporter, ImportsClosedMeshWithMaterials) {
     const MaterialDesc& stone = result.model.materials[1];
     EXPECT_EQ(stone.normalMap, "stone_normal.png");
     EXPECT_EQ(stone.heightMap, "stone_height.png");
+    EXPECT_FLOAT_EQ(stone.reliefScale, 0.08f); // disp -bm
+    EXPECT_FLOAT_EQ(stone.uvScale, 3.0f);      // disp -s
+    EXPECT_EQ(stone.reliefMode, ReliefMode::ConeStep);
     EXPECT_FLOAT_EQ(stone.opacity, 0.75f);
 }
 

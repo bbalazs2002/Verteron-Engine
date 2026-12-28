@@ -27,7 +27,11 @@ public:
 
     // Generates a layer from row-major heights (0..1) of size LayerSize()^2; returns the layer index.
     // Records into `encoder` (submit it before the layer is sampled).
+    // Freed layers are reused.
     u32 Add(const wgpu::CommandEncoder& encoder, const std::vector<f32>& heights, const ConemapOptions& options = {});
+    // Frees a layer for reuse (materials must no longer reference it; a later Add overwrites it on the GPU
+    // timeline, after every earlier submission that sampled it).
+    void Remove(u32 layer);
 
     // Reads a layer back (after the encoder that generated it was submitted). `done` receives
     // (height, tangent) pairs, row-major; it runs later from a WebGPU callback.
@@ -37,7 +41,8 @@ public:
     void BeginReadbacks();
 
     u32 LayerSize() const { return m_layerSize; }
-    u32 LayerCount() const { return m_layerCount; }
+    u32 LayerCount() const { return m_layerCount; } // high-water mark, including freed layers
+    u32 LiveLayerCount() const { return m_layerCount - static_cast<u32>(m_freeLayers.size()); }
     const wgpu::TextureView& ArrayView() const { return m_arrayView; }
     // Changes when ArrayView() is replaced (the array grew).
     u32 Generation() const { return m_generation; }
@@ -54,6 +59,7 @@ private:
     u32 m_layerCapacity = 0;
     u32 m_layerCount = 0;
     u32 m_generation = 0;
+    std::vector<u32> m_freeLayers;
     std::vector<wgpu::Texture> m_inputs; // height inputs, retired once generated
     std::vector<wgpu::Buffer> m_params;
 

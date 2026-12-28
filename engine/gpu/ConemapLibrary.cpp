@@ -126,9 +126,15 @@ void ConemapLibrary::EnsureLayers(const wgpu::CommandEncoder& encoder, u32 count
 u32 ConemapLibrary::Add(const wgpu::CommandEncoder& encoder, const std::vector<f32>& heights,
                         const ConemapOptions& options) {
     VT_ASSERT(heights.size() == static_cast<usize>(m_layerSize) * m_layerSize, "height data must match the layer size");
-    const u32 layer = m_layerCount;
-    EnsureLayers(encoder, layer + 1);
-    ++m_layerCount;
+    u32 layer = 0;
+    if (!m_freeLayers.empty()) {
+        layer = m_freeLayers.back();
+        m_freeLayers.pop_back();
+    } else {
+        layer = m_layerCount;
+        EnsureLayers(encoder, layer + 1);
+        ++m_layerCount;
+    }
     const wgpu::Device& device = m_resources.Device();
 
     wgpu::TextureDescriptor inputDescriptor;
@@ -188,6 +194,13 @@ u32 ConemapLibrary::Add(const wgpu::CommandEncoder& encoder, const std::vector<f
     m_resources.Retire(std::move(input));
     m_resources.Retire(std::move(paramsBuffer));
     return layer;
+}
+
+void ConemapLibrary::Remove(u32 layer) {
+    VT_ASSERT(layer < m_layerCount, "unknown conemap layer");
+    VT_ASSERT(std::find(m_freeLayers.begin(), m_freeLayers.end(), layer) == m_freeLayers.end(),
+              "conemap layer freed twice");
+    m_freeLayers.push_back(layer);
 }
 
 void ConemapLibrary::Readback(const wgpu::CommandEncoder& encoder, u32 layer, ReadbackCallback done) {

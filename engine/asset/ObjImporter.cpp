@@ -64,6 +64,15 @@ MaterialDesc ConvertMaterial(const tinyobj::material_t& m) {
     desc.normalMap = !m.normal_texname.empty() ? m.normal_texname : m.bump_texname;
     desc.heightMap = m.displacement_texname;
     desc.emissionMap = m.emissive_texname;
+    // Relief options on the height map: `disp -bm <depth> -s <u> <v> <w> map.png`. -bm is the relief depth
+    // in uv units (MTL calls it the bump multiplier), -s the uv tiling (u component; relief needs uniform
+    // tiling). -s always takes three numbers: with fewer the parser takes the file name as the next one.
+    if (!desc.heightMap.empty()) {
+        if (m.displacement_texopt.bump_multiplier != static_cast<tinyobj::real_t>(1.0)) {
+            desc.reliefScale = static_cast<f32>(m.displacement_texopt.bump_multiplier);
+        }
+        desc.uvScale = static_cast<f32>(m.displacement_texopt.scale[0]);
+    }
     return desc;
 }
 

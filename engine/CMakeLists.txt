@@ -17,6 +17,7 @@ add_library(vt_core STATIC
     geometry/PrimitiveShapes.cpp
     asset/FileReader.cpp
     asset/ObjImporter.cpp
+    asset/ImageDecoder.cpp
     asset/AssetDatabase.cpp
     core/Guid.cpp
     core/memory/MemoryStats.cpp
@@ -30,6 +31,7 @@ add_library(vt_core STATIC
     render/ShadowAtlas.cpp
     render/Conemap.cpp
     scene/LightSync.cpp
+    scene/ModelInstance.cpp
 )
 add_library(vt::core ALIAS vt_core)
 
@@ -45,7 +47,7 @@ add_custom_command(
     VERBATIM)
 target_sources(vt_core PRIVATE "${VT_EMBEDDED_SHADERS_CPP}")
 target_include_directories(vt_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(vt_core PUBLIC vt_glm PRIVATE vt_tinyobjloader)
+target_link_libraries(vt_core PUBLIC vt_glm PRIVATE vt_tinyobjloader vt_stb)
 if(NOT EMSCRIPTEN)
     target_link_libraries(vt_core PUBLIC Threads::Threads)
 endif()
@@ -65,7 +67,7 @@ vt_target_warnings(vt_platform)
 
 # vt_gpu: WebGPU backend (web: emdawnwebgpu; native: Dawn, optional).
 if(VT_GPU_ENABLED)
-    add_library(vt_gpu STATIC gpu/GpuContext.cpp gpu/GpuResources.cpp gpu/ShaderCompiler.cpp gpu/GpuScene.cpp gpu/GpuMeshPool.cpp gpu/GpuDrawQueue.cpp gpu/ForwardRenderer.cpp gpu/ShadowRenderer.cpp gpu/ConemapLibrary.cpp gpu/ToneMapper.cpp gpu/SceneRenderer.cpp gpu/HiZPyramid.cpp gpu/LightClusters.cpp)
+    add_library(vt_gpu STATIC gpu/GpuContext.cpp gpu/GpuResources.cpp gpu/ShaderCompiler.cpp gpu/GpuScene.cpp gpu/GpuMeshPool.cpp gpu/GpuDrawQueue.cpp gpu/ForwardRenderer.cpp gpu/ShadowRenderer.cpp gpu/ConemapLibrary.cpp gpu/ToneMapper.cpp gpu/SceneRenderer.cpp gpu/HiZPyramid.cpp gpu/LightClusters.cpp gpu/ModelUploader.cpp)
     add_library(vt::gpu ALIAS vt_gpu)
     target_link_libraries(vt_gpu PUBLIC vt_core)
     if(EMSCRIPTEN)

@@ -28,6 +28,7 @@
 #include "gpu/LightClusters.h"
 #include "gpu/ShadowRenderer.h"
 #include "gpu/ToneMapper.h"
+#include "render/FrameUniforms.h"
 #include "render/MaterialTable.h"
 #include "render/ShadingModel.h"
 #include "render/ShadowAtlas.h"
@@ -47,6 +48,7 @@ struct RenderView {
     glm::vec3 ambient{0.02f};
     f32 exposure = 1.0f;
     glm::vec4 clearColor{0.0f, 0.0f, 0.0f, 1.0f}; // linear HDR background
+    RenderDebugMode debugMode = RenderDebugMode::None; // debug views skip the tone curve
 };
 
 struct SceneRendererSettings {
