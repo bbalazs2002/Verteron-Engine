@@ -6,6 +6,10 @@
     {
       "name": "verteron",
       "asset": "image.tar.gz"
+    },
+    {
+      "name": "verteron-compiler",
+      "asset": "image-compiler.tar.gz"
     }
   ],
   "mainService": "app",
@@ -59,6 +63,19 @@
       "default": "5",
       "validate": "^[1-9][0-9]?$",
       "group": "advanced"
+    },
+    {
+      "name": "COMPILER_SECRET",
+      "description": "Shared token between the app and the compiler service (internal network). Generate it.",
+      "secret": true,
+      "required": true,
+      "generate": {
+        "bytes": 32
+      },
+      "minLength": 32,
+      "validate": "^[A-Za-z0-9_-]{32,}$",
+      "rotationWarning": "Both services restart with the new token; builds running at that moment fail and can be repeated.",
+      "group": "advanced"
     }
   ],
   "volumes": [
@@ -66,6 +83,12 @@
       "name": "blobs",
       "description": "Project files and saves (content-addressed)",
       "mountPath": "/data/blobs"
+    },
+    {
+      "name": "compile_cache",
+      "description": "Compiled object files of game code builds (a cache: rebuilt when missing)",
+      "mountPath": "/cache",
+      "backup": false
     }
   ],
   "proxy": {
@@ -75,7 +98,15 @@
   "postInstall": [
     "Apache: create the subdomain's VirtualHost :443 (certificate included) with the block above, then apache2ctl configtest && systemctl reload apache2.",
     "Check: https://<subdomain>/healthz answers status ok and the installed version.",
+    "Game code builds run in the optional 'compiler' service (about 3 GB image, up to 1.5 GB RAM while compiling). Without it the editor works; game code then comes from the SDK (build/game.wasm in the project). Stop it with: installer service verteron compiler stop",
     "Open https://<subdomain>/, create the first account, then set VERTERON_REGISTRATION=closed if the server is private."
   ],
-  "keep": 3
+  "keep": 3,
+  "services": {
+    "compiler": {
+      "health": "docker",
+      "timeoutSeconds": 120,
+      "optional": true
+    }
+  }
 }

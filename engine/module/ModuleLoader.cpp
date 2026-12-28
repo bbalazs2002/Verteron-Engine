@@ -16,21 +16,10 @@ namespace vt {
 
 namespace {
 
-// C/C++ runtime functions a module may import; the JS glue provides each of them (bound to the
-// module's own heap where memory is involved).
-// Math functions without a WebAssembly instruction come from JavaScript's Math (f32 versions round).
+// C/C++ runtime functions a module may import (sdk/module-imports.txt, generated into a list of string
+// literals at configure time); the JS glue provides each of them.
 constexpr std::string_view kAllowedFunctions[] = {
-    "malloc", "free", "calloc", "realloc", "aligned_alloc", "posix_memalign",
-    "_Znwm", "_Znam", "_ZnwmSt11align_val_t", "_ZnamSt11align_val_t",
-    "_ZdlPv", "_ZdlPvm", "_ZdaPv", "_ZdaPvm",
-    "_ZdlPvSt11align_val_t", "_ZdlPvmSt11align_val_t", "_ZdaPvSt11align_val_t", "_ZdaPvmSt11align_val_t",
-    "__cxa_atexit", "atexit", "__cxa_pure_virtual", "abort", "__assert_fail",
-    "_ZNSt3__122__libcpp_verbose_abortEPKcz",
-    "memcpy", "memmove", "memset", "memcmp", "strlen",
-    "sinf", "cosf", "tanf", "asinf", "acosf", "atanf", "atan2f", "sinhf", "coshf", "tanhf",
-    "expf", "exp2f", "logf", "log2f", "log10f", "powf", "fmodf", "roundf", "cbrtf", "hypotf", "lroundf",
-    "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh",
-    "exp", "exp2", "log", "log2", "log10", "pow", "fmod", "round", "cbrt", "hypot", "lround",
+#include "module/AllowedImports.inc"
 };
 
 constexpr std::array<std::string_view, 5> kAllowedGlobals = {
@@ -185,10 +174,11 @@ EM_JS(int, vt_js_module_instantiate,
                       return 0;
                   },
                   strlen: (p) => { let n = 0; while (HEAPU8[p + n]) ++n; return n; },
-                  _ZNSt3__122__libcpp_verbose_abortEPKcz: (format) => {
-                      throw new Error('user module aborted: ' + UTF8ToString(format));
-                  },
               };
+              // libc++'s abort with a message, in both ABI namespaces (std::__1, std::__2).
+              const verboseAbort = (format) => { throw new Error('user module aborted: ' + UTF8ToString(format)); };
+              env._ZNSt3__122__libcpp_verbose_abortEPKcz = verboseAbort;
+              env._ZNSt3__222__libcpp_verbose_abortEPKcz = verboseAbort;
               // Math: the f32 versions return doubles that the module rounds to f32.
               const unary = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'exp', 'log',
                              'log2', 'log10', 'cbrt'];

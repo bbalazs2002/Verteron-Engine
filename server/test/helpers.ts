@@ -18,6 +18,7 @@ import { createMemoryStore } from "../src/repositories/memory.js";
 import type { Store } from "../src/repositories/store.js";
 import { BlobService } from "../src/services/blobService.js";
 import { ProjectService } from "../src/services/projectService.js";
+import { BuildService, type GameCompilerClient } from "../src/services/buildService.js";
 import { SaveService } from "../src/services/saveService.js";
 import { BlobStore } from "../src/storage/blobStore.js";
 
@@ -31,7 +32,7 @@ export interface TestApp {
     close(): Promise<void>;
 }
 
-export async function createTestApp(overrides: Partial<Config> = {}, store: Store = createMemoryStore()): Promise<TestApp> {
+export async function createTestApp(overrides: Partial<Config> = {}, store: Store = createMemoryStore(), compiler: GameCompilerClient | null = null): Promise<TestApp> {
     const dir = await mkdtemp(path.join(tmpdir(), "verteron-test-"));
     const config = loadConfig({
         databaseUrl: null,
@@ -53,7 +54,8 @@ export async function createTestApp(overrides: Partial<Config> = {}, store: Stor
     const projects = new ProjectService(store, config.version);
     const blobs = new BlobService(store, files);
     const saves = new SaveService(store, projects, blobs, config.manualSaveLimit);
-    const ctx: AppContext = { config, store, auth, password, sessions, projects, saves, blobs, ready: async () => true };
+    const builds = new BuildService(projects, compiler);
+    const ctx: AppContext = { config, store, auth, password, sessions, projects, saves, blobs, builds, ready: async () => true };
     const app = await buildApp(ctx);
     return {
         app,
@@ -61,6 +63,7 @@ export async function createTestApp(overrides: Partial<Config> = {}, store: Stor
         files,
         dir,
         close: async () => {
+            builds.stop();
             await app.close();
             await store.close();
             await rm(dir, { recursive: true, force: true });

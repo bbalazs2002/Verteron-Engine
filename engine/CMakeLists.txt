@@ -97,6 +97,23 @@ add_library(vt_module STATIC
 add_library(vt::module ALIAS vt_module)
 target_link_libraries(vt_module PUBLIC vt_core)
 target_include_directories(vt_module PUBLIC ${PROJECT_SOURCE_DIR}/sdk/include)
+# The import allowlist is shared with the compiler service: generate the loader's list from the same file.
+set(VT_MODULE_IMPORTS_FILE ${PROJECT_SOURCE_DIR}/sdk/module-imports.txt)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VT_MODULE_IMPORTS_FILE})
+file(STRINGS ${VT_MODULE_IMPORTS_FILE} _vt_import_lines)
+set(_vt_imports_inc "// Generated from sdk/module-imports.txt: do not edit.\n")
+foreach(_line IN LISTS _vt_import_lines)
+    string(STRIP "${_line}" _line)
+    if(_line STREQUAL "" OR _line MATCHES "^#")
+        continue()
+    endif()
+    if(NOT _line MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
+        message(FATAL_ERROR "sdk/module-imports.txt: not a symbol name: '${_line}'")
+    endif()
+    string(APPEND _vt_imports_inc "\"${_line}\",\n")
+endforeach()
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/module/AllowedImports.inc CONTENT "${_vt_imports_inc}")
+target_include_directories(vt_module PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 if(EMSCRIPTEN)
     # The loader grows the function table and uses these runtime helpers from its EM_JS glue.
     target_link_options(vt_module PUBLIC

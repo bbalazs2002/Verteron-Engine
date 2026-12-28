@@ -47,6 +47,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M2 — GPU scene and renderer | done (2026-12-28, verified by the CI render check) |
 | M3 — Editor | done (2026-12-28, CI self-test) |
 | M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
+| M5 — Game code (SDK, hot reload, compiler service) | implemented (2026-12-28); the in-browser build flow needs a manual check (see below) |
 
 ### M1 checklist
 
@@ -217,6 +218,41 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - [x] Web editor `build/web-release/editor` with loading screen; CI runs the scripted self-test
       (`?selftest=1`, includes GPU picking) and uploads `editor.png` (artifact `verteron-editor-web`)
 
+### M5 checklist — Game code
+
+- [x] Module ABI 2 (`sdk/include/verteron/abi.h`): host callbacks for components, systems, queries,
+      entities, keyboard; runtime component types (`ComponentRegistry::RegisterRuntime`) with field
+      descriptions for the editor and the scene file.
+- [x] SDK header `sdk/include/verteron/sdk.h` (header-only): math, `String<N>`, engine components,
+      `VT_COMPONENT`/`VT_FIELD`, `Query`, `SystemContext`, `Registry`, `VT_GAME_MODULE`, `vt::Log`.
+- [x] Engine `vt_script`: `ScriptHost` (host callbacks over the World, deferred structural changes, phases
+      Start/Update/LateUpdate), `GameCode` (load, hot reload with state transfer by field name, fallback to
+      the previous module, trap-safe system calls).
+- [x] Import allowlist in one file, `sdk/module-imports.txt` (generated into the loader, read by the
+      compiler); both libc++ ABI namespaces of `__libcpp_verbose_abort`.
+- [x] Scenes keep components of game code that is not loaded (`PendingComponent`) and save them back.
+- [x] Editor: `GameCodeController` (module before the scene, Play → Start/Update, keys, hot reload on
+      `build/game.wasm`, stops Play and clears undo for a reload, debounced build on `src/` changes),
+      File > Build game code (Ctrl+B), Build on save toggle, build/game state in the status bar, build
+      diagnostics in the Output Log, starter `src/game.cpp` for new projects (`sdk/templates/game.cpp`).
+- [x] App service: `BuildService` (in memory, one waiting build per project, long-poll, 10 min result),
+      `POST /api/projects/:id/builds`, `GET /api/builds/:id[?state=]`, `GET /api/builds/:id/module`;
+      browser `GameBuilder` writes `build/game.wasm` and emits `files_changed`.
+- [x] Compiler service (`server/src/compiler`, `server/Dockerfile.compiler`, pinned emsdk + Node): source
+      policy (tokens, no computed/absolute includes, no asm/EM_JS/custom imports/TLS/token pasting),
+      `-nostdinc` with em++'s own include list, per-file object cache (LRU), import check with C++ names
+      and hints, one job at a time, internal network only, Bearer token.
+- [x] Deployment: `deploy.json` with two images and the optional `compiler` service, `compile_cache`
+      volume (no backup), `COMPILER_SECRET` (generated); validated with the Installer's parser, volume and
+      image checks and compose review (only the resource-limit notices).
+- [x] CI: Node/Emscripten pin checks for both Dockerfiles, the real em++ compiler test in the web job, a
+      `compiler-image` job (build + `deploy/compiler-smoke.sh`); the release ships `image-compiler.tar.gz`.
+- [ ] Manual browser check: new project → starter code → build → Play; edit `src/game.cpp` in Monaco or
+      a local folder → automatic build → hot reload keeps the state.
+- Limitations (documented in Architecture 11.1/11.5): game code is freestanding C++20 plus the
+  header-only part of the standard library; modules run on the main thread only and compile
+  synchronously; the SDK's local build tool (`vt` CLI, CMake package) is still to do.
+
 ### M4 checklist — Server and persistence
 
 - [x] Engine: `SceneSerializer` (JSON `verteron.scene` v1, reflection-driven, file-local entity ids,
@@ -385,6 +421,19 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   the screen size (short side < 900 CSS px: 100 %, < 1200: 115 %, < 1600: 130 %, else 150 %), manual in
   Edit > Settings (75–200 %) or with Ctrl+= / Ctrl+- / Ctrl+0, saved per user (`InterfaceScale`).
 
+### 2026-12-28 — Session 4 (M5)
+
+- Game code end to end: ABI 2 + SDK, `ScriptHost`/`GameCode` (web tests with real modules: load, Start
+  spawns, Update moves, hot reload v1 → v2 keeps state, a trap is reported, a failed reload keeps the
+  previous module), editor integration, app-service builds, compiler service.
+- Finding: libc++ cannot be linked into a side module (weak definitions always become imports in
+  Emscripten's dynamic linking, even with `-Bsymbolic` or `--whole-archive`), so game code uses the
+  header-only part of the standard library; the compiler names the offending C++ function.
+- Finding: Emscripten 7 uses the libc++ ABI namespace `std::__2`.
+- The Installer passes env values only through `.env.production`, so the compiler service reads the same
+  file; it drops `DATABASE_URL` at start, has no database network, and its child processes get a minimal
+  environment.
+
 ### Releases
 
 - Push a tag `vX.Y.Z` (after `CMakeLists.txt` `project(VERSION)` and `server/package.json` `version` were
@@ -400,7 +449,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 1. Browser check procedure: `python3 tools/serve.py build/web-release/runtime --port 8080` on the server; on
    the workstation `ssh -p 917 -l <user> -i <key> -N -L 8080:127.0.0.1:8080 <server>` (password login is
    disabled), then open http://127.0.0.1:8080/. Automate later with headless Chromium.
-2. M4 manual browser check (see the checklist), then M5 — game code (SDK, compiler service, module loader).
+2. M4 and M5 manual browser checks (see the checklists), then M6 — export and runtime packaging; the
+   SDK's local build tool (`vt new/build`, CMake package, `sdk-v*` release).
 3. Editor follow-ups: Profiler/WGSL Preview/Upload Manager panels; dropzone target areas drawn by ImGui
    (today an HTML overlay); upload pause/cancel UI.
-4. Module loader follow-ups belong to M5 (see the M1 checklist).
+4. Module loader follow-ups: per-thread instantiation, asynchronous compilation (Architecture 11.5).

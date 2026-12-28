@@ -16,6 +16,8 @@ import { createMemoryStore } from "./repositories/memory.js";
 import { createPool, createPostgresStore } from "./repositories/postgres.js";
 import type { Store } from "./repositories/store.js";
 import { BlobService } from "./services/blobService.js";
+import { BuildService } from "./services/buildService.js";
+import { HttpCompilerClient } from "./services/compilerClient.js";
 import { Maintenance } from "./services/maintenance.js";
 import { ProjectService } from "./services/projectService.js";
 import { SaveService } from "./services/saveService.js";
@@ -67,7 +69,10 @@ export async function createContext(config: Config, log: (m: string) => void): P
     const projects = new ProjectService(store, config.version);
     const blobs = new BlobService(store, files);
     const saves = new SaveService(store, projects, blobs, config.manualSaveLimit);
-    return { ctx: { config, store, auth, password, sessions, projects, saves, blobs, ready }, files };
+    const compiler = config.compilerUrl ? new HttpCompilerClient(config.compilerUrl, config.compilerSecret) : null;
+    const builds = new BuildService(projects, compiler);
+    log(compiler ? `game code builds through ${config.compilerUrl}` : "no compiler service (COMPILER_URL): game code builds are unavailable");
+    return { ctx: { config, store, auth, password, sessions, projects, saves, blobs, builds, ready }, files };
 }
 
 async function main(): Promise<void> {
@@ -84,6 +89,7 @@ async function main(): Promise<void> {
         stopping = true;
         log(`${signal}: shutting down`);
         maintenance.stop();
+        ctx.builds.stop();
         await app.close();
         await ctx.store.close();
         process.exit(0);

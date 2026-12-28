@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <gtest/gtest.h>
 
 #include <glm/gtc/quaternion.hpp>
@@ -551,6 +552,18 @@ TEST(ProjectSession, EventsBecomeEffectsAndState) {
         dirtyMessages += request.Find("type")->AsString() == "dirty" ? 1 : 0;
     }
     EXPECT_EQ(dirtyMessages, 2u);
+}
+
+TEST(GameCodeController, WritesStarterCodeOnlyIntoProjectsWithoutSources) {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / ("vt_starter_" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()));
+    fs::remove_all(root);
+    fs::create_directories(root);
+    EXPECT_NE(GameCodeController::StarterCode().find("VT_GAME_MODULE"), std::string_view::npos);
+    EXPECT_EQ(GameCodeController::WriteStarterCode(root.string()), "src/game.cpp");
+    EXPECT_TRUE(fs::exists(root / "src" / "game.cpp"));
+    EXPECT_EQ(GameCodeController::WriteStarterCode(root.string()), ""); // already has game code
+    fs::remove_all(root);
 }
 
 TEST(ProjectSession, BuildRequestsAndResults) {

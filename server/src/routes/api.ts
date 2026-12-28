@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import type { ProjectSave } from "../domain.js";
 import type { AppContext } from "../http/context.js";
+import { buildJson } from "../services/buildService.js";
 import { HttpError, badRequest } from "../services/errors.js";
 import { LIMITS } from "../services/limits.js";
 
@@ -87,6 +88,23 @@ export async function apiRoutes(app: FastifyInstance, ctx: AppContext): Promise<
     app.delete("/projects/:id", async (request, reply) => {
         await ctx.projects.delete(userOf(request), (request.params as Params)["id"]!);
         return reply.status(204).send();
+    });
+
+    // --- Game code builds ---------------------------------------------------------------------------------
+
+    app.post("/projects/:id/builds", { bodyLimit: 2 * 1024 * 1024 }, async (request, reply) => {
+        const build = await ctx.builds.request(userOf(request), (request.params as Params)["id"]!, request.body);
+        return reply.status(202).send(buildJson(build));
+    });
+    // ?state=<the state the client knows>: answers when it changes, or after ~25 s (long-poll).
+    app.get("/builds/:buildId", async (request) => {
+        const query = request.query as Record<string, string | undefined>;
+        const build = await ctx.builds.wait(userOf(request), (request.params as Params)["buildId"]!, query["state"], 25_000);
+        return buildJson(build);
+    });
+    app.get("/builds/:buildId/module", async (request, reply) => {
+        const module = ctx.builds.module(userOf(request), (request.params as Params)["buildId"]!);
+        return reply.header("content-type", "application/wasm").header("cache-control", "no-store").send(module);
     });
 
     // --- Saves -------------------------------------------------------------------------------------------

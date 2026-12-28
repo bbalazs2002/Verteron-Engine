@@ -1,6 +1,10 @@
 # Run by the Installer (https://github.com/bbalazs2002/Installer): it sets APP_VERSION, PORT and
-# DB_NETWORK in shared/compose.env and links .env.production next to this file. No build here: the image
-# comes with the release.
+# DB_NETWORK in shared/compose.env and links .env.production next to this file. Nothing is compiled here: the images
+# come with the release.
+#
+# app: the web service (editor, accounts, projects, saves); the only service on the database network.
+# compiler: game code builds (optional service). It sits only on the internal `builder` network, which has
+# no route outside: no database, no internet, reachable only by the app (Bearer token COMPILER_SECRET).
 services:
   app:
     image: verteron:${APP_VERSION}
@@ -8,16 +12,39 @@ services:
     environment:
       PORT: "${PORT}"
       VERTERON_VERSION: "${APP_VERSION}"
+      COMPILER_URL: "http://compiler:2581"
     ports:
       - "127.0.0.1:${PORT}:${PORT}"
     volumes:
       - blobs:/data/blobs
-    networks: [db]
+    networks: [db, builder]
     restart: unless-stopped
     stop_grace_period: 20s
+  compiler:
+    image: verteron-compiler:${APP_VERSION}
+    env_file: .env.production
+    environment:
+      PORT: "2581"
+      VERTERON_VERSION: "${APP_VERSION}"
+    volumes:
+      - compile_cache:/cache
+    networks: [builder]
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    cpus: 1.5
+    pids_limit: 256
+    restart: unless-stopped
+    stop_grace_period: 10s
 volumes:
   blobs:
+  compile_cache:
 networks:
   db:
     external: true
     name: "${DB_NETWORK}"
+  builder:
+    internal: true

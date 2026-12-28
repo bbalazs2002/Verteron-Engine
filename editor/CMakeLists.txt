@@ -8,6 +8,17 @@ add_library(vt_editor_core STATIC ${VT_EDITOR_CORE_SOURCES})
 target_include_directories(vt_editor_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(vt_editor_core PUBLIC vt_core vt_script vt_platform vt_imgui)
 vt_target_warnings(vt_editor_core)
+# The starter game code of new projects (sdk/templates/game.cpp, shared with the SDK's `vt new`).
+set(VT_GAME_TEMPLATE ${PROJECT_SOURCE_DIR}/sdk/templates/game.cpp)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VT_GAME_TEMPLATE})
+file(READ ${VT_GAME_TEMPLATE} VT_GAME_TEMPLATE_TEXT)
+if(VT_GAME_TEMPLATE_TEXT MATCHES "\\)vt_template\"")
+    message(FATAL_ERROR "sdk/templates/game.cpp must not contain the raw string terminator )vt_template\"")
+endif()
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/core/GameTemplate.inc
+     CONTENT "// Generated from sdk/templates/game.cpp: do not edit.\nR\"vt_template(${VT_GAME_TEMPLATE_TEXT})vt_template\"\n"
+     @ONLY)
+target_include_directories(vt_editor_core PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 if(EMSCRIPTEN)
     add_executable(verteron_editor app/main.cpp app/EditorApp.cpp app/ViewportRenderer.cpp app/ProjectAssets.cpp

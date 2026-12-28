@@ -1,0 +1,87 @@
+# Functions a game module may import from the engine (module "env"). One symbol per line.
+# Single source of truth: the engine's module loader (generated header) and the compiler service's
+# import check both read this file. The engine provides each of them, bound to the module's own heap
+# where memory is involved; math functions without a WebAssembly instruction come from JavaScript's Math.
+# Adding a name here also needs its implementation in engine/module/ModuleLoader.cpp.
+
+# Memory
+malloc
+free
+calloc
+realloc
+aligned_alloc
+posix_memalign
+_Znwm
+_Znam
+_ZnwmSt11align_val_t
+_ZnamSt11align_val_t
+_ZdlPv
+_ZdlPvm
+_ZdaPv
+_ZdaPvm
+_ZdlPvSt11align_val_t
+_ZdlPvmSt11align_val_t
+_ZdaPvSt11align_val_t
+_ZdaPvmSt11align_val_t
+
+# Runtime
+__cxa_atexit
+atexit
+__cxa_pure_virtual
+abort
+__assert_fail
+_ZNSt3__122__libcpp_verbose_abortEPKcz
+_ZNSt3__222__libcpp_verbose_abortEPKcz
+
+# Strings
+memcpy
+memmove
+memset
+memcmp
+strlen
+
+# Math (float)
+sinf
+cosf
+tanf
+asinf
+acosf
+atanf
+atan2f
+sinhf
+coshf
+tanhf
+expf
+exp2f
+logf
+log2f
+log10f
+powf
+fmodf
+roundf
+cbrtf
+hypotf
+lroundf
+
+# Math (double)
+sin
+cos
+tan
+asin
+acos
+atan
+atan2
+sinh
+cosh
+tanh
+exp
+exp2
+log
+log2
+log10
+pow
+fmod
+round
+cbrt
+hypot
+lround

@@ -1,6 +1,8 @@
 #include "core/GameCodeController.h"
 
 #include <algorithm>
+#include <filesystem>
+#include <system_error>
 
 #include "asset/FileReader.h"
 #include "core/Format.h"
@@ -90,6 +92,34 @@ void GameCodeController::OnFilesChanged(const std::string& root, const std::vect
     if (sourcesChanged && m_autoBuild) {
         m_buildAt = now + kBuildDebounceSeconds;
     }
+}
+
+std::string_view GameCodeController::StarterCode() {
+    static constexpr std::string_view kTemplate =
+#include "core/GameTemplate.inc"
+        ;
+    return kTemplate;
+}
+
+std::string GameCodeController::WriteStarterCode(const std::string& root) {
+    namespace fs = std::filesystem;
+    std::error_code error;
+    const fs::path sources = fs::path(root) / "src";
+    if (fs::exists(sources, error)) {
+        for (const fs::directory_entry& entry : fs::recursive_directory_iterator(sources, error)) {
+            if (entry.is_regular_file(error) && IsSourcePath("src/" + entry.path().filename().string())) {
+                return {}; // the project has game code
+            }
+        }
+    }
+    const std::string path = std::string(kGameSourceDir) + "game.cpp";
+    NativeFileWriter writer;
+    fs::create_directories(sources, error);
+    if (!writer.WriteText(root + "/" + path, StarterCode())) {
+        VT_LOG_WARN("game: could not write the starter code {}", path);
+        return {};
+    }
+    return path;
 }
 
 bool GameCodeController::TakeBuildRequest(f64 now) {

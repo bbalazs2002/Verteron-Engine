@@ -228,6 +228,12 @@ void EditorApp::LoadProject() {
         LoadDemoScene();
         m_context->SetStatus("New project: starter scene loaded");
         m_savedRevision = ~0ull; // unsaved until the first save
+        const std::string starter = GameCodeController::WriteStarterCode(kProjectRoot);
+        if (!starter.empty()) {
+            m_project->FilesWritten({starter}); // mirrored to a connected folder; saved with the project
+            ++m_fileChanges;
+            m_project->Build();
+        }
     } else {
         MarkProjectSaved();
     }

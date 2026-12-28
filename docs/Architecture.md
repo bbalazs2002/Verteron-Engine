@@ -752,6 +752,9 @@ batch-elt rajzolás saját passban, egér/érintés/gamepad navigáció, C++ API
 
 ### 11.1 SDK homlokzat
 
+Egyetlen header (`sdk/include/verteron/sdk.h`, a modul ABI-ja a `verteron/abi.h`-ban). A valós API
+(M5) — a lekérdezés a `SystemContext`-en át megy, nem a rendszer paraméterlistáján:
+
 ```cpp
 #include <verteron/sdk.h>
 
@@ -761,9 +764,9 @@ struct Spin {
 };
 VT_COMPONENT(Spin, 1 /*version*/, VT_FIELD(speed, vt::Range(0.f, 10.f)));
 
-static void SpinSystem(vt::SystemContext& ctx, vt::Query<vt::LocalTransform&, const Spin&> q) {
+static void SpinSystem(vt::SystemContext& ctx) {
     const float dt = ctx.DeltaTime();
-    q.Each([dt](vt::LocalTransform& t, const Spin& s) {
+    ctx.Each<vt::LocalTransform, const Spin>([dt](vt::LocalTransform& t, const Spin& s) {
         t.Rotate(vt::vec3{0, 1, 0}, s.speed * dt);
     });
 }
@@ -774,18 +777,71 @@ VT_GAME_MODULE(registry) {
 }
 ```
 
+- Fázisok: `Start` (Play indításakor egyszer), `Update`, `LateUpdate`. A `const T` a lekérdezésben csak
+  olvasást jelent.
+- A `SystemContext` entitást hoz létre/töröl, komponenst ad/vesz el (a szerkezeti műveletek a rendszer
+  után, késleltetve hajtódnak végre), billentyűt kérdez le (`KeyDown`), naplóz (`vt::Log`).
+- A mezők leírása (`VT_FIELD` + `Range`/`Hidden`/`ReadOnly`/`Color`/`EnumNames`) a szerkesztő Details
+  paneljét és a jelenetfájl mentését is adja; a motor futásidejű komponenstípusként regisztrálja
+  (`ComponentRegistry::RegisterRuntime`).
+- A játékkód **szabadon álló C++20 + a szabványkönyvtár csak headerből álló része** (`<vector>`,
+  `<array>`, `<algorithm>`, `<functional>`, `<optional>`, `<span>`, `<cmath>` …). Ami a libc++ lefordított
+  könyvtárában él (`std::string`, `std::to_string`, `std::unordered_map`, iostream, beépített típusok
+  `std::sort`-ja alapértelmezett összehasonlítással), az nem érhető el: oldalmodulban a gyenge
+  szimbólumok mindig importként oldódnak fel, a libc++ ezért nem linkelhető bele. A fordító ezt a
+  függvény C++ nevével és tanáccsal jelzi (pl. `vt::String<N>`, lambda-összehasonlító).
+- Engedélyezett importok: egyetlen forrás, `sdk/module-imports.txt`; ebből generálódik a betöltő listája,
+  és ezt olvassa a fordítószolgáltatás importellenőrzése is.
+
 ### 11.2 Fordítási módok
 
 | | Szerkesztő | Export |
 |---|---|---|
-| Kimenet | áthelyezhető (relocatable) WASM modul | `game.wasm` (motor + játék), LTO, `wasm-opt` |
+| Kimenet | áthelyezhető (relocatable) WASM modul (`build/game.wasm` a projektben) | `game.wasm` (motor + játék), LTO, `wasm-opt` |
 | Betöltés | **saját modulbetöltő** (11.4) | `runtime` |
-| Fordítás | szerver (`compiler`) vagy helyben (`vt build`) | szerver vagy helyben (`vt export`) |
+| Fordítás | szerver (`compiler` szolgáltatás) vagy helyben (SDK) | szerver vagy helyben (`vt export`) |
 
-### 11.3 Fordítási folyamat a kliens szemszögéből
+### 11.3 Fordítási folyamat
 
-A fájl mentése → `FileSystemObserver` (vagy polling) → a változott fájlok feltöltése → hot build kérése →
-a `compiler` lefordítja → SSE értesítés → a modul letöltése → hot reload.
+```mermaid
+sequenceDiagram
+    autonumber
+    participant E as Editor (WASM)
+    participant B as Bridge (page JS)
+    participant A as App service
+    participant C as Compiler service
+
+    E->>B: build (Ctrl+B, or a saved src/ file after 0.8 s)
+    B->>A: POST /api/projects/:id/builds {files: src/**}
+    A-->>B: 202 {id, state: queued}
+    A->>C: POST /compile (internal network, Bearer token)
+    C->>C: source policy, em++ per file (object cache), link, import check
+    C-->>A: {ok, log, diagnostics, module}
+    B->>A: GET /api/builds/:id?state=... (long-poll)
+    A-->>B: {state: succeeded | failed, diagnostics}
+    B->>A: GET /api/builds/:id/module
+    B->>B: write /project/build/game.wasm
+    B-->>E: build event, then files_changed [build/game.wasm]
+    E->>E: GameCodeController: stop Play, hot reload with state transfer (11.5)
+```
+
+- **App szolgáltatás** (`BuildService`): a buildek memóriában élnek (egy app konténer; újraindításkor a
+  szerkesztő újrakéri). Projektenként legfeljebb egy várakozó build: egy újabb kérés a várakozó forrásait
+  cseréli, így egymás utáni mentések egyetlen fordítást indítanak. Az eredmény 10 percig tölthető le.
+- **Fordítószolgáltatás** (`verteron-compiler` image, opcionális szolgáltatás): csak a belső `builder`
+  hálózaton van (nincs adatbázis, nincs internet), közös tokennel (`COMPILER_SECRET`). Egyszerre egy
+  feladat; csak olvasható gyökér-fájlrendszer, `/tmp` tmpfs, memória- és folyamatkorlát.
+- **Forrásszabályzat** (`server/src/compiler/sourcePolicy.ts`): fájlnevek (`src/**/*.cpp|h…`), méretek,
+  majd tokenszintű vizsgálat (kommentek és sztringliterálok nélkül, sorfolytatások összevonva): tiltott a
+  makróval számolt vagy abszolút/`..` include, a platform-headerek (Emscripten, WASI, POSIX I/O,
+  szálak), `#embed`, `#include_next`, `#line`, `#pragma` (csak `once`), `_Pragma`, `__has_include`,
+  inline assembly, `EM_JS`/`EM_ASM`, egyedi import/export nevek, `thread_local`, a függvénytábla
+  builtinjei és a tokenösszefűzés (`##`, mert abból bármelyik tiltott azonosító összerakható).
+- **Fordítás:** rögzített kapcsolók, `-nostdinc -nostdinc++`, a rendszer-include könyvtárakat az em++
+  saját keresési listájából adjuk vissza; a gyermekfolyamatok minimális környezetet kapnak; fájlonkénti
+  időkorlát; tartalom szerinti objektum-gyorsítótár (`compile_cache` kötet, LRU, 512 MB).
+- Szerver nélkül (nincs `COMPILER_URL`): a build állapota `unavailable`, a modul az SDK-val helyben is
+  fordítható, és `build/game.wasm`-ként a projektbe tehető (helyi mappán át is).
 
 ### 11.4 Saját modulbetöltő (szivárgásmentes hot reload)
 
@@ -852,15 +908,32 @@ A prototípus (`engine/module/`) működik; a tesztek WebAssembly alatt futnak (
 - **Hibatűrés:** a modul exportjait JS-burkoló hívja `try/catch`-csel, így egy trap (pl. `unreachable`)
   hibaként érkezik vissza, és nem viszi le a motort.
 - **Motor-API:** a `VtModuleHost` függvénymutatóin át, közvetlen `call_indirect`-tel (JS nélkül).
-- **Még hátravan (M5):** szálankénti példányosítás (a táblák szálanként külön léteznek; addig a modul csak a
-  fő szálon fut), aszinkron fordítás (`WebAssembly.compile`; a Chromium a fő szálon a nagy modulok szinkron
-  fordítását korlátozza), a libc++ által igényelt további importok, valamint a komponens- és
-  rendszerregisztráció ellenőrzése kirakáskor.
+- **M5-ben elkészült:** a komponens- és rendszerregisztráció kezelése kirakáskor (11.5), a libc++
+  importkérdése (11.1). **Később:** szálankénti példányosítás (a táblák szálanként külön léteznek; addig a
+  modul csak a fő szálon fut) és aszinkron fordítás (11.5, korlátok).
 
 ### 11.5 Hot reload
 
 Szimuláció szüneteltetése → a felhasználói komponensek szerializálása (reflexió) → kirakás (11.4) →
 betöltés → visszatöltés mezőnév alapján, migrációval → folytatás. Hiba esetén a régi modul marad.
+
+Megvalósítás (M5, `engine/script/GameCode`, `editor/core/GameCodeController`):
+
+- Az új modult előbb példányosítjuk; a régi komponensek állapotát nyers bájtként és a típusleírás
+  másolataként mentjük; a régi regisztrációkat töröljük, a régi modult kirakjuk, az újat regisztráljuk,
+  majd az állapotot mezőnév szerint visszatöltjük (azonos típus és méret; sztringek a rövidebb méretig).
+  Az új mezők az alapértéküket kapják. Ha az új modul regisztrációja hibás, a régi bájtokat töltjük be
+  újra, és visszaállítjuk az állapotukat.
+- Play módban a szerkesztő előbb leállítja a Play-t (a Play-pillanatkép a régi komponensazonosítókat
+  tartalmazza), az újratöltés után pedig törli a visszavonási előzményeket (ugyanezért).
+- A rendszerek hívása trap-biztos trambulinon át megy; egy trap leállítja a játékkódot, és a hibát a
+  napló meg az állapotsor mutatja.
+- A betöltetlen játékkód komponensei a jelenetfájlban megmaradnak (`PendingComponent`): változatlanul
+  visszamentjük őket, és a típus regisztrálásakor hozzáadjuk az entitásokhoz. A szerkesztő ezért a
+  projekt megnyitásakor a modult a jelenet előtt tölti be.
+- **Korlátok (később):** a modul csak a fő szálon fut (szálankénti példányosítás nincs), a fordítás
+  szinkron (`new WebAssembly.Module`); kis játékmodulnál ez nem gond, nagynál a Chromium korlátja miatt
+  aszinkronra kell váltani.
 
 ---
 

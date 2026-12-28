@@ -2,8 +2,8 @@ name: Release
 
 # Pushing a tag vX.Y.Z[-pre] builds the web editor and the app service image and publishes a GitHub
 # release with the assets of the Installer's release contract (https://github.com/bbalazs2002/Installer,
-# docs/release-contract.md): deploy.json, docker-compose.deploy.yml, image.tar.gz, migrations.txt and
-# SHA256SUMS. The tag, server/package.json and the CMake project version must agree.
+# docs/release-contract.md): deploy.json, docker-compose.deploy.yml, image.tar.gz (app service),
+# image-compiler.tar.gz (compiler service), migrations.txt and SHA256SUMS. The tag, server/package.json and the CMake project version must agree.
 
 on:
   push:
@@ -50,6 +50,13 @@ jobs:
         run: |
           docker build -f server/Dockerfile -t "verteron:${{ steps.version.outputs.version }}" \
             --build-arg VERSION="${{ steps.version.outputs.version }}" .
+      - name: Build the compiler image
+        run: |
+          docker build -f server/Dockerfile.compiler -t "verteron-compiler:${{ steps.version.outputs.version }}" \
+            --build-arg VERSION="${{ steps.version.outputs.version }}" .
+          docker image ls verteron-compiler
+      - name: Compiler image smoke test
+        run: deploy/compiler-smoke.sh "verteron-compiler:${{ steps.version.outputs.version }}"
       - name: Start the image (health answers the version)
         run: |
           docker run -d --name verteron-release -p 127.0.0.1:8083:2580 "verteron:${{ steps.version.outputs.version }}"
@@ -64,8 +71,9 @@ jobs:
           cp deploy/deploy.json deploy/docker-compose.deploy.yml dist/
           cp server/migrations/migrations.txt dist/migrations.txt
           docker save "verteron:${{ steps.version.outputs.version }}" | gzip > dist/image.tar.gz
+          docker save "verteron-compiler:${{ steps.version.outputs.version }}" | gzip > dist/image-compiler.tar.gz
           cd dist
-          sha256sum deploy.json docker-compose.deploy.yml image.tar.gz migrations.txt > SHA256SUMS
+          sha256sum deploy.json docker-compose.deploy.yml image.tar.gz image-compiler.tar.gz migrations.txt > SHA256SUMS
           cat SHA256SUMS
           ls -l
       - name: Publish the release
@@ -76,4 +84,5 @@ jobs:
           if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then flags="--prerelease"; fi
           gh release create "$GITHUB_REF_NAME" $flags --verify-tag --title "Verteron $GITHUB_REF_NAME" \
             --notes-file deploy/release-notes.md \
-            dist/deploy.json dist/docker-compose.deploy.yml dist/image.tar.gz dist/migrations.txt dist/SHA256SUMS
+            dist/deploy.json dist/docker-compose.deploy.yml dist/image.tar.gz dist/image-compiler.tar.gz \
+            dist/migrations.txt dist/SHA256SUMS

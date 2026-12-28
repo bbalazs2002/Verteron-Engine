@@ -1,0 +1,43 @@
+#!/bin/sh
+# Smoke test of the compiler service image: start it, compile the starter game through its HTTP API and
+# check that a module comes back, that bad sources are refused and that the token is required.
+# Usage: deploy/compiler-smoke.sh verteron-compiler:<version>
+set -eu
+image="$1"
+name="verteron-compiler-smoke-$$"
+secret="smoke-test-secret-0123456789abcdefghijklmnop"
+cleanup() { docker rm -f "$name" > /dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+docker run -d --name "$name" --read-only --tmpfs /tmp:size=512m,mode=1777 --security-opt no-new-privileges:true \
+    --memory 1536m -e COMPILER_SECRET="$secret" -e DATABASE_URL=postgresql://must-not-be-used "$image" > /dev/null
+for i in $(seq 1 60); do
+    if docker exec "$name" node -e "fetch('http://127.0.0.1:2581/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"; then break; fi
+    sleep 1
+done
+docker exec "$name" node -e "fetch('http://127.0.0.1:2581/healthz').then(r=>r.json()).then(j=>console.log(JSON.stringify(j)))"
+docker exec "$name" sh -c 'command -v tar' > /dev/null # the Installer backs up volumes with the image's tar
+
+docker exec -e SECRET="$secret" "$name" node --input-type=module -e '
+import { readFileSync } from "node:fs";
+const post = (files, token = process.env.SECRET) => fetch("http://127.0.0.1:2581/compile", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + token },
+    body: JSON.stringify({ files }),
+});
+const template = readFileSync("/opt/verteron/sdk/templates/game.cpp", "utf8");
+const started = Date.now();
+const ok = await (await post([{ path: "src/game.cpp", content: template }])).json();
+console.log("starter:", ok.ok, ok.message, (Date.now() - started) + " ms");
+if (!ok.ok || !ok.module) { console.log(ok.log); process.exit(1); }
+const bytes = Buffer.from(ok.module, "base64");
+if (bytes.readUInt32BE(0) !== 0x0061736d) { console.log("not a wasm module"); process.exit(1); }
+const cached = await (await post([{ path: "src/game.cpp", content: template }])).json();
+if (!cached.ok || !/1 cached/.test(cached.message)) { console.log("expected a cache hit:", cached.message); process.exit(1); }
+const bad = await (await post([{ path: "src/game.cpp", content: "#include \"/etc/passwd\"\n" }])).json();
+if (bad.ok || !/only project files/.test(bad.log)) { console.log("bad source accepted:", bad); process.exit(1); }
+const broken = await (await post([{ path: "src/game.cpp", content: template.replace("++count;", "++count") }])).json();
+if (broken.ok || broken.diagnostics[0]?.file !== "src/game.cpp") { console.log("expected a diagnostic in src/game.cpp:", broken); process.exit(1); }
+if ((await post([], "wrong")).status !== 401) { console.log("token not checked"); process.exit(1); }
+console.log("compiler smoke test passed");
+'

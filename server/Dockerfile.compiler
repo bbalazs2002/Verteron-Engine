@@ -1,0 +1,53 @@
+# syntax=docker/dockerfile:1
+# The Verteron compiler service image (game code builds, Architecture 11.6). Build context: the repository
+# root.   docker build -f server/Dockerfile.compiler -t verteron-compiler:<version> --build-arg VERSION=<version> .
+#
+# Pinned exactly: Emscripten (toolchain/emsdk-version, the official image by digest) and Node.js (the same
+# version as server/.node-version, only its binary). CI checks that the pins agree with those files.
+ARG EMSDK_IMAGE=emscripten/emsdk:7.0.5@sha256:b65cf3fb6a6737d45401458342164e1e5a1f20b5917bc4dc6c445bae6a0f10c1
+ARG NODE_IMAGE=node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
+
+FROM ${NODE_IMAGE} AS build
+WORKDIR /src/server
+COPY server/package.json server/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY server/tsconfig.json ./
+COPY server/src ./src
+RUN npx tsc -p tsconfig.json
+
+FROM ${NODE_IMAGE} AS node
+
+FROM ${EMSDK_IMAGE}
+ARG VERSION=0.0.0-dev
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY sdk/include /opt/verteron/sdk/include
+COPY sdk/module-imports.txt /opt/verteron/sdk/module-imports.txt
+COPY sdk/templates /opt/verteron/sdk/templates
+COPY --from=build /src/server/dist/src/compiler /opt/verteron/compiler
+# Fill Emscripten's cache with everything a game module build needs (the side-module runtime libraries),
+# so that at run time the cache is frozen and read-only: compile and link the starter game once.
+RUN set -eux; \
+    work=$(mktemp -d); cd "$work"; \
+    cp /opt/verteron/sdk/templates/game.cpp game.cpp; \
+    em++ -std=c++20 -O2 -sSIDE_MODULE=2 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fvisibility=hidden \
+         -matomics -mbulk-memory -I/opt/verteron/sdk/include -c game.cpp -o game.o; \
+    em++ -O2 -sSIDE_MODULE=2 -Wl,--shared-memory -matomics -mbulk-memory \
+         -sEXPORTED_FUNCTIONS=_vt_module_register,_vt_module_shutdown game.o -o game.wasm; \
+    cd /; rm -rf "$work"; \
+    useradd --system --uid 10001 --home-dir /tmp --shell /usr/sbin/nologin compiler; \
+    mkdir -p /cache; chown compiler:compiler /cache; \
+    node --version
+ENV NODE_ENV=production \
+    PORT=2581 \
+    VERTERON_VERSION=${VERSION} \
+    VERTERON_SDK_DIR=/opt/verteron/sdk \
+    COMPILER_CACHE_DIR=/cache \
+    COMPILER_WORK_DIR=/tmp/verteron-compile \
+    EM_NODE_JS=/usr/local/bin/node
+USER compiler
+WORKDIR /tmp
+VOLUME ["/cache"]
+EXPOSE 2581
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+    CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+CMD ["node", "/opt/verteron/compiler/main.js"]

@@ -23,6 +23,8 @@ export interface Config {
     // the root). Routes stay at "/"; links, redirects, the cookie path and asset URLs carry the prefix.
     base: string;
     authRatePerMinute: number;   // sign-in/registration attempts per client IP
+    compilerUrl: string | null;  // the compiler service (internal network); null: builds are unavailable
+    compilerSecret: string;      // shared token for the compiler service
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -70,6 +72,11 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
         trustProxy: env("VERTERON_TRUST_PROXY", "true") !== "false",
         base: normalizeBase(env("BASE_PATH", "/")),
         authRatePerMinute: intEnv("VERTERON_AUTH_RATE", 10),
+        compilerUrl: process.env["COMPILER_URL"] ? String(process.env["COMPILER_URL"]) : null,
+        compilerSecret: env("COMPILER_SECRET", ""),
     };
+    if (config.compilerUrl !== null && config.compilerSecret.length < 32) {
+        throw new Error("COMPILER_SECRET must have at least 32 characters when COMPILER_URL is set");
+    }
     return { ...config, ...overrides };
 }

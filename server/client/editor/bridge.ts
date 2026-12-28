@@ -4,6 +4,7 @@
 // editor, export) and queues events that the editor polls every frame (editor/app/WebProjectHost.cpp).
 
 import { Api, ApiError } from "./api.js";
+import { GameBuilder } from "./builder.js";
 import { CodeEditor } from "./codeEditor.js";
 import { ProjectSync, saveEvent } from "./sync.js";
 import type { Bootstrap, BridgeEvent, BridgeRequest, EmscriptenModule } from "./types.js";
@@ -31,6 +32,7 @@ function start(boot: Bootstrap): void {
     let sync: ProjectSync | null = null;
     let workspace: Workspace | null = null;
     let code: CodeEditor | null = null;
+    let builder: GameBuilder | null = null;
     let dirty = false;
     let running: Promise<unknown> = Promise.resolve(); // serializes saves and restores
     const queue = <T>(task: () => Promise<T>): Promise<T> => {
@@ -110,6 +112,9 @@ function start(boot: Bootstrap): void {
                 break;
             case "files_written":
                 await workspace?.mirror((request["paths"] as string[]) ?? []);
+                break;
+            case "build":
+                builder?.request();
                 break;
             case "dirty":
                 dirty = request["value"] === true;
@@ -248,6 +253,7 @@ function start(boot: Bootstrap): void {
         sync = new ProjectSync(api, boot, copy, emit);
         workspace = new Workspace(boot.project.id, copy, emit);
         code = new CodeEditor(copy, boot.staticBase, (path) => filesChanged([path], "code"));
+        builder = new GameBuilder(api, boot.project.id, copy, emit, (paths) => filesChanged(paths, "build"));
         (async () => {
             const latest = await sync!.latestSaveId();
             if (latest) {

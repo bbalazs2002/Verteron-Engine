@@ -31,23 +31,46 @@ Without `DATABASE_URL` the service keeps everything in memory (development only)
 | `VERTERON_STORAGE_QUOTA_MB` | `1024` | quota of a new account |
 | `VERTERON_MANUAL_SAVES` | `5` | manual saves per project |
 | `VERTERON_AUTH_RATE` | `10` | sign-in/registration attempts per minute and address |
+| `COMPILER_URL` | – | the compiler service (e.g. `http://compiler:2581`); unset: game code builds answer `unavailable` |
+| `COMPILER_SECRET` | – | shared token with the compiler service (at least 32 characters) |
+
+### Compiler service (`src/compiler/`, image `verteron-compiler`)
+
+Compiles a project's `src/` into a game module (Architecture 11.3). No dependencies but Node and the
+pinned Emscripten image; started as `node /opt/verteron/compiler/main.js`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `2581` | listen port (internal network only) |
+| `COMPILER_SECRET` | – | required, the token the app service sends (`Authorization: Bearer`) |
+| `COMPILER_CACHE_DIR` | `/cache` | object file cache (a volume; LRU) |
+| `COMPILER_CACHE_MB` | `512` | cache size limit |
+| `COMPILER_UNIT_TIMEOUT_S` | `60` | time limit per compiled file |
+| `VERTERON_SDK_DIR` | `/opt/verteron/sdk` | SDK headers and `module-imports.txt` |
+
+Tests: `npm test` runs the source policy tests; the real compile test runs when `EMSDK` points to an
+emsdk (`EMSDK=/opt/emsdk node --test dist/test/compiler.test.js`).
 
 ## Layout
 
 - `src/` server: `http/` (app, security headers, CSRF), `routes/` (pages, editor page, API), `auth/`,
-  `services/` (projects, saves, blobs, uploads, maintenance), `repositories/` (PostgreSQL + memory),
-  `storage/` (blob store), `db/` (migrations).
-- `client/` browser code: `editor/` (bridge, working copy, sync, local folder, Monaco, ZIP), `site.ts`.
+  `services/` (projects, saves, blobs, uploads, builds, maintenance), `repositories/` (PostgreSQL +
+  memory), `storage/` (blob store), `db/` (migrations), `compiler/` (the compiler service).
+- `client/` browser code: `editor/` (bridge, working copy, sync, local folder, Monaco, ZIP, builds), `site.ts`.
 - `views/` EJS pages, `public/css/`, `migrations/`, `scripts/` (bundling, CI session helper).
 
 ## Node.js version
 
-Pinned exactly in three places that CI checks against each other: `.node-version` (CI and local tools),
-`package.json` `engines`, and the `NODE_IMAGE` tag + digest in the `Dockerfile`. Upgrading Node is a
+Pinned exactly in four places that CI checks against each other: `.node-version` (CI and local tools),
+`package.json` `engines`, and the `NODE_IMAGE` tag + digest in `Dockerfile` and `Dockerfile.compiler`.
+The compiler image's Emscripten (`EMSDK_IMAGE`) must match `toolchain/emsdk-version`. Upgrading Node is a
 separate maintenance task: change all three (and `@types/node`), then run the full CI.
 
 ## Image and deployment
 
 `docker build -f server/Dockerfile -t verteron:<version> --build-arg VERSION=<version> .` from the
-repository root after the web editor build. Deployment through the Installer: `deploy/deploy.json`,
+repository root after the web editor build;
+`docker build -f server/Dockerfile.compiler -t verteron-compiler:<version> --build-arg VERSION=<version> .`
+for the compiler (`deploy/compiler-smoke.sh verteron-compiler:<version>` checks it). Deployment through
+the Installer: `deploy/deploy.json` (schema 2: two images, the compiler is an optional service),
 `deploy/docker-compose.deploy.yml`, `server/migrations/migrations.txt`.

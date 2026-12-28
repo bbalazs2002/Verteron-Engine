@@ -60,12 +60,17 @@ jobs:
           node-version-file: server/.node-version
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - name: Node.js pin (server/.node-version, package.json and the Dockerfile agree)
+      - name: Node.js pin (server/.node-version, package.json and the Dockerfiles agree)
         run: |
           pin=$(cat .node-version)
           test "$(node --version)" = "v$pin"
           grep -q "\"node\": \"$pin\"" package.json
           grep -q "^ARG NODE_IMAGE=node:$pin-alpine[0-9.]*@sha256:[0-9a-f]\{64\}$" Dockerfile
+          grep -q "^ARG NODE_IMAGE=node:$pin-bookworm-slim@sha256:[0-9a-f]\{64\}$" Dockerfile.compiler
+      - name: Emscripten pin (toolchain/emsdk-version and the compiler image agree)
+        run: |
+          pin=$(cat ../toolchain/emsdk-version)
+          grep -q "^ARG EMSDK_IMAGE=emscripten/emsdk:$pin@sha256:[0-9a-f]\{64\}$" Dockerfile.compiler
       - name: Install
         run: npm ci --no-audit --no-fund
       - name: Type check (browser code)
@@ -147,6 +152,10 @@ jobs:
           node tools/webcheck.mjs --chrome "$CHROME" --url "$EDITOR_URL?selftest=project-load" --cookie "$COOKIE" \
             --wait-for "editor selftest: project restored" --screenshot editor-project.png --timeout 180000 \
             --settle 3000 --size 1600x900
+      - name: Game code compiler with the real toolchain (source policy, em++, cache, import check)
+        run: |
+          cd server
+          EMSDK="$HOME/emsdk" EM_CONFIG="$HOME/emsdk/.emscripten" node --test dist/test/compiler.test.js
       - name: Docker image (build, start, health check)
         run: |
           docker build -f server/Dockerfile -t verteron:ci --build-arg VERSION=0.0.0-ci .
@@ -174,3 +183,14 @@ jobs:
             build/web-release/editor/brand/
             editor*.png
             server.log
+
+  compiler-image:
+    name: Compiler service image (build, smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: docker build -f server/Dockerfile.compiler -t verteron-compiler:ci --build-arg VERSION=0.0.0-ci .
+      - name: Smoke test (compile the starter game through the HTTP API)
+        run: deploy/compiler-smoke.sh verteron-compiler:ci

@@ -35,6 +35,10 @@ public:
     void OnFilesChanged(const std::string& root, const std::vector<std::string>& paths, f64 now);
     // Unloads the module (project closed or replaced).
     void Unload();
+    // Writes the starter game code (src/game.cpp) into a project without sources. Returns the written
+    // project path, or empty if the project already has game code.
+    static std::string WriteStarterCode(const std::string& root);
+    static std::string_view StarterCode();
 
     // Call every frame before the editor ticks: starts the game on Play, runs it while playing.
     void Tick(f32 deltaSeconds);
