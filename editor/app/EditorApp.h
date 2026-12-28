@@ -65,6 +65,7 @@ private:
     void ProcessProjectEvents();
     // Writes a finished build's diagnostics into the log.
     void ReportBuild();
+    void RunGameCodeCheck();
     void SaveProject(SaveKind kind, std::string label, std::string replaceId);
     void ApplyChangedFiles(const std::vector<std::string>& paths);
     bool ProjectDirty() const;
@@ -119,8 +120,11 @@ private:
     f64 m_nextAutosave = 0.0;
     u32 m_autosaveSeconds = 120;
     // CI check of the save/load chain (?selftest=project-save, then ?selftest=project-load in a new page).
-    enum class ProjectCheck : u8 { None, Save, Saving, Load };
+    // ?selftest=game-code on a new project: starter code -> server build -> module -> Play moves an entity.
+    enum class ProjectCheck : u8 { None, Save, Saving, Load, GameCode, GameCodePlaying };
     ProjectCheck m_projectCheck = ProjectCheck::None;
+    Entity m_gameCheckEntity;
+    u32 m_gameCheckFrames = 0;
     wgpu::Texture m_brandTexture;
     wgpu::TextureView m_brandView;
 

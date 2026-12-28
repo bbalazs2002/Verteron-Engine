@@ -148,8 +148,11 @@ bool EditorApp::CreateEditor() {
     }
     m_shell->LoadLayout();
     CreateBrandTexture();
-    if (const std::string check = platform::QueryParameter("selftest"); check == "project-save" || check == "project-load") {
-        m_projectCheck = check == "project-save" ? ProjectCheck::Save : ProjectCheck::Load;
+    if (const std::string check = platform::QueryParameter("selftest");
+        check == "project-save" || check == "project-load" || check == "game-code") {
+        m_projectCheck = check == "project-save" ? ProjectCheck::Save
+                         : check == "project-load" ? ProjectCheck::Load
+                                                   : ProjectCheck::GameCode;
         if (!m_project) {
             VT_LOG_ERROR("editor selftest: {} needs the editor page of a project", check);
             m_projectCheck = ProjectCheck::None;
@@ -401,6 +404,10 @@ void EditorApp::ReportBuild() {
     if (state == BuildState::Succeeded) {
         VT_LOG_INFO("build: {}", m_project->BuildMessage().empty() ? "succeeded" : m_project->BuildMessage());
         m_context->SetStatus("Build succeeded");
+    } else if (state == BuildState::Unavailable) {
+        // A server without the compiler service is a valid setup (game code then comes from the SDK).
+        VT_LOG_WARN("build: {}", m_project->BuildMessage());
+        m_context->SetStatus("Build unavailable on this server");
     } else {
         if (m_project->BuildDiagnostics().empty() && !m_project->BuildLog().empty()) {
             // No parsed diagnostics (e.g. a rejected module): show the raw log, a bounded number of lines.
@@ -412,7 +419,7 @@ void EditorApp::ReportBuild() {
             }
         }
         VT_LOG_ERROR("build: {}", m_project->BuildMessage().empty() ? "failed" : m_project->BuildMessage());
-        m_context->SetStatus(state == BuildState::Unavailable ? "Build unavailable" : "Build failed (see the Output Log)");
+        m_context->SetStatus("Build failed (see the Output Log)");
     }
 }
 
@@ -569,8 +576,49 @@ bool EditorApp::Frame(const FrameInfo& frame) {
             VT_LOG_ERROR("editor selftest: the saved entity is missing after reload (found {}, dirty {})", found, ProjectDirty());
         }
         m_projectCheck = ProjectCheck::None;
+    } else if (m_loggedReady && m_projectCheck == ProjectCheck::GameCode) {
+        RunGameCodeCheck();
+    } else if (m_projectCheck == ProjectCheck::GameCodePlaying) {
+        RequestRedraw();
+        if (++m_gameCheckFrames >= 30) {
+            const LocalTransform* transform = m_world->GetConst<LocalTransform>(m_gameCheckEntity);
+            const f32 y = transform != nullptr ? transform->position.y : 0.0f;
+            if (transform != nullptr && std::abs(y) > 1e-4f && !m_gameCode->Game().Failed()) {
+                VT_LOG_INFO("editor selftest: game code ran (y = {:.3f} after {} frames)", y, m_gameCheckFrames);
+            } else {
+                VT_LOG_ERROR("editor selftest: the game code did not move the entity (y = {}, failed {})", y, m_gameCode->Game().Failed());
+            }
+            m_context->Stop();
+            m_projectCheck = ProjectCheck::None;
+        }
     }
     return true;
+}
+
+void EditorApp::RunGameCodeCheck() {
+    const BuildState build = m_project->BuildStatus();
+    if (build == BuildState::Failed || build == BuildState::Unavailable) {
+        VT_LOG_ERROR("editor selftest: the game code build did not succeed: {}", m_project->BuildMessage());
+        m_projectCheck = ProjectCheck::None;
+        return;
+    }
+    RequestRedraw(); // keep the frames coming while the build runs
+    if (!m_gameCode->Loaded()) {
+        return;
+    }
+    const std::optional<ComponentId> bob = m_world->Registry().FindByName("Bob");
+    if (!bob) {
+        VT_LOG_ERROR("editor selftest: the starter code's Bob component is not registered");
+        m_projectCheck = ProjectCheck::None;
+        return;
+    }
+    m_gameCheckEntity = m_context->CreateEmpty("Bob check", kNullEntity, glm::vec3(0.0f));
+    void* slot = m_world->AddRaw(m_gameCheckEntity, *bob);
+    m_world->Registry().Info(*bob).Construct(slot);
+    VT_LOG_INFO("editor selftest: game code loaded ({}), playing", m_gameCode->StatusText());
+    m_context->Play();
+    m_gameCheckFrames = 0;
+    m_projectCheck = ProjectCheck::GameCodePlaying;
 }
 
 void EditorApp::OnEvent(const Event& event) {
