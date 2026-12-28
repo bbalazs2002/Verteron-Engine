@@ -5,6 +5,7 @@
 #include "panels/DetailsPanel.h"
 #include "panels/OutlinerPanel.h"
 #include "panels/OutputLogPanel.h"
+#include "panels/SettingsPanel.h"
 #include "panels/ViewportPanel.h"
 
 namespace vt::editor {
@@ -16,6 +17,7 @@ void RegisterBuiltinPanels(PanelRegistry& registry, std::shared_ptr<LogBuffer> l
     registry.Register<ContentBrowserPanel>();
     registry.Register<OutputLogPanel>(std::move(log));
     registry.Register<DetailsPanel>();
+    registry.Register<SettingsPanel>();
 }
 
 } // namespace vt::editor

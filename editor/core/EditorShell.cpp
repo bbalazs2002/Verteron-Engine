@@ -6,6 +6,7 @@
 #include <imgui_internal.h>
 #include <ImGuizmo.h>
 
+#include "panels/SettingsPanel.h"
 #include "core/EditorTheme.h"
 #include "platform/PlatformServices.h"
 
@@ -204,6 +205,14 @@ void EditorShell::DrawPanels() {
     }
 }
 
+void EditorShell::OpenPanel(std::string_view id) {
+    if (PanelRegistry::Entry* entry = m_panels.Find(id)) {
+        entry->open = true;
+        ImGui::SetWindowFocus(WindowName(entry->info).c_str());
+        ImGui::MarkIniSettingsDirty();
+    }
+}
+
 void EditorShell::HandleShortcuts() {
     const ImGuiInputFlags global = ImGuiInputFlags_RouteGlobal;
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, global)) {
@@ -221,6 +230,17 @@ void EditorShell::HandleShortcuts() {
         } else {
             m_context.Stop();
         }
+    }
+    // Interface size (the browser's own zoom keys are captured by the page).
+    InterfaceScale& scale = m_context.UiScale();
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Equal, global) || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_KeypadAdd, global)) {
+        scale.StepBy(InterfaceScale::kStep);
+    }
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Minus, global) || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_KeypadSubtract, global)) {
+        scale.StepBy(-InterfaceScale::kStep);
+    }
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_0, global)) {
+        scale.SetAutomatic();
     }
     if (!ImGui::GetIO().WantTextInput) {
         if (ImGui::Shortcut(ImGuiKey_Delete, global)) {
@@ -386,6 +406,10 @@ void EditorShell::DrawMenus() {
         if (ImGui::MenuItem("Select none", "Esc", false, any)) {
             c.GetSelection().Clear();
         }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Settings...")) {
+            OpenPanel(SettingsPanel::kId);
+        }
         EndBarMenu();
     }
     if (BeginBarMenu("Create")) {
@@ -549,6 +573,7 @@ void EditorShell::DrawHelpPopups() {
             {"Ctrl+Z / Ctrl+Y", "Undo / Redo"},
             {"Ctrl+D, Del, F2", "Duplicate, Delete, Rename"},
             {"Ctrl+P", "Play / Stop"},
+            {"Ctrl+= / Ctrl+- / Ctrl+0", "Interface size: larger / smaller / automatic"},
         };
         if (ImGui::BeginTable("controls", 2, ImGuiTableFlags_RowBg)) {
             for (const auto& row : kRows) {

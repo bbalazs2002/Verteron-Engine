@@ -281,6 +281,9 @@ EM_JS(char*, vt_take_pasted, (), {
     return stringToNewUTF8(text);
 });
 
+EM_JS(int, vt_screen_width, (), { return globalThis.window && window.screen ? window.screen.width | 0 : 0; });
+EM_JS(int, vt_screen_height, (), { return globalThis.window && window.screen ? window.screen.height | 0 : 0; });
+
 EM_JS(char*, vt_storage_get, (const char* key), {
     try {
         const value = window.localStorage.getItem(UTF8ToString(key));
@@ -338,6 +341,10 @@ std::optional<std::string> TakePastedText() {
 
 f32 DevicePixelRatio() {
     return static_cast<f32>(emscripten_get_device_pixel_ratio());
+}
+
+ScreenSize Screen() {
+    return ScreenSize{static_cast<u32>(std::max(vt_screen_width(), 0)), static_cast<u32>(std::max(vt_screen_height(), 0))};
 }
 
 std::optional<std::string> LoadSetting(std::string_view key) {

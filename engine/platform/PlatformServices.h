@@ -23,6 +23,12 @@ void SetClipboardText(std::string_view text);
 std::optional<std::string> TakePastedText();
 // CSS pixels to drawing-buffer pixels.
 f32 DevicePixelRatio();
+// Size of the whole screen in CSS pixels (web: window.screen; native headless: 1920 x 1080).
+struct ScreenSize {
+    u32 width = 0;
+    u32 height = 0;
+};
+ScreenSize Screen();
 // Persistent per-user settings (web: localStorage).
 std::optional<std::string> LoadSetting(std::string_view key);
 void SaveSetting(std::string_view key, std::string_view value);

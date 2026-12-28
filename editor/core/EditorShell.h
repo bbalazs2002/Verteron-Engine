@@ -42,6 +42,8 @@ public:
     // Persists the layout when ImGui reports a change.
     void SaveLayoutIfNeeded();
     void ResetLayout() { m_resetLayout = true; }
+    // Opens a panel by id (e.g. from a menu) and focuses it.
+    void OpenPanel(std::string_view id);
 
     // True if the next frame must be drawn even without input (Play mode, live panels).
     bool WantsContinuousRedraw() const;

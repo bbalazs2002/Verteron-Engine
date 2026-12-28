@@ -13,7 +13,9 @@
 #include "core/LogCapture.h"
 #include "core/ProjectSession.h"
 #include "core/Log.h"
+#include "core/InterfaceScale.h"
 #include "panels/BuiltinPanels.h"
+#include "platform/PlatformServices.h"
 #include "scene/Animation.h"
 #include "scene/SceneComponents.h"
 
@@ -245,7 +247,9 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     context.SetViewport(&viewport);
     PanelRegistry panels;
     RegisterBuiltinPanels(panels, log);
-    EXPECT_EQ(panels.Entries().size(), 6u);
+    EXPECT_EQ(panels.Entries().size(), 7u);
+    ASSERT_NE(panels.Find("settings"), nullptr);
+    panels.Find("settings")->open = true; // closed by default; drawn here too
     {
         EditorShell shell(context, panels);
         shell.LoadLayout();
@@ -550,3 +554,36 @@ TEST(ProjectSession, EventsBecomeEffectsAndState) {
 
 } // namespace
 } // namespace vt::editor
+
+TEST(InterfaceScale, FollowsTheScreenUntilSetByHandAndPersists) {
+    using vt::editor::InterfaceScale;
+    EXPECT_FLOAT_EQ(InterfaceScale::AutomaticFor(0, 0), 1.0f);
+    EXPECT_FLOAT_EQ(InterfaceScale::AutomaticFor(1366, 768), 1.0f);
+    EXPECT_FLOAT_EQ(InterfaceScale::AutomaticFor(1920, 1080), 1.15f);
+    EXPECT_FLOAT_EQ(InterfaceScale::AutomaticFor(2560, 1440), 1.3f);
+    EXPECT_FLOAT_EQ(InterfaceScale::AutomaticFor(3840, 2160), 1.5f);
+
+    vt::platform::SaveSetting(InterfaceScale::kSettingKey, "auto");
+    InterfaceScale scale;
+    scale.Load();
+    scale.SetScreen(1920, 1080); // the platform's screen differs (headless, Node.js, browser)
+    EXPECT_TRUE(scale.Automatic());
+    EXPECT_FLOAT_EQ(scale.Value(), 1.15f);
+
+    scale.StepBy(InterfaceScale::kStep);
+    EXPECT_FALSE(scale.Automatic());
+    EXPECT_FLOAT_EQ(scale.Value(), 1.25f);
+    scale.SetManual(9.0f);
+    EXPECT_FLOAT_EQ(scale.Value(), InterfaceScale::kMax);
+    scale.SetManual(1.234f);
+    EXPECT_FLOAT_EQ(scale.Value(), 1.23f);
+#if !VT_PLATFORM_WEB // the web tests run under Node.js, without localStorage
+    EXPECT_EQ(vt::platform::LoadSetting(InterfaceScale::kSettingKey).value_or(""), "123");
+
+    InterfaceScale reloaded;
+    reloaded.Load();
+    EXPECT_FLOAT_EQ(reloaded.Value(), 1.23f);
+    reloaded.SetAutomatic();
+    EXPECT_EQ(vt::platform::LoadSetting(InterfaceScale::kSettingKey).value_or(""), "auto");
+#endif
+}

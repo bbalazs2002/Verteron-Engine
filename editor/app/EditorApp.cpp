@@ -1,6 +1,7 @@
 #include "app/EditorApp.h"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <system_error>
 #include <type_traits>
@@ -120,9 +121,11 @@ bool EditorApp::CreateEditor() {
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigWindowsMoveFromTitleBarOnly = true;
     io.ConfigDragClickToInputText = true;
+    m_context->UiScale().Load();
     const f32 dpi = std::clamp(platform::DevicePixelRatio(), 1.0f, 3.0f);
-    EditorTheme::Apply(dpi);
-    EditorTheme::LoadFonts("/editor/fonts", dpi);
+    m_appliedScale = dpi * m_context->UiScale().Value();
+    EditorTheme::Apply(m_appliedScale);
+    EditorTheme::LoadFonts("/editor/fonts", m_appliedScale);
     m_platform.Init(m_width, m_height);
     ImGui_ImplWGPU_InitInfo init;
     init.Device = device.Get();
@@ -438,7 +441,14 @@ bool EditorApp::Frame(const FrameInfo& frame) {
         m_context->MarkSceneChanged();
     }
 
-    // UI.
+    // UI. A new interface size or pixel ratio (another monitor) re-applies the theme between frames; the
+    // fonts are rasterized at the new size on demand.
+    if (const f32 scale = std::clamp(platform::DevicePixelRatio(), 1.0f, 3.0f) * m_context->UiScale().Value();
+        std::abs(scale - m_appliedScale) > 1e-3f) {
+        m_appliedScale = scale;
+        EditorTheme::Apply(scale);
+        RequestRedraw();
+    }
     m_platform.NewFrame(frame.deltaSeconds);
     ImGui_ImplWGPU_NewFrame();
     ImGui::NewFrame();

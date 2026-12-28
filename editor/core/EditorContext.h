@@ -15,6 +15,7 @@
 #include "core/EditorEvents.h"
 #include "core/EditorTypes.h"
 #include "core/EntityCommands.h"
+#include "core/InterfaceScale.h"
 #include "core/ProjectSession.h"
 #include "core/Selection.h"
 #include "core/UndoStack.h"
@@ -94,6 +95,8 @@ public:
     void SetSpace(GizmoSpace space) { m_space = space; }
     RenderDebugMode DebugMode() const { return m_debugMode; }
     void SetDebugMode(RenderDebugMode mode) { m_debugMode = mode; }
+    // Size of the interface (Settings panel, Ctrl+= / Ctrl+- / Ctrl+0); the app applies it between frames.
+    InterfaceScale& UiScale() { return m_uiScale; }
     bool ShowGrid() const { return m_showGrid; }
     void SetShowGrid(bool show) { m_showGrid = show; }
     bool ShowLightIcons() const { return m_showLightIcons; }
@@ -140,6 +143,7 @@ private:
     GizmoTool m_tool = GizmoTool::Move;
     GizmoSpace m_space = GizmoSpace::World;
     RenderDebugMode m_debugMode = RenderDebugMode::None;
+    InterfaceScale m_uiScale;
     bool m_showGrid = true;
     bool m_showLightIcons = true;
     IViewportRenderer* m_viewport = nullptr;

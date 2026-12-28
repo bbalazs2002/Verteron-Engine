@@ -1145,7 +1145,7 @@ erDiagram
 
 ### 13.6 Megvalósítás (M4)
 
-- `server/`: Node 24 + TypeScript, Fastify 5, EJS, `pg`; jelszó-hash: Node beépített `argon2id`-ja
+- `server/`: Node.js 26.15.1 (pontosan rögzítve: `server/.node-version`, `package.json`, a Dockerfile image-tagje és digestje; a CI ellenőrzi, hogy egyeznek; a verzióváltás külön karbantartási feladat) + TypeScript, Fastify 5, EJS, `pg`; jelszó-hash: Node beépített `argon2id`-ja
   (m = 19 MiB, t = 2, p = 1). Migrációk: `server/migrations/` (`migrations.txt` az Installernek); a szerver
   induláskor alkalmazza őket (advisory lock, fájlonként egy tranzakció).
 - Tárolás: blobok a kötetben, `objects/ab/cd/<sha256>`; írás ideiglenes fájlba, hash-elés közben, majd
@@ -1161,8 +1161,9 @@ erDiagram
 - Jelenetfájl: `scenes/main.vtscene` (JSON, `verteron.scene` v1; entitásonként a komponensek reflexióval,
   az asset-hivatkozások a katalógus stabil neveivel). A projekt OBJ-jei (`assets/**.obj`) automatikusan
   importálódnak; újraimportáláskor a hivatkozások név szerint frissülnek.
-- `BASE_PATH` (pl. `/verteron/`): az Apache levágja, az alkalmazás ezzel készíti a linkeket, az átirányításokat,
-  a süti útvonalát és a szerkesztő asset-címeit.
+- Telepítés: minden konténer saját aldomaint kap, a Verteron a `verteron.balthes.eu`-t, a gyökérútvonalon.
+  (A szerver ismer egy opcionális `BASE_PATH`-ot alútvonalas proxyhoz, alapértéke `/`; a telepítés nem
+  használja.)
 
 ---
 

@@ -111,6 +111,7 @@ private:
     u64 m_fileChanges = 0;        // working-copy changes outside the scene (uploads, folder, code editor)
     u64 m_fileChangesSaved = 0;
     u64 m_fileChangesSaving = 0;
+    f32 m_appliedScale = 1.0f; // device pixel ratio x interface size, as the theme was last applied
     f64 m_nextAutosave = 0.0;
     u32 m_autosaveSeconds = 120;
     // CI check of the save/load chain (?selftest=project-save, then ?selftest=project-load in a new page).

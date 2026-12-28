@@ -234,7 +234,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - [x] Browser client (`server/client`, esbuild): the bridge, working copy in MEMFS, sync (missing blobs
       only), ZIP export, local folder (File System Access, IndexedDB handle, conflict choice, mirroring,
       `FileSystemObserver` or polling), Monaco overlay (C++/WGSL only, lazy), import button + dropzone.
-- [x] `BASE_PATH` support (links, redirects, cookie path, editor assets).
+- [x] Deployment target: its own subdomain (`verteron.balthes.eu`) at the root path; the optional
+      `BASE_PATH` (default `/`) of the server is not used by the deployment.
 - [x] Deployment: `server/Dockerfile` (built editor included), `deploy/deploy.json` (schemaVersion 2,
       validated with the Installer's parser), `deploy/docker-compose.deploy.yml` (named volume `blobs`).
 - [x] CI: server job (type checks, build, tests on memory + PostgreSQL 17); the web job starts the app
@@ -378,6 +379,11 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   the server was smoke-tested over HTTP with the built editor (headers, MIME types, injected bootstrap).
 - Decisions: blobs are content-addressed, so a hash alone must never grant access (proof of possession
   via `blob_grants`); manifests are blobs too; the editor works without the bridge (standalone demo).
+- User review: the deployment gets its own subdomain (`verteron.balthes.eu`, root path; no `BASE_PATH`);
+  Node.js pinned exactly to the newest release, 26.15.1 (`server/.node-version`, `engines`, Dockerfile
+  tag + digest, checked by CI; upgrading is a separate maintenance task). Interface size: automatic from
+  the screen size (short side < 900 CSS px: 100 %, < 1200: 115 %, < 1600: 130 %, else 150 %), manual in
+  Edit > Settings (75–200 %) or with Ctrl+= / Ctrl+- / Ctrl+0, saved per user (`InterfaceScale`).
 
 ## Next steps
 

@@ -71,6 +71,10 @@ f32 DevicePixelRatio() {
     return 1.0f;
 }
 
+ScreenSize Screen() {
+    return ScreenSize{1920, 1080};
+}
+
 std::optional<std::string> LoadSetting(std::string_view key) {
     const std::lock_guard lock(Services().mutex);
     const auto it = Services().settings.find(key);
