@@ -7,6 +7,8 @@ struct Params {
     height : u32,
     conservative : u32,
     max_tangent : f32,
+    wrap : u32,        // 1: tileable map, neighbours wrap around the edges
+    max_height : f32,  // the tallest texel of the map (early-exit bound)
 }
 
 @group(0) @binding(0) var<uniform> params : Params;
@@ -36,7 +38,7 @@ fn main(@builtin(global_invocation_id) id : vec3u) {
         }
         for (var r = 1; r < max(w, h); r = r + 1) {
             let ring_distance = max(0.0, f32(r) * min(scale.x, scale.y) - half_diagonal);
-            if (fx >= 1.0 || ring_distance / (1.0 - fx) > min_tan) {
+            if (fx >= params.max_height || ring_distance / (params.max_height - fx) > min_tan) {
                 break;
             }
             var any = false;
@@ -48,14 +50,17 @@ fn main(@builtin(global_invocation_id) id : vec3u) {
                     count = 2; // corners are covered by the vertical edges
                 }
                 for (var c = 0; c < count; c = c + 1) {
-                    let n = candidates[c];
-                    if (n.x < 0 || n.x >= w || n.y < 0 || n.y >= h) {
+                    var n = candidates[c];
+                    let offset = n - vec2i(x, y); // the distance never wraps
+                    if (params.wrap != 0u) {
+                        n = ((n % vec2i(w, h)) + vec2i(w, h)) % vec2i(w, h);
+                    } else if (n.x < 0 || n.x >= w || n.y < 0 || n.y >= h) {
                         continue;
                     }
                     any = true;
                     let fy = height_at(n);
                     if (fy > fx) {
-                        let d = vec2f(n - vec2i(x, y)) * scale;
+                        let d = vec2f(offset) * scale;
                         let distance = max(0.0, length(d) - half_diagonal);
                         min_tan = min(min_tan, distance / (fy - fx));
                     }

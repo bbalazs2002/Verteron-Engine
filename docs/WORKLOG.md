@@ -127,6 +127,11 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       on the GPU), face chosen by the major axis of the light-to-surface direction; planner priority
       directional > spot > point. `MeshRenderer::castShadows` (NodeRender flags) keeps e.g. a light's own
       emissive mesh out of the shadow views
+- [x] Relief modes (Architecture 7.6): `MaterialDesc::reliefMode` = None / LinearSearch / ConeStep
+      (`relief/relief_common.wgsl`, `cone_step.wgsl`, `linear_search.wgsl`: fixed steps + binary
+      refinement); `GpuMaterial` is 96 bytes. Tileable cone maps (`ConemapOptions::wrap`, CPU and WGSL;
+      tested against the nearest periodic image); early exit bounded by the map's maximum height. Demo:
+      wrapped brick cone map on the ground, linear-search pedestal
 - [x] First uncaptured WebGPU error is shown on the page and rendering stops (no error flood)
 - [x] Demo animates with a fixed step per frame, so the CI culling check is deterministic
 - [x] Cone step mapping (port of the thesis): `GenerateConemap` CPU reference (tested against brute force
@@ -223,6 +228,14 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   animated variants are reserved for loading screens.
 - Shell fix: when the environment check fails (no WebGPU / no isolation) the crash of `main()` that
   follows no longer replaces the explanation.
+
+### 2026-12-28 — Session 2
+
+- The previous session was cut off by a system error during M2 step 3 (relief modes); all edits had
+  been written, only build and verification were missing. The project folder is now
+  `/var/dev/VerteronEngine` (was `/var/dev/webGraph`): the CMake build trees were recreated.
+- Found while verifying: a `vec3u` in the WGSL `Material` aligned to 16 bytes (112 instead of 96), so
+  every material read was shifted. Rule: no vec3 padding fields in host-shared structs; use scalars.
 
 ## Next steps
 

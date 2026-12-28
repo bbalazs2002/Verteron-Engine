@@ -65,6 +65,38 @@ TEST(Conemap, MatchesBruteForceWithoutEarlyOut) {
     }
 }
 
+TEST(Conemap, WrapMatchesNearestPeriodicImage) {
+    const u32 w = 16;
+    const u32 h = 12;
+    const auto heights = RandomHeights(w, h, 5);
+    const auto tangents = GenerateConemap(heights, w, h, {.conservative = false, .wrap = true});
+    for (i32 ay = 0; ay < static_cast<i32>(h); ++ay) {
+        for (i32 ax = 0; ax < static_cast<i32>(w); ++ax) {
+            const f32 fa = heights[static_cast<usize>(ay) * w + static_cast<usize>(ax)];
+            f32 expected = 1.0f;
+            for (i32 oy = -static_cast<i32>(h) + 1; oy < static_cast<i32>(h); ++oy) {
+                for (i32 ox = -static_cast<i32>(w) + 1; ox < static_cast<i32>(w); ++ox) {
+                    const i32 bx = ((ax + ox) % static_cast<i32>(w) + static_cast<i32>(w)) % static_cast<i32>(w);
+                    const i32 by = ((ay + oy) % static_cast<i32>(h) + static_cast<i32>(h)) % static_cast<i32>(h);
+                    const f32 rise = heights[static_cast<usize>(by) * w + static_cast<usize>(bx)] - fa;
+                    if (rise > 0.0f) {
+                        const f32 dx = static_cast<f32>(ox) / static_cast<f32>(w - 1);
+                        const f32 dy = static_cast<f32>(oy) / static_cast<f32>(h - 1);
+                        expected = std::min(expected, std::hypot(dx, dy) / rise);
+                    }
+                }
+            }
+            ASSERT_NEAR(tangents[static_cast<usize>(ay) * w + static_cast<usize>(ax)], expected, 1e-6f)
+                << ax << "," << ay;
+        }
+    }
+    // Wrapping only ever adds constraints: every cone is at most as wide as without it.
+    const auto clamped = GenerateConemap(heights, w, h, {.conservative = false, .wrap = false});
+    for (usize i = 0; i < tangents.size(); ++i) {
+        EXPECT_LE(tangents[i], clamped[i]);
+    }
+}
+
 TEST(Conemap, SimpleShapes) {
     // Flat: widest cones everywhere. Single spike: the spike keeps the widest cone, its neighbours narrow.
     std::vector<f32> flat(25, 0.3f);

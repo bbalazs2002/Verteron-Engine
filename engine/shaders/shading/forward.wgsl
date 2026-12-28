@@ -6,6 +6,7 @@
 #define SHADOW_SAMPLING
 #include "shading/shadows.wgsl"
 #include "relief/cone_step.wgsl"
+#include "relief/linear_search.wgsl"
 
 #define BLINN_PHONG 0
 #pragma permutation SHADING_MODEL BLINN_PHONG
@@ -84,12 +85,18 @@ fn fs_main(input : VertexOut) -> @location(0) vec4f {
     let dp_dy = dpdy(input.world_position);
     let duv_dx = dpdx(uv);
     let duv_dy = dpdy(uv);
-    if (surface.material.relief_layer != NO_RELIEF) {
+    if (surface.material.relief_layer != NO_RELIEF && surface.material.relief_mode != RELIEF_NONE) {
         let frame_tbn = cotangent_frame(surface.normal, dp_dx, dp_dy, duv_dx, duv_dy);
         let view_tangent = surface.view * frame_tbn; // = transpose(tbn) * view
         let layer = surface.material.relief_layer;
-        let relief_uv = cone_step_mapping(uv, view_tangent, layer, surface.material.relief_scale,
+        var relief_uv : vec2f;
+        if (surface.material.relief_mode == RELIEF_LINEAR_SEARCH) {
+            relief_uv = linear_search_mapping(uv, view_tangent, layer, surface.material.relief_scale,
+                                              surface.material.relief_steps);
+        } else {
+            relief_uv = cone_step_mapping(uv, view_tangent, layer, surface.material.relief_scale,
                                           surface.material.relief_steps);
+        }
         surface.normal = normalize(frame_tbn * relief_normal(relief_uv, layer, surface.material.relief_scale));
     }
 

@@ -18,7 +18,9 @@ GpuMaterial ToGpuMaterial(const MaterialDesc& desc) {
                        kNoRelief,
                        desc.reliefScale,
                        desc.uvScale,
-                       0};
+                       0,
+                       static_cast<u32>(desc.reliefMode),
+                       {0, 0, 0}};
 }
 
 MaterialTable::MaterialTable() {

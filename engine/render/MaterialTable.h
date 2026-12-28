@@ -12,7 +12,7 @@ namespace vt {
 
 constexpr u32 kNoRelief = 0xFFFFFFFFu;
 
-// Matches `struct Material` in engine/shaders/shading/lighting.wgsl (80 bytes).
+// Matches `struct Material` in engine/shaders/shading/lighting.wgsl (96 bytes).
 struct GpuMaterial {
     f32 diffuse[4];  // rgb, opacity
     f32 specular[4]; // rgb, shininess (Blinn-Phong exponent)
@@ -21,9 +21,11 @@ struct GpuMaterial {
     u32 reliefLayer; // conemap array layer, kNoRelief = flat
     f32 reliefScale; // relief depth in uv units
     f32 uvScale;
-    u32 reliefSteps; // cone steps per pixel
+    u32 reliefSteps; // cone steps (ConeStep) or linear steps (LinearSearch) per pixel
+    u32 reliefMode;  // ReliefMode
+    u32 reserved[3];
 };
-static_assert(sizeof(GpuMaterial) == 80);
+static_assert(sizeof(GpuMaterial) == 96);
 
 GpuMaterial ToGpuMaterial(const MaterialDesc& desc);
 

@@ -20,6 +20,9 @@ struct Light {
 }
 
 const NO_RELIEF : u32 = 0xFFFFFFFFu;
+const RELIEF_NONE : u32 = 0u;
+const RELIEF_LINEAR_SEARCH : u32 = 1u;
+const RELIEF_CONE_STEP : u32 = 2u;
 
 struct Material {
     diffuse : vec4f,  // rgb, opacity
@@ -30,6 +33,12 @@ struct Material {
     relief_scale : f32, // relief depth in uv units
     uv_scale : f32,
     relief_steps : u32,
+    relief_mode : u32,  // RELIEF_*
+    // Scalars, not a vec3u: a vec3u would align to 16 bytes and make the struct 112 bytes instead of the
+    // 96 of GpuMaterial (engine/render/MaterialTable.h).
+    reserved0 : u32,
+    reserved1 : u32,
+    reserved2 : u32,
 }
 
 struct Surface {

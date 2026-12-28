@@ -148,7 +148,16 @@ u32 ConemapLibrary::Add(const wgpu::CommandEncoder& encoder, const std::vector<f
     struct Params {
         u32 width, height, conservative;
         f32 maxTangent;
-    } params{m_layerSize, m_layerSize, options.conservative ? 1u : 0u, options.maxTangent};
+        u32 wrap;
+        f32 maxHeight;
+        u32 pad[2];
+    } params{m_layerSize,
+             m_layerSize,
+             options.conservative ? 1u : 0u,
+             options.maxTangent,
+             options.wrap ? 1u : 0u,
+             *std::max_element(heights.begin(), heights.end()),
+             {0, 0}};
     wgpu::BufferDescriptor paramsDescriptor;
     paramsDescriptor.label = "conemap params";
     paramsDescriptor.size = sizeof(Params);

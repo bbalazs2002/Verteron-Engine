@@ -80,10 +80,11 @@ u32 SceneDemoApp::CreateBrickRelief() {
     const u32 size = m_renderer->Conemaps().LayerSize();
     std::vector<f32> heights = BrickHeights(size);
     const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
-    const u32 layer = m_renderer->Conemaps().Add(encoder, heights);
+    const ConemapOptions options{.conservative = true, .wrap = true}; // the brick pattern tiles
+    const u32 layer = m_renderer->Conemaps().Add(encoder, heights, options);
     // Verify the WGSL generator against the CPU reference on this very map.
-    m_renderer->Conemaps().Readback(encoder, layer, [heights, size](std::vector<f32> gpu) {
-        const std::vector<f32> reference = GenerateConemap(heights, size, size);
+    m_renderer->Conemaps().Readback(encoder, layer, [heights, size, options](std::vector<f32> gpu) {
+        const std::vector<f32> reference = GenerateConemap(heights, size, size, options);
         f32 maxHeightError = 0.0f;
         f32 maxTangentError = 0.0f;
         u32 unsafe = 0;
@@ -132,6 +133,13 @@ void SceneDemoApp::BuildScene(u32 sphere, u32 box, u32 brickRelief) {
     brick.uvScale = 7.0f;
     const u32 groundMaterial = m_materials.Add(brick);
     m_materials.SetReliefLayer(groundMaterial, brickRelief);
+    // The same height map with linear search instead of cone stepping (Architecture 7.6 relief modes).
+    MaterialDesc pedestal = MakeMaterial(0x9aa6bd, 0.3f, 32.0f); // text-muted token
+    pedestal.reliefMode = ReliefMode::LinearSearch;
+    pedestal.reliefScale = 0.08f;
+    pedestal.uvScale = 1.0f;
+    const u32 pedestalMaterial = m_materials.Add(pedestal);
+    m_materials.SetReliefLayer(pedestalMaterial, brickRelief, 32);
 
     auto node = [&](glm::vec3 position, f32 scale, Entity parent) {
         const Entity e = world.Create();
@@ -173,6 +181,9 @@ void SceneDemoApp::BuildScene(u32 sphere, u32 box, u32 brickRelief) {
     // Ground plane that receives the shadows.
     const Entity ground = renderable(node({0, -3.4f, -1.0f}, 1.0f, kNullEntity), box, groundMaterial);
     world.Get<LocalTransform>(ground)->scale = glm::vec3(34.0f, 0.2f, 26.0f);
+    // A pedestal with linear-search relief.
+    const Entity plinth = renderable(node({-6.0f, -2.3f, 3.0f}, 1.0f, kNullEntity), box, pedestalMaterial);
+    world.Get<LocalTransform>(plinth)->scale = glm::vec3(3.0f, 2.0f, 3.0f);
     // Behind the camera: the culling pass must drop it (checked through the visible-count readback).
     renderable(node({0, 9.0f, 30.0f}, 1.0f, kNullEntity), sphere, planetMaterials[1]);
 

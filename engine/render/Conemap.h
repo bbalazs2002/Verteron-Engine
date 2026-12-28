@@ -18,6 +18,9 @@ struct ConemapOptions {
     // texel, not only its centre (the GPU sampling is nearest or min-of-4, so this matters).
     bool conservative = true;
     f32 maxTangent = 1.0f; // 45 degrees: the widest cone stored
+    // Tileable height maps: neighbours wrap around the edges (the map repeats), so cones stay safe where
+    // tiles meet.
+    bool wrap = false;
 };
 
 // `heights` are row-major, 0..1. Returns the cone tangent per texel.

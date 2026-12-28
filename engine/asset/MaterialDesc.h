@@ -11,8 +11,12 @@
 
 namespace vt {
 
+// How a height map shapes the surface (Architecture 7.6). LinearSearch: fixed steps plus a binary
+// refinement, needs only the height; ConeStep: cone step mapping, needs the cone map (faster, exact).
+enum class ReliefMode : u32 { None = 0, LinearSearch = 1, ConeStep = 2 };
+
 struct MaterialDesc {
-    static constexpr u32 kVersion = 2;
+    static constexpr u32 kVersion = 3;
 
     std::string name;
 
@@ -31,7 +35,8 @@ struct MaterialDesc {
     std::string normalMap;    // norm (or map_Bump / bump)
     std::string heightMap;    // disp: relief mapping (cone step mapping)
     std::string emissionMap;  // map_Ke
-    // Relief (cone step mapping from heightMap): depth of the relief in uv units, and uv tiling.
+    // Relief from heightMap: method, depth of the relief in uv units, and uv tiling.
+    ReliefMode reliefMode = ReliefMode::ConeStep;
     f32 reliefScale = 0.05f;
     f32 uvScale = 1.0f;
 };
