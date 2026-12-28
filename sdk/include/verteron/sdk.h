@@ -34,8 +34,8 @@
 #include "verteron/abi.h"
 
 #define VT_SDK_VERSION_MAJOR 0
-#define VT_SDK_VERSION_MINOR 0
-#define VT_SDK_VERSION_PATCH 2
+#define VT_SDK_VERSION_MINOR 1
+#define VT_SDK_VERSION_PATCH 0
 
 namespace vt {
 
@@ -406,6 +406,17 @@ public:
         Run([&](const VtChunk&, uint32_t) { ++total; });
         return total;
     }
+    // Like Each, but chunks of entities are processed on several threads at once: fn must only touch the
+    // components it is given (and its own thread-safe state), and may call vt::Log and KeyDown; creating,
+    // destroying, adding, removing or reading other entities inside is an error that stops the system.
+    template <typename Fn>
+    void ParallelEach(Fn&& fn) {
+        RunParallel(fn, &EachChunk<Fn>);
+    }
+    template <typename Fn>
+    void ParallelEachWithEntity(Fn&& fn) {
+        RunParallel(fn, &EachChunkWithEntity<Fn>);
+    }
 
 private:
     template <size_t... I>
@@ -428,16 +439,55 @@ private:
         fn(entity, static_cast<Ts*>(chunk.columns[I])[row]...);
     }
 
+    template <typename Fn>
+    static void EachChunk(void* user, const VtChunk* chunk) {
+        Fn& fn = *static_cast<Fn*>(user);
+        for (uint32_t row = 0; row < chunk->count; ++row) {
+            Call(fn, *chunk, row, Indices<sizeof...(Ts)>{});
+        }
+    }
+    template <typename Fn>
+    static void EachChunkWithEntity(void* user, const VtChunk* chunk) {
+        Fn& fn = *static_cast<Fn*>(user);
+        for (uint32_t row = 0; row < chunk->count; ++row) {
+            const Entity entity{chunk->entities[row].index, chunk->entities[row].generation};
+            CallWithEntity(fn, entity, *chunk, row, Indices<sizeof...(Ts)>{});
+        }
+    }
+
+    // The component ids and write mask of the query; false if a component is not registered (then no
+    // entity can have it).
+    static bool Describe(uint32_t (&ids)[sizeof...(Ts)], uint32_t& mask) {
+        const uint32_t found[] = {static_cast<uint32_t>(ComponentId<detail::Bare<Ts>>())...};
+        const bool writes[] = {detail::Plain<Ts>::kWrite...};
+        mask = 0;
+        for (uint32_t i = 0; i < sizeof...(Ts); ++i) {
+            if (static_cast<int32_t>(found[i]) < 0) {
+                return false;
+            }
+            ids[i] = found[i];
+            mask |= writes[i] ? (1u << i) : 0u;
+        }
+        return true;
+    }
+
+    template <typename Fn>
+    void RunParallel(Fn& fn, VtChunkFn chunkFn) {
+        uint32_t ids[sizeof...(Ts)];
+        uint32_t mask = 0;
+        if (!Describe(ids, mask)) {
+            return;
+        }
+        const VtModuleHost& host = detail::Host();
+        host.queryParallel(host.context, ids, sizeof...(Ts), mask, chunkFn, &fn);
+    }
+
     template <typename Visit>
     void Run(Visit&& visit) {
-        const uint32_t ids[] = {static_cast<uint32_t>(ComponentId<detail::Bare<Ts>>())...};
-        const bool writes[] = {detail::Plain<Ts>::kWrite...};
+        uint32_t ids[sizeof...(Ts)];
         uint32_t mask = 0;
-        for (uint32_t i = 0; i < sizeof...(Ts); ++i) {
-            if (static_cast<int32_t>(ids[i]) < 0) {
-                return; // a component that is not registered: no entity can have it
-            }
-            mask |= writes[i] ? (1u << i) : 0u;
+        if (!Describe(ids, mask)) {
+            return;
         }
         const VtModuleHost& host = detail::Host();
         const uint32_t query = host.queryBegin(host.context, ids, sizeof...(Ts), mask);
@@ -470,6 +520,15 @@ public:
     template <typename... Ts, typename Fn>
     void EachWithEntity(Fn&& fn) {
         Query<Ts...>().EachWithEntity(static_cast<Fn&&>(fn));
+    }
+    // Parallel versions (see Query::ParallelEach): fn runs on several threads at once.
+    template <typename... Ts, typename Fn>
+    void ParallelEach(Fn&& fn) {
+        Query<Ts...>().ParallelEach(static_cast<Fn&&>(fn));
+    }
+    template <typename... Ts, typename Fn>
+    void ParallelEachWithEntity(Fn&& fn) {
+        Query<Ts...>().ParallelEachWithEntity(static_cast<Fn&&>(fn));
     }
 
     Entity Create() {

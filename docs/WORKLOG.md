@@ -259,11 +259,19 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       flags (compiler service, vt, CMake package, test fixtures; the compiler image fills its Emscripten
       cache with `vt build`), `sdk/README.md`; `sdk/smoke.sh` in CI (new, build, cache, error location,
       source rules, CMake route).
+- [x] Per-thread instantiation: `ModuleLoader` with a `JobSystem` instantiates every module on each worker
+      (`JobSystem::RunOnEachWorker`; same memory/table bases, own stacks, worker tables grown and cleared),
+      `ResetStacks` after a trap; ABI 3 `queryParallel` + SDK `ParallelEach`/`ParallelEachWithEntity`
+      (host calls other than log/keyDown end the system; stats `ScriptHost::Parallel()`); the starter code's
+      update system uses it. Web tests: 4 threads, worker participation, data/constructors not re-run,
+      20 reloads with a table plateau, misuse error, repeated failures with stack reset.
+- [x] Asynchronous compilation: `ModuleLoader::BeginLoad`/`Poll` (`WebAssembly.compile`),
+      `GameCode::BeginLoad`/`PollLoad`/`FinishLoad`, the editor polls every frame and swaps in the module
+      (stopping Play first); a newer build replaces one still compiling.
 - [ ] Manual browser check: edit `src/game.cpp` in Monaco or a local folder → automatic build → hot
       reload keeps the state; build errors in the Output Log.
 - Limitations (documented in Architecture 11.1/11.5): game code is freestanding C++20 plus the
-  header-only part of the standard library; modules run on the main thread only and compile
-  synchronously.
+  header-only part of the standard library; no thread_local in game code.
 
 ### M4 checklist — Server and persistence
 
@@ -446,6 +454,18 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   file; it drops `DATABASE_URL` at start, has no database network, and its child processes get a minimal
   environment.
 
+### 2026-12-28 — Session 5 (M5 follow-ups)
+
+- SDK for local builds (`vt`, CMake package, `sdk-v*` release), per-thread module instantiation with
+  parallel queries (ABI 3), asynchronous compilation.
+- Finding: a shared-memory side module guards its data-segment initialization, so instantiating it again
+  on a worker re-runs neither the data nor the constructors; only the main thread applies relocations.
+- Finding: a JS exception that ends a module call can unwind engine frames too (a host function that
+  refuses the call), so the call wrappers save and restore the engine's stack pointer; the module's own
+  stack pointer is reset with `ModuleLoader::ResetStacks` after a failure.
+- The Installer only considers SemVer tags (`v1.2.3`/`1.2.3`), so `sdk-v*` releases never show up as
+  application updates; they are also never marked latest.
+
 ### Releases
 
 - Push a tag `vX.Y.Z` (after `CMakeLists.txt` `project(VERSION)` and `server/package.json` `version` were
@@ -455,6 +475,9 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   a pre-release.
 - v0.0.1 (2026-12-28): first test release of the M0–M4 state, for trying it on the server through the
   Installer (`<subdomain>`).
+- v0.0.2 (2026-12-28): M5 game code (second image `verteron-compiler`, `COMPILER_SECRET`).
+- SDK: push a tag `sdk-vX.Y.Z` (= `sdk/VERSION` = the `VT_SDK_VERSION_*` macros in `sdk.h`);
+  `.github/workflows/sdk-release.yml` packages, smoke-tests and publishes `verteron-sdk-X.Y.Z.tar.gz`/`.zip`.
 
 ## Next steps
 
@@ -464,4 +487,3 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 2. M4 and M5 manual browser checks (see the checklists), then M6 — export and runtime packaging.
 3. Editor follow-ups: Profiler/WGSL Preview/Upload Manager panels; dropzone target areas drawn by ImGui
    (today an HTML overlay); upload pause/cancel UI.
-4. Module loader follow-ups: per-thread instantiation, asynchronous compilation (Architecture 11.5).

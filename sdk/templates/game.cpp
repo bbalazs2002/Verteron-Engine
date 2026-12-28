@@ -29,9 +29,12 @@ static void StartBobbing(vt::SystemContext& ctx) {
     vt::Log("Bob: %d entities", count);
 }
 
+// ParallelEach spreads the entities over several threads: the function may only change the components it
+// is given (here each entity's own transform and Bob), so it is safe to run for many entities at once.
 static void UpdateBobbing(vt::SystemContext& ctx) {
-    ctx.Each<vt::LocalTransform, Bob>([&](vt::LocalTransform& transform, Bob& bob) {
-        bob.phase += bob.speed * ctx.DeltaTime();
+    const float dt = ctx.DeltaTime();
+    ctx.ParallelEach<vt::LocalTransform, Bob>([dt](vt::LocalTransform& transform, Bob& bob) {
+        bob.phase += bob.speed * dt;
         transform.position = bob.origin;
         transform.position.y += vt::Sin(bob.phase) * bob.height;
     });

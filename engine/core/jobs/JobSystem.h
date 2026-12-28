@@ -16,6 +16,7 @@
 namespace vt {
 
 using JobFunction = InplaceFunction<void(), 64>;
+using WorkerFunction = InplaceFunction<void(u32 workerIndex), 64>;
 
 // Tracks completion of a group of jobs.
 class JobCounter {
@@ -61,6 +62,12 @@ public:
 
     u32 WorkerCount() const { return static_cast<u32>(m_workers.size()); }
 
+    // Runs fn(workerIndex) exactly once on every worker thread and returns when all calls have finished
+    // (per-thread state, e.g. a user module's instance on each thread's function table). The workers finish
+    // the jobs they are running first. Call from the submitting (main) thread, never from a job; with no
+    // workers it does nothing.
+    void RunOnEachWorker(WorkerFunction fn); // fn is called on all workers at once: it must be thread-safe
+
 private:
     struct Job {
         JobFunction function;
@@ -70,7 +77,7 @@ private:
     bool TryPop(Job& out);
     void Push(Job&& job);
     static void Execute(Job& job);
-    void WorkerLoop();
+    void WorkerLoop(u32 index);
 
     std::vector<std::thread> m_workers;
     std::mutex m_mutex;
@@ -79,6 +86,10 @@ private:
     usize m_head = 0;
     usize m_count = 0;
     bool m_stopping = false;
+    // RunOnEachWorker: the function of the current round (valid while m_broadcastPending > 0).
+    WorkerFunction* m_broadcast = nullptr;
+    u64 m_broadcastRound = 0;
+    std::atomic<u32> m_broadcastPending{0};
 };
 
 } // namespace vt

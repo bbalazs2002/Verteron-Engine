@@ -19,6 +19,10 @@ extern const unsigned char k_game_trap_wasm[];
 extern const std::size_t k_game_trap_wasm_size;
 extern const unsigned char k_game_fail_wasm[];
 extern const std::size_t k_game_fail_wasm_size;
+extern const unsigned char k_game_parallel_wasm[];
+extern const std::size_t k_game_parallel_wasm_size;
+extern const unsigned char k_game_parallel_misuse_wasm[];
+extern const std::size_t k_game_parallel_misuse_wasm_size;
 #endif
 
 namespace vt {
@@ -133,6 +137,111 @@ TEST_F(GameCodeTest, TrapStopsTheSystemsAndAFailedReloadKeepsThePreviousModule) 
     EXPECT_EQ(OnlyMover(view), e);
     EXPECT_EQ(view.Text("label"), "spawned");
     EXPECT_EQ(loader.LoadedCount(), 1u);
+}
+
+TEST_F(GameCodeTest, BackgroundLoadSwapsInWhenReady) {
+    std::string error;
+    // In the browser WebAssembly.compile finishes on the event loop, which never runs inside a test body:
+    // a background compilation stays pending, and unloading cancels it.
+    ASSERT_TRUE(game.BeginLoad(Bytes(k_game_v1_wasm, k_game_v1_wasm_size), "game", error)) << error;
+    EXPECT_TRUE(game.Loading());
+    EXPECT_EQ(game.PollLoad(error), GameCode::LoadProgress::Compiling);
+    game.Unload();
+    EXPECT_FALSE(game.Loading());
+    EXPECT_EQ(loader.LoadedCount(), 0u);
+
+    loader.SetSynchronousCompile(true);
+    ASSERT_TRUE(game.BeginLoad(Bytes(k_game_trap_wasm, k_game_trap_wasm_size), "first", error)) << error;
+    ASSERT_TRUE(game.BeginLoad(Bytes(k_game_v1_wasm, k_game_v1_wasm_size), "game", error)) << error; // replaces it
+    EXPECT_FALSE(game.Loaded());
+    ASSERT_EQ(game.PollLoad(error), GameCode::LoadProgress::Ready) << error;
+    EXPECT_FALSE(game.Loaded()); // not swapped in before FinishLoad
+    ASSERT_TRUE(game.FinishLoad(error)) << error;
+    EXPECT_TRUE(game.Loaded());
+    EXPECT_EQ(game.ModuleName(), "game");
+    EXPECT_EQ(loader.LoadedCount(), 1u);
+    EXPECT_EQ(game.PollLoad(error), GameCode::LoadProgress::Idle);
+
+    const u8 garbage[] = {0, 'a', 's', 'm', 1, 0, 0, 0, 0xff};
+    EXPECT_FALSE(game.BeginLoad(garbage, "garbage", error));
+    EXPECT_EQ(game.ModuleName(), "game");
+}
+
+// The module on the job system's workers (ModuleLoader + ScriptHost with the same JobSystem).
+class ParallelGameCodeTest : public ::testing::Test {
+protected:
+    ComponentRegistry registry;
+    World world{registry};
+    JobSystem jobs{3};
+    ModuleLoader loader{HeapFor(MemoryTag::Tests), &jobs};
+    GameCode game{world, loader, &jobs};
+
+    void ExpectParticles(i32 updates) {
+        const auto id = registry.FindByName("Particle");
+        ASSERT_TRUE(id.has_value());
+        const ComponentInfo& info = registry.Info(*id);
+        u32 count = 0;
+        u32 wrong = 0;
+        world.ForEachEntity([&](Entity e) {
+            if (!world.HasRaw(e, *id)) {
+                return;
+            }
+            ++count;
+            i32 value = 0;
+            std::memcpy(&value, static_cast<const u8*>(world.GetRaw(e, *id, false)) + info.fields[1].offset, sizeof(value));
+            wrong += value == updates ? 0 : 1;
+        });
+        EXPECT_EQ(count, 4000u);
+        EXPECT_EQ(wrong, 0u) << "entities whose update count is not " << updates;
+    }
+};
+
+TEST_F(ParallelGameCodeTest, ParallelQueriesRunOnEveryThread) {
+    std::string error;
+    ASSERT_EQ(loader.ThreadCount(), 4u);
+    ASSERT_TRUE(game.Load(Bytes(k_game_parallel_wasm, k_game_parallel_wasm_size), "parallel", error)) << error;
+    game.BeginPlay();
+    ASSERT_TRUE(game.Update(0.05f, error)) << error; // Start (data intact on every thread) + the first Update
+    ExpectParticles(1);
+    // Worker participation depends on scheduling: keep updating until a worker has run a chunk.
+    i32 updates = 1;
+    while (game.Host().Parallel().chunksOnWorkers == 0 && updates < 200) {
+        ASSERT_TRUE(game.Update(0.05f, error)) << error;
+        ++updates;
+    }
+    EXPECT_GT(game.Host().Parallel().chunksOnWorkers, 0u);
+    EXPECT_GT(game.Host().Parallel().chunks, static_cast<u64>(updates)); // several chunks per query
+    ExpectParticles(updates);
+
+    // Hot reloads with workers: every thread's table slots are reused (plateau), state is kept.
+    ASSERT_TRUE(game.Load(Bytes(k_game_parallel_wasm, k_game_parallel_wasm_size), "parallel", error)) << error;
+    const u32 tableSize = loader.FunctionTableSize();
+    for (int i = 0; i < 20; ++i) {
+        ASSERT_TRUE(game.Load(Bytes(k_game_parallel_wasm, k_game_parallel_wasm_size), "parallel", error)) << error;
+        ASSERT_TRUE(game.Update(0.05f, error)) << error;
+        ++updates;
+    }
+    EXPECT_EQ(loader.FunctionTableSize(), tableSize);
+    ExpectParticles(updates);
+    game.Unload();
+    EXPECT_EQ(loader.LoadedCount(), 0u);
+}
+
+TEST_F(ParallelGameCodeTest, HostCallsInsideAParallelQueryStopTheSystem) {
+    std::string error;
+    ASSERT_TRUE(game.Load(Bytes(k_game_parallel_misuse_wasm, k_game_parallel_misuse_wasm_size), "misuse", error)) << error;
+    for (int round = 0; round < 3; ++round) { // the stacks are reset after each failure
+        game.BeginPlay();
+        error.clear();
+        EXPECT_FALSE(game.Update(0.05f, error));
+        EXPECT_NE(error.find("system 'Misuse'"), std::string::npos) << error;
+        EXPECT_NE(error.find("Create cannot be called inside ParallelEach"), std::string::npos) << error;
+        EXPECT_TRUE(game.Failed());
+    }
+    // The module is still usable: a reload with the well-behaved version runs.
+    ASSERT_TRUE(game.Load(Bytes(k_game_parallel_wasm, k_game_parallel_wasm_size), "parallel", error)) << error;
+    game.BeginPlay();
+    ASSERT_TRUE(game.Update(0.05f, error)) << error;
 }
 
 #else

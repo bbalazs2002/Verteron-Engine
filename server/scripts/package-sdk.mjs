@@ -19,6 +19,10 @@ const sdk = path.join(repo, "sdk");
 const outRoot = path.resolve(process.argv[2] ?? path.join(root, "dist", "sdk"));
 const version = (await readFile(path.join(sdk, "VERSION"), "utf8")).trim();
 if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) throw new Error(`sdk/VERSION is not a version: ${version}`);
+const header = await readFile(path.join(sdk, "include", "verteron", "sdk.h"), "utf8");
+const macro = (name) => header.match(new RegExp(`#define VT_SDK_VERSION_${name} (\\d+)`))?.[1];
+const headerVersion = ["MAJOR", "MINOR", "PATCH"].map(macro).join(".");
+if (headerVersion !== version.replace(/-.*$/, "")) throw new Error(`sdk/VERSION (${version}) and sdk.h (${headerVersion}) disagree`);
 const out = path.join(outRoot, `verteron-sdk-${version}`);
 
 await rm(out, { recursive: true, force: true });

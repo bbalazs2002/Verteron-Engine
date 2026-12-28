@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <mutex>
 #include <numeric>
+#include <set>
+#include <thread>
 #include <vector>
 
 #include "core/jobs/JobSystem.h"
@@ -52,6 +55,30 @@ TEST_P(JobSystemTest, NestedJobsComplete) {
     }
     jobs.Wait(outer);
     EXPECT_EQ(count.load(), 64);
+}
+
+TEST_P(JobSystemTest, RunOnEachWorkerReachesEveryWorkerThreadOnce) {
+    JobSystem jobs(GetParam());
+    for (int round = 0; round < 20; ++round) {
+        std::mutex mutex;
+        std::vector<u32> indices;
+        std::set<std::thread::id> threads;
+        jobs.RunOnEachWorker([&](u32 index) {
+            std::lock_guard lock(mutex);
+            indices.push_back(index);
+            threads.insert(std::this_thread::get_id());
+        });
+        std::sort(indices.begin(), indices.end());
+        std::vector<u32> expected(jobs.WorkerCount());
+        std::iota(expected.begin(), expected.end(), 0u);
+        EXPECT_EQ(indices, expected);
+        EXPECT_EQ(threads.size(), jobs.WorkerCount());
+        EXPECT_EQ(threads.count(std::this_thread::get_id()), 0u);
+        // Ordinary jobs keep working between rounds.
+        std::atomic<int> sum{0};
+        jobs.ParallelFor(100, 7, [&](u32 begin, u32 end) { sum.fetch_add(static_cast<int>(end - begin)); });
+        EXPECT_EQ(sum.load(), 100);
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(WorkerCounts, JobSystemTest, ::testing::Values(0u, 1u, 3u));

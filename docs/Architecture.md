@@ -779,6 +779,11 @@ VT_GAME_MODULE(registry) {
 
 - Fázisok: `Start` (Play indításakor egyszer), `Update`, `LateUpdate`. A `const T` a lekérdezésben csak
   olvasást jelent.
+- **Párhuzamos lekérdezés (ABI 3):** `ctx.ParallelEach<A, const B>(fn)` / `ParallelEachWithEntity` — a
+  lekérdezés chunkjait a motor job systemének workerei dolgozzák fel egyszerre (`queryParallel`). A
+  függvény csak a kapott komponenseket módosíthatja, és csak naplózhat (`vt::Log`) meg billentyűt kérdezhet;
+  bármely más host-hívás (létrehozás, törlés, Add/Remove, Get/Read, egymásba ágyazott lekérdezés) vagy egy
+  trap a hívó rendszert hibával leállítja. A modul heapje szálbiztos, így a függvény foglalhat is.
 - A `SystemContext` entitást hoz létre/töröl, komponenst ad/vesz el (a szerkezeti műveletek a rendszer
   után, késleltetve hajtódnak végre), billentyűt kérdez le (`KeyDown`), naplóz (`vt::Log`).
 - A mezők leírása (`VT_FIELD` + `Range`/`Hidden`/`ReadOnly`/`Color`/`EnumNames`) a szerkesztő Details
@@ -900,7 +905,8 @@ sequenceDiagram
   táblában és a regisztrációkban nincs megmaradt hivatkozás.
 - A függvénytábla szálanként külön létezik (WebAssembly-sajátosság), ezért a betöltés és a kirakás minden
   workeren ugyanazokkal a slotokkal, a job system tétlen pontján (képkocka-határon) történik.
-- `thread_local` az első verzióban nem engedélyezett a felhasználói kódban (a sanitizer szűri).
+- `thread_local` nem engedélyezett a felhasználói kódban (a forrásellenőrzés szűri): a modul TLS nélkül,
+  osztott memóriával épül.
 - A lefordított gépi kódot a böngészőmotor szabadítja fel, amikor már semmi nem hivatkozik a modulpéldányra;
   a mi felelősségünk, hogy minden hivatkozást elengedjünk (ezt a debug-ellenőrzés igazolja).
 - **Kockázat:** közepes-magas mérnöki munka; korai prototípus szükséges ([21. fejezet](#21-nyitott-döntések-és-kutatási-kockázatok)).
@@ -928,8 +934,29 @@ A prototípus (`engine/module/`) működik; a tesztek WebAssembly alatt futnak (
   hibaként érkezik vissza, és nem viszi le a motort.
 - **Motor-API:** a `VtModuleHost` függvénymutatóin át, közvetlen `call_indirect`-tel (JS nélkül).
 - **M5-ben elkészült:** a komponens- és rendszerregisztráció kezelése kirakáskor (11.5), a libc++
-  importkérdése (11.1). **Később:** szálankénti példányosítás (a táblák szálanként külön léteznek; addig a
-  modul csak a fő szálon fut) és aszinkron fordítás (11.5, korlátok).
+  importkérdése (11.1), a szálankénti példányosítás és az aszinkron fordítás (11.4.2).
+
+#### 11.4.2 Szálankénti példányosítás és aszinkron fordítás (M5)
+
+- A `ModuleLoader` opcionálisan egy `JobSystem`-et kap. Betöltéskor a modult előbb a fő szálon
+  példányosítja (adatrelokáció, statikus konstruktorok), majd a `JobSystem::RunOnEachWorker`-rel minden
+  workeren is: ugyanazzal a `__memory_base`-szel és `__table_base`-szel, saját árnyékveremmel (a
+  modulheapből). A worker táblája szükség esetén előbb nő; a példányosítás tölti fel a slotjait. Az
+  osztott memóriás modul az adatszegmenseit csak egyszer inicializálja, ezért a workereken nem fut újra
+  sem az adat, sem a konstruktor (a teszt relokált mutatóval és konstruktorral ellenőrzi).
+- Kirakáskor minden szál eldobja a példányát és nullázza a tábla-slotjait; a tartomány utána
+  újrahasznosul (20 újratöltés workerekkel: a tábla mérete változatlan).
+- Betöltés és kirakás csak akkor történik, amikor nem fut modulkód jobban (a szerkesztőben képkocka-
+  határon); a `RunOnEachWorker` a fő szálon pörögve vár (a böngésző fő szála nem blokkolhat).
+- Egy trap a modul veremmutatóját nem állítja vissza: hiba után a `ResetStacks` minden szálon visszaállítja
+  (a motor saját veremmutatóját a JS-hívóburok menti és állítja vissza, mert a trap motorkeretet is
+  lebonthat, pl. egy tiltott host-hívásnál).
+- **Aszinkron fordítás:** `BeginLoad` ellenőriz és `WebAssembly.compile`-lal a háttérben fordít; a `Poll`
+  a kész modult példányosítja. A `GameCode` ezt kétlépcsősen adja tovább (`BeginLoad` → `PollLoad` →
+  `FinishLoad`), így a szerkesztő a cserét maga időzíti (előbb leállítja a Play-t). Fordítás közben
+  érkező újabb build lecseréli a folyamatban lévőt; a megszakított fordítás eredménye elvész.
+- A szerkesztő `GameCodeController`-e legfeljebb 4 workeres job systemet indít a játékkódnak, és minden
+  képkockán (rajzolás nélkül is) lekérdezi a betöltést.
 
 ### 11.5 Hot reload
 
@@ -948,11 +975,10 @@ Megvalósítás (M5, `engine/script/GameCode`, `editor/core/GameCodeController`)
 - A rendszerek hívása trap-biztos trambulinon át megy; egy trap leállítja a játékkódot, és a hibát a
   napló meg az állapotsor mutatja.
 - A betöltetlen játékkód komponensei a jelenetfájlban megmaradnak (`PendingComponent`): változatlanul
-  visszamentjük őket, és a típus regisztrálásakor hozzáadjuk az entitásokhoz. A szerkesztő ezért a
-  projekt megnyitásakor a modult a jelenet előtt tölti be.
-- **Korlátok (később):** a modul csak a fő szálon fut (szálankénti példányosítás nincs), a fordítás
-  szinkron (`new WebAssembly.Module`); kis játékmodulnál ez nem gond, nagynál a Chromium korlátja miatt
-  aszinkronra kell váltani.
+  visszamentjük őket, és a típus regisztrálásakor hozzáadjuk az entitásokhoz. A szerkesztő a projekt
+  megnyitásakor a modul betöltését a jelenet előtt indítja el.
+- A szerkesztő a modult a háttérben fordítja (11.4.2); a projekt megnyitásakor a jelenet ezért gyakran a
+  modul előtt töltődik be, és a játékkód komponensei `PendingComponent`-ként várnak, amíg a modul kész.
 
 ---
 

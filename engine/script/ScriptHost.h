@@ -6,15 +6,23 @@
 //
 // Structural changes (destroy, add, remove) requested while a system runs are deferred until it returns,
 // so the chunks a query hands out stay valid for the whole system call.
+//
+// Parallel queries (ABI 3) spread a query's chunks over the job system's workers; the module is instantiated
+// on every worker (ModuleLoader with the same JobSystem). Inside a parallel call only log and keyDown are
+// allowed; any other host function ends the call with an error.
 
+#include <atomic>
 #include <bitset>
+#include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "core/jobs/JobSystem.h"
 #include "ecs/World.h"
 #include "module/ModuleAbi.h"
+#include "module/ModuleLoader.h"
 
 namespace vt {
 
@@ -27,7 +35,14 @@ public:
         u32 user = 0;     // pointer passed back to the function
     };
 
-    explicit ScriptHost(World& world);
+    struct ParallelStats {
+        u64 queries = 0;
+        u64 chunks = 0;
+        u64 chunksOnWorkers = 0; // chunks a worker thread ran (the rest ran on the calling thread)
+    };
+
+    // `jobs` (optional): runs parallel queries on its workers; without it they run on the calling thread.
+    explicit ScriptHost(World& world, JobSystem* jobs = nullptr);
     ~ScriptHost();
     VT_NON_COPYABLE(ScriptHost);
 
@@ -49,6 +64,10 @@ public:
     // Keyboard state for the module (browser keyCode values).
     void SetKeyDown(u32 key, bool down);
     void ClearKeys() { m_keys.reset(); }
+
+    ParallelStats Parallel() const {
+        return {m_parallelQueries, m_parallelChunks, m_chunksOnWorkers.load(std::memory_order_relaxed)};
+    }
 
 private:
     struct Query {
@@ -79,11 +98,25 @@ private:
     static void ComponentAdd(void* context, const VtEntity* entity, u32 component, const void* value);
     static void ComponentRemove(void* context, const VtEntity* entity, u32 component);
     static i32 KeyDown(void* context, u32 key);
+    static u32 QueryParallel(void* context, const u32* components, u32 count, u32 writeMask, VtChunkFn fn,
+                             void* user);
 
     bool ValidComponent(u32 component) const;
+    // The chunks of every entity with all `count` components; columns in `writeMask` are marked changed.
+    bool CollectChunks(const u32* components, u32 count, u32 writeMask, std::vector<VtChunk>& out);
+    // Runs fn over m_parallel; false (with m_parallelError) if a call failed.
+    bool RunParallel(u32 fn, u32 user);
+    // Host functions that are not allowed inside a parallel call end it (they must hold no objects with
+    // destructors when they call this).
+    void RefuseInParallel(const char* message) const {
+        if (m_inParallel.load(std::memory_order_relaxed)) {
+            ModuleLoader::AbortModuleCall(message);
+        }
+    }
     void ApplyDeferred();
 
     World& m_world;
+    JobSystem* m_jobs;
     VtModuleHost m_host{};
     VtFrame m_frame{}; // in engine memory (shared with the module), passed to systems
     std::vector<ComponentId> m_components;
@@ -92,6 +125,14 @@ private:
     std::vector<Deferred> m_deferred;
     bool m_inSystem = false;
     std::bitset<256> m_keys;
+    // Parallel query in progress.
+    std::atomic<bool> m_inParallel{false};
+    std::vector<VtChunk> m_parallel;
+    std::mutex m_parallelMutex;
+    std::string m_parallelError; // first failure of the current parallel query
+    u64 m_parallelQueries = 0;
+    u64 m_parallelChunks = 0;
+    std::atomic<u64> m_chunksOnWorkers{0};
 };
 
 } // namespace vt

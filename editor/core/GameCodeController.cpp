@@ -13,6 +13,9 @@ namespace vt::editor {
 namespace {
 
 constexpr f64 kBuildDebounceSeconds = 0.8;
+// Workers for game code jobs (parallel queries): enough for typical game code without taking the whole
+// browser thread pool.
+constexpr u32 kMaxGameWorkers = 4;
 
 bool IsSourcePath(const std::string& path) {
     if (path.rfind(kGameSourceDir, 0) != 0) {
@@ -30,12 +33,15 @@ bool IsSourcePath(const std::string& path) {
 } // namespace
 
 GameCodeController::GameCodeController(EditorContext& context, const AssetNameResolver& assets)
-    : m_context(context), m_assets(assets), m_loader(std::make_unique<ModuleLoader>()),
-      m_game(std::make_unique<GameCode>(context.GetWorld(), *m_loader)) {}
+    : m_context(context), m_assets(assets),
+      m_jobs(std::make_unique<JobSystem>(ModuleLoader::IsSupported() ? std::min(JobSystem::DefaultWorkerCount(), kMaxGameWorkers) : 0u)),
+      m_loader(std::make_unique<ModuleLoader>(HeapFor(MemoryTag::UserModule), m_jobs.get())),
+      m_game(std::make_unique<GameCode>(context.GetWorld(), *m_loader, m_jobs.get())) {}
 
 GameCodeController::~GameCodeController() {
     m_game.reset(); // unloads the module before the loader goes
     m_loader.reset();
+    m_jobs.reset();
 }
 
 bool GameCodeController::LoadFromProject(const std::string& root) {
@@ -53,30 +59,61 @@ bool GameCodeController::LoadFile(const std::string& path, bool reload) {
         m_statusText = "Game code needs the web editor";
         return false;
     }
+    std::string error;
+    if (!m_game->BeginLoad(bytes, "game", error)) {
+        VT_LOG_ERROR("game: {}", error);
+        m_statusText = "Game code not loaded";
+        m_context.SetStatus(reload ? "Game code reload failed (the previous version keeps running)" : "Game code failed to load");
+        return false;
+    }
+    m_loadIsReload = reload;
+    m_statusText = "Game code: compiling...";
+    Poll(); // a synchronous compilation (or a very fast one) finishes at once
+    return true;
+}
+
+bool GameCodeController::Poll() {
+    std::string error;
+    switch (m_game->PollLoad(error)) {
+    case GameCode::LoadProgress::Idle:
+    case GameCode::LoadProgress::Compiling:
+        return false;
+    case GameCode::LoadProgress::Failed:
+        VT_LOG_ERROR("game: {}", error);
+        m_statusText = "Game code not loaded";
+        m_context.SetStatus(m_loadIsReload ? "Game code reload failed (the previous version keeps running)" : "Game code failed to load");
+        return true;
+    case GameCode::LoadProgress::Ready:
+        FinishLoad();
+        return true;
+    }
+    return false;
+}
+
+void GameCodeController::FinishLoad() {
     if (m_context.Mode() != EditorMode::Edit) {
         m_context.Stop(); // the Play snapshot refers to the old component ids
         m_context.SetStatus("Play stopped for the game code reload");
     }
     std::string error;
     std::vector<std::string> warnings;
-    if (!m_game->Load(bytes, "game", error, &warnings)) {
+    if (!m_game->FinishLoad(error, &warnings)) {
         VT_LOG_ERROR("game: {}", error);
         m_statusText = "Game code not loaded";
-        m_context.SetStatus(reload ? "Game code reload failed (the previous version keeps running)" : "Game code failed to load");
-        return false;
+        m_context.SetStatus(m_loadIsReload ? "Game code reload failed (the previous version keeps running)" : "Game code failed to load");
+        return;
     }
     for (const std::string& warning : warnings) {
         VT_LOG_WARN("game: {}", warning);
     }
     ApplyPending();
-    if (reload) {
+    if (m_loadIsReload) {
         m_context.Undo().Clear(); // undo entries hold component ids of the old module
         m_context.SetStatus("Game code reloaded");
     }
     m_statusText = Format("Game code: {} components, {} systems", m_game->Host().Components().size(),
                           m_game->Host().Systems().size());
     m_context.MarkSceneChanged();
-    return true;
 }
 
 void GameCodeController::OnFilesChanged(const std::string& root, const std::vector<std::string>& paths, f64 now) {

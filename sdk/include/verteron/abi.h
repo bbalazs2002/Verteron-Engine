@@ -11,11 +11,12 @@
 // through the shared function table; no JavaScript in between). Module and engine share one linear
 // memory, so component data is read and written in place through the pointers the host returns.
 //
-// Version history: 1 = log only (M1 prototype); 2 = components, systems, queries, entities, input (M5).
+// Version history: 1 = log only (M1 prototype); 2 = components, systems, queries, entities, input (M5);
+// 3 = parallel queries (the module runs on the engine's worker threads too).
 
 #include <stdint.h>
 
-#define VT_MODULE_ABI_VERSION 2u
+#define VT_MODULE_ABI_VERSION 3u
 
 #ifdef __cplusplus
 #define VT_MODULE_EXPORT extern "C" __attribute__((used, visibility("default")))
@@ -94,6 +95,9 @@ typedef struct VtChunk {
     void* columns[VT_QUERY_MAX_COMPONENTS];
 } VtChunk;
 
+// Called for one chunk of a parallel query (possibly on several threads at once).
+typedef void (*VtChunkFn)(void* user, const VtChunk* chunk);
+
 typedef struct VtModuleHost {
     uint32_t abiVersion;
     void* context; // passed back to every host function
@@ -127,6 +131,14 @@ typedef struct VtModuleHost {
 
     // Input: key codes are the browser's KeyboardEvent.keyCode values (A = 65, Space = 32, Left = 37, ...).
     int32_t (*keyDown)(void* context, uint32_t key);
+
+    // ---- ABI 3 ----
+    // Calls fn(user, chunk) for every chunk of the query (arguments as for queryBegin), spread over the
+    // engine's worker threads, and returns when every call has finished. Inside fn only log and keyDown may
+    // be called; any other host function, or a trap in one of the calls, ends the calling system with an
+    // error. Returns the number of chunks.
+    uint32_t (*queryParallel)(void* context, const uint32_t* components, uint32_t count, uint32_t writeMask,
+                              VtChunkFn fn, void* user);
 } VtModuleHost;
 
 #ifdef __cplusplus

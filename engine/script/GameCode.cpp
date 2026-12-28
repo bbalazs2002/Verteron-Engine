@@ -9,7 +9,8 @@
 
 namespace vt {
 
-GameCode::GameCode(World& world, ModuleLoader& loader) : m_world(world), m_loader(loader), m_host(world) {
+GameCode::GameCode(World& world, ModuleLoader& loader, JobSystem* jobs)
+    : m_world(world), m_loader(loader), m_host(world, jobs) {
     // Engine components a module may look up by name.
     ComponentRegistry& registry = world.Registry();
     registry.Register<LocalTransform>();
@@ -114,6 +115,57 @@ bool GameCode::Load(std::span<const u8> wasm, std::string_view name, std::string
     if (next.IsNull()) {
         return false;
     }
+    return Adopt(next, wasm, name, error, warnings);
+}
+
+bool GameCode::BeginLoad(std::span<const u8> wasm, std::string_view name, std::string& error) {
+    if (!m_next.IsNull()) {
+        m_loader.Unload(m_next); // a newer build replaces the one still compiling
+        m_next = {};
+    }
+    m_next = m_loader.BeginLoad(wasm, name, error);
+    if (m_next.IsNull()) {
+        return false;
+    }
+    m_nextBytes.assign(wasm.begin(), wasm.end());
+    m_nextName = name;
+    return true;
+}
+
+GameCode::LoadProgress GameCode::PollLoad(std::string& error) {
+    if (m_next.IsNull()) {
+        return LoadProgress::Idle;
+    }
+    switch (m_loader.Poll(m_next, error)) {
+    case ModuleState::Compiling:
+        return LoadProgress::Compiling;
+    case ModuleState::Ready:
+        return LoadProgress::Ready;
+    case ModuleState::Failed:
+        break;
+    }
+    m_next = {}; // the loader already dropped it
+    m_nextBytes.clear();
+    m_nextName.clear();
+    return LoadProgress::Failed;
+}
+
+bool GameCode::FinishLoad(std::string& error, std::vector<std::string>* warnings) {
+    if (m_next.IsNull() || !m_loader.IsLoaded(m_next)) {
+        error = "no module is ready to load";
+        return false;
+    }
+    const ModuleHandle next = m_next;
+    const std::vector<u8> bytes = std::move(m_nextBytes);
+    const std::string name = std::move(m_nextName);
+    m_next = {};
+    m_nextBytes.clear();
+    m_nextName.clear();
+    return Adopt(next, bytes, name, error, warnings);
+}
+
+bool GameCode::Adopt(ModuleHandle next, std::span<const u8> wasm, std::string_view name, std::string& error,
+                     std::vector<std::string>* warnings) {
     // 2. Take the old module out, keeping the state of its components.
     const std::vector<CapturedComponent> captured = Capture();
     m_host.ClearRegistrations();
@@ -154,6 +206,12 @@ bool GameCode::Load(std::span<const u8> wasm, std::string_view name, std::string
 }
 
 void GameCode::Unload() {
+    if (!m_next.IsNull()) {
+        m_loader.Unload(m_next);
+        m_next = {};
+        m_nextBytes.clear();
+        m_nextName.clear();
+    }
     m_host.ClearRegistrations();
     if (!m_module.IsNull()) {
         m_loader.Unload(m_module);
@@ -180,11 +238,13 @@ bool GameCode::Update(f32 deltaSeconds, std::string& error) {
         m_frame.deltaTime = 0.0f;
         if (!m_host.RunPhase(VT_PHASE_START, m_frame, error)) {
             m_failed = true;
+            m_loader.ResetStacks(m_module); // the trap left the module's stack pointer where it was
             return false;
         }
     }
     if (!m_host.RunPhase(VT_PHASE_UPDATE, m_frame, error) || !m_host.RunPhase(VT_PHASE_LATE_UPDATE, m_frame, error)) {
         m_failed = true;
+        m_loader.ResetStacks(m_module);
         return false;
     }
     m_frame.time += static_cast<double>(m_frame.deltaTime);

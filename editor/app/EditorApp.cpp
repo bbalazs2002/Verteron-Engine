@@ -478,6 +478,9 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     // Project events and autosave run even when no frame is drawn.
     m_now = frame.timeSeconds;
     ProcessProjectEvents();
+    if (m_gameCode->Poll()) { // a game module finished compiling in the background
+        RequestRedraw();
+    }
 
     // Lazy redraw: build a frame only when something may have changed.
     const bool continuous = m_shell->WantsContinuousRedraw() || m_viewport->Busy() || m_selfTest != nullptr;
@@ -584,7 +587,9 @@ bool EditorApp::Frame(const FrameInfo& frame) {
             const LocalTransform* transform = m_world->GetConst<LocalTransform>(m_gameCheckEntity);
             const f32 y = transform != nullptr ? transform->position.y : 0.0f;
             if (transform != nullptr && std::abs(y) > 1e-4f && !m_gameCode->Game().Failed()) {
-                VT_LOG_INFO("editor selftest: game code ran (y = {} after {} frames)", y, m_gameCheckFrames);
+                const ScriptHost::ParallelStats parallel = m_gameCode->Game().Host().Parallel();
+                VT_LOG_INFO("editor selftest: game code ran (y = {} after {} frames; {} parallel chunks, {} on workers)",
+                            y, m_gameCheckFrames, parallel.chunks, parallel.chunksOnWorkers);
             } else {
                 VT_LOG_ERROR("editor selftest: the game code did not move the entity (y = {}, failed {})", y, m_gameCode->Game().Failed());
             }

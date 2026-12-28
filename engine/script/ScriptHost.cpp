@@ -1,6 +1,7 @@
 #include "script/ScriptHost.h"
 
 #include <cstring>
+#include <thread>
 
 #include "core/Format.h"
 #include "core/Log.h"
@@ -26,7 +27,7 @@ constexpr u32 kMaxQueries = 64;
 
 } // namespace
 
-ScriptHost::ScriptHost(World& world) : m_world(world) {
+ScriptHost::ScriptHost(World& world, JobSystem* jobs) : m_world(world), m_jobs(jobs) {
     m_host.abiVersion = VT_MODULE_ABI_VERSION;
     m_host.context = this;
     m_host.log = &Log;
@@ -43,6 +44,7 @@ ScriptHost::ScriptHost(World& world) : m_world(world) {
     m_host.componentAdd = &ComponentAdd;
     m_host.componentRemove = &ComponentRemove;
     m_host.keyDown = &KeyDown;
+    m_host.queryParallel = &QueryParallel;
 }
 
 ScriptHost::~ScriptHost() {
@@ -62,6 +64,7 @@ void ScriptHost::Log(void*, i32 level, const char* message) {
 
 i32 ScriptHost::ComponentRegister(void* context, const VtComponentDesc* desc) {
     ScriptHost& self = Self(context);
+    self.RefuseInParallel("componentRegister cannot be called inside ParallelEach");
     if (desc == nullptr || desc->fieldCount > 64) {
         VT_LOG_ERROR("game: invalid component description");
         return -1;
@@ -102,12 +105,14 @@ i32 ScriptHost::ComponentRegister(void* context, const VtComponentDesc* desc) {
 }
 
 i32 ScriptHost::ComponentFind(void* context, const char* name) {
+    Self(context).RefuseInParallel("componentFind cannot be called inside ParallelEach");
     const std::optional<ComponentId> id = Self(context).m_world.Registry().FindByName(ModuleString(name, 128));
     return id ? static_cast<i32>(*id) : -1;
 }
 
 i32 ScriptHost::SystemRegister(void* context, const char* name, u32 phase, VtSystemFn function, void* user) {
     ScriptHost& self = Self(context);
+    self.RefuseInParallel("systemRegister cannot be called inside ParallelEach");
     if (function == nullptr || phase > VT_PHASE_LATE_UPDATE) {
         VT_LOG_ERROR("game: system '{}' has no function or an unknown phase", ModuleString(name));
         return -1;
@@ -121,20 +126,48 @@ bool ScriptHost::ValidComponent(u32 component) const {
     return component < kMaxComponents && m_world.Registry().IsRegistered(static_cast<ComponentId>(component));
 }
 
-u32 ScriptHost::QueryBegin(void* context, const u32* components, u32 count, u32 writeMask) {
-    ScriptHost& self = Self(context);
+bool ScriptHost::CollectChunks(const u32* components, u32 count, u32 writeMask, std::vector<VtChunk>& out) {
+    out.clear();
     if (components == nullptr || count == 0 || count > VT_QUERY_MAX_COMPONENTS) {
-        return 0;
+        return false;
     }
     ComponentMask required;
     std::array<ComponentId, VT_QUERY_MAX_COMPONENTS> ids{};
     for (u32 i = 0; i < count; ++i) {
-        if (!self.ValidComponent(components[i])) {
-            return 0;
+        if (!ValidComponent(components[i])) {
+            return false;
         }
         ids[i] = static_cast<ComponentId>(components[i]);
         required.set(ids[i]);
     }
+    const u32 version = m_world.Version();
+    for (const auto& archetype : m_world.Archetypes()) {
+        if ((archetype->Mask() & required) != required || archetype->EntityCount() == 0) {
+            continue;
+        }
+        for (Chunk& chunk : archetype->Chunks()) {
+            if (chunk.count == 0) {
+                continue;
+            }
+            VtChunk item{};
+            item.count = chunk.count;
+            item.entities = reinterpret_cast<const VtEntity*>(archetype->Entities(chunk));
+            for (u32 i = 0; i < count; ++i) {
+                const auto column = static_cast<u32>(archetype->ColumnOf(ids[i]));
+                if ((writeMask & (1u << i)) != 0) {
+                    chunk.columnVersions[column] = version;
+                }
+                item.columns[i] = archetype->Column(chunk, column);
+            }
+            out.push_back(item);
+        }
+    }
+    return true;
+}
+
+u32 ScriptHost::QueryBegin(void* context, const u32* components, u32 count, u32 writeMask) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("queryBegin cannot be called inside ParallelEach");
     u32 slot = 0;
     while (slot < self.m_queries.size() && self.m_queries[slot].active) {
         ++slot;
@@ -147,36 +180,67 @@ u32 ScriptHost::QueryBegin(void* context, const u32* components, u32 count, u32 
         self.m_queries.emplace_back();
     }
     Query& query = self.m_queries[slot];
+    if (!self.CollectChunks(components, count, writeMask, query.chunks)) {
+        return 0;
+    }
     query.active = true;
     query.next = 0;
-    query.chunks.clear();
-    const u32 version = self.m_world.Version();
-    for (const auto& archetype : self.m_world.Archetypes()) {
-        if ((archetype->Mask() & required) != required || archetype->EntityCount() == 0) {
-            continue;
-        }
-        for (Chunk& chunk : archetype->Chunks()) {
-            if (chunk.count == 0) {
-                continue;
-            }
-            VtChunk out{};
-            out.count = chunk.count;
-            out.entities = reinterpret_cast<const VtEntity*>(archetype->Entities(chunk));
-            for (u32 i = 0; i < count; ++i) {
-                const auto column = static_cast<u32>(archetype->ColumnOf(ids[i]));
-                if ((writeMask & (1u << i)) != 0) {
-                    chunk.columnVersions[column] = version;
-                }
-                out.columns[i] = archetype->Column(chunk, column);
-            }
-            query.chunks.push_back(out);
-        }
-    }
     return slot + 1;
+}
+
+bool ScriptHost::RunParallel(u32 fn, u32 user) {
+    m_parallelError.clear();
+    const auto mainThread = std::this_thread::get_id();
+    auto run = [this, fn, user, mainThread](u32 begin, u32 end) {
+        for (u32 i = begin; i < end; ++i) {
+            std::string reason;
+            const u32 chunk = static_cast<u32>(reinterpret_cast<uintptr_t>(&m_parallel[i]));
+            if (!ModuleLoader::CallFunction(fn, user, chunk, reason)) {
+                std::lock_guard lock(m_parallelMutex);
+                if (m_parallelError.empty()) {
+                    m_parallelError = std::move(reason);
+                }
+                return; // the system stops; the other chunks of this batch are skipped
+            }
+            if (std::this_thread::get_id() != mainThread) {
+                m_chunksOnWorkers.fetch_add(1, std::memory_order_relaxed);
+            }
+        }
+    };
+    const u32 count = static_cast<u32>(m_parallel.size());
+    m_inParallel.store(true, std::memory_order_relaxed);
+    if (m_jobs != nullptr && m_jobs->WorkerCount() > 0) {
+        m_jobs->ParallelFor(count, 1, run);
+    } else {
+        run(0, count);
+    }
+    m_inParallel.store(false, std::memory_order_relaxed);
+    m_parallelQueries += 1;
+    m_parallelChunks += count;
+    return m_parallelError.empty();
+}
+
+u32 ScriptHost::QueryParallel(void* context, const u32* components, u32 count, u32 writeMask, VtChunkFn fn,
+                              void* user) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("ParallelEach cannot be nested");
+    if (fn == nullptr || !self.CollectChunks(components, count, writeMask, self.m_parallel)) {
+        return 0;
+    }
+    const u32 chunks = static_cast<u32>(self.m_parallel.size());
+    const bool ok = self.RunParallel(static_cast<u32>(reinterpret_cast<uintptr_t>(fn)),
+                                     static_cast<u32>(reinterpret_cast<uintptr_t>(user)));
+    if (!ok) {
+        // The error ends the calling system (m_parallelError outlives the unwinding: no local objects here).
+        self.m_parallelError.insert(0, "in ParallelEach: ");
+        ModuleLoader::AbortModuleCall(self.m_parallelError.c_str());
+    }
+    return chunks;
 }
 
 i32 ScriptHost::QueryNext(void* context, u32 query, VtChunk* chunk) {
     ScriptHost& self = Self(context);
+    self.RefuseInParallel("queryNext cannot be called inside ParallelEach");
     if (query == 0 || query > self.m_queries.size() || chunk == nullptr) {
         return 0;
     }
@@ -190,12 +254,14 @@ i32 ScriptHost::QueryNext(void* context, u32 query, VtChunk* chunk) {
 
 void ScriptHost::QueryEnd(void* context, u32 query) {
     ScriptHost& self = Self(context);
+    self.RefuseInParallel("queryEnd cannot be called inside ParallelEach");
     if (query != 0 && query <= self.m_queries.size()) {
         self.m_queries[query - 1].active = false;
     }
 }
 
 void ScriptHost::EntityCreate(void* context, VtEntity* out) {
+    Self(context).RefuseInParallel("Create cannot be called inside ParallelEach");
     // Creating is safe during a system: a new entity has no components, so no query can see it yet.
     const Entity entity = Self(context).m_world.Create();
     if (out != nullptr) {
@@ -205,6 +271,7 @@ void ScriptHost::EntityCreate(void* context, VtEntity* out) {
 
 void ScriptHost::EntityDestroy(void* context, const VtEntity* entity) {
     ScriptHost& self = Self(context);
+    self.RefuseInParallel("Destroy cannot be called inside ParallelEach");
     const Entity e = ToEntity(entity);
     if (!self.m_world.IsAlive(e)) {
         return;
@@ -217,11 +284,13 @@ void ScriptHost::EntityDestroy(void* context, const VtEntity* entity) {
 }
 
 i32 ScriptHost::EntityAlive(void* context, const VtEntity* entity) {
+    Self(context).RefuseInParallel("Alive cannot be called inside ParallelEach");
     return Self(context).m_world.IsAlive(ToEntity(entity)) ? 1 : 0;
 }
 
 void* ScriptHost::ComponentGet(void* context, const VtEntity* entity, u32 component, i32 write) {
     ScriptHost& self = Self(context);
+    self.RefuseInParallel("Get/Read/Has cannot be called inside ParallelEach");
     const Entity e = ToEntity(entity);
     if (!self.ValidComponent(component) || !self.m_world.IsAlive(e) ||
         !self.m_world.HasRaw(e, static_cast<ComponentId>(component))) {
@@ -232,6 +301,7 @@ void* ScriptHost::ComponentGet(void* context, const VtEntity* entity, u32 compon
 
 void ScriptHost::ComponentAdd(void* context, const VtEntity* entity, u32 component, const void* value) {
     ScriptHost& self = Self(context);
+    self.RefuseInParallel("Add cannot be called inside ParallelEach");
     const Entity e = ToEntity(entity);
     if (!self.ValidComponent(component) || !self.m_world.IsAlive(e)) {
         return;
@@ -254,6 +324,7 @@ void ScriptHost::ComponentAdd(void* context, const VtEntity* entity, u32 compone
 
 void ScriptHost::ComponentRemove(void* context, const VtEntity* entity, u32 component) {
     ScriptHost& self = Self(context);
+    self.RefuseInParallel("Remove cannot be called inside ParallelEach");
     const Entity e = ToEntity(entity);
     if (!self.ValidComponent(component) || !self.m_world.IsAlive(e)) {
         return;

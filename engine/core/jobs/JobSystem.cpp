@@ -15,7 +15,7 @@ JobSystem::JobSystem(u32 workerCount) {
     m_ring.resize(kInitialCapacity);
     m_workers.reserve(workerCount);
     for (u32 i = 0; i < workerCount; ++i) {
-        m_workers.emplace_back([this] { WorkerLoop(); });
+        m_workers.emplace_back([this, i] { WorkerLoop(i); });
     }
 }
 
@@ -95,18 +95,49 @@ void JobSystem::Wait(JobCounter& counter) {
     }
 }
 
-void JobSystem::WorkerLoop() {
+void JobSystem::RunOnEachWorker(WorkerFunction fn) {
+    if (m_workers.empty()) {
+        return;
+    }
+    VT_ASSERT(m_broadcastPending.load(std::memory_order_acquire) == 0, "RunOnEachWorker is not reentrant");
+    {
+        std::lock_guard lock(m_mutex);
+        m_broadcast = &fn;
+        m_broadcastPending.store(static_cast<u32>(m_workers.size()), std::memory_order_release);
+        ++m_broadcastRound;
+    }
+    m_wakeUp.notify_all();
+    // The browser main thread must not block: spin (the workers are idle at a frame boundary).
+    while (m_broadcastPending.load(std::memory_order_acquire) != 0) {
+        std::this_thread::yield();
+    }
+    std::lock_guard lock(m_mutex);
+    m_broadcast = nullptr;
+}
+
+void JobSystem::WorkerLoop(u32 index) {
+    u64 seenRound = 0;
     for (;;) {
         Job job;
+        WorkerFunction* broadcast = nullptr;
         {
             std::unique_lock lock(m_mutex);
-            m_wakeUp.wait(lock, [this] { return m_stopping || m_count > 0; });
-            if (m_count == 0) {
+            m_wakeUp.wait(lock, [&] { return m_stopping || m_count > 0 || m_broadcastRound != seenRound; });
+            if (m_broadcastRound != seenRound) {
+                seenRound = m_broadcastRound;
+                broadcast = m_broadcast;
+            } else if (m_count == 0) {
                 return; // stopping and drained
+            } else {
+                job = std::move(m_ring[m_head]);
+                m_head = (m_head + 1) % m_ring.size();
+                --m_count;
             }
-            job = std::move(m_ring[m_head]);
-            m_head = (m_head + 1) % m_ring.size();
-            --m_count;
+        }
+        if (broadcast != nullptr) {
+            (*broadcast)(index);
+            m_broadcastPending.fetch_sub(1, std::memory_order_acq_rel);
+            continue;
         }
         Execute(job);
     }

@@ -8,12 +8,15 @@
 // - keeps scene components of types the module does not (yet) register, so saving never loses them.
 // A hot reload in Play mode stops Play first: the snapshot taken at Play holds component ids that the
 // reload changes. Undo history is cleared after a reload for the same reason.
+// Modules compile in the background (Poll swaps them in when ready) and run on a small job system as well,
+// so that game code can use parallel queries.
 
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "core/EditorContext.h"
+#include "core/jobs/JobSystem.h"
 #include "module/ModuleLoader.h"
 #include "scene/SceneSerializer.h"
 #include "script/GameCode.h"
@@ -29,8 +32,13 @@ public:
     ~GameCodeController();
     VT_NON_COPYABLE(GameCodeController);
 
-    // Loads <root>/build/game.wasm if it exists (project open or restore). True if a module is loaded.
+    // Starts loading <root>/build/game.wasm if it exists (project open or restore). True if a load started;
+    // scene components of the module's types wait as pending components until it is ready.
     bool LoadFromProject(const std::string& root);
+    // Call every frame (also when no frame is drawn): swaps in a module whose compilation finished. True if
+    // something changed (redraw).
+    bool Poll();
+    bool Loading() const { return m_game->Loading(); }
     // Changed project paths: reloads a new module; notes source changes for the automatic build.
     void OnFilesChanged(const std::string& root, const std::vector<std::string>& paths, f64 now);
     // Unloads the module (project closed or replaced).
@@ -62,15 +70,18 @@ public:
 
 private:
     bool LoadFile(const std::string& path, bool reload);
+    void FinishLoad();
     void ApplyPending();
 
     EditorContext& m_context;
     const AssetNameResolver& m_assets;
+    std::unique_ptr<JobSystem> m_jobs; // declared before the loader and the game code: destroyed after them
     std::unique_ptr<ModuleLoader> m_loader;
     std::unique_ptr<GameCode> m_game;
     std::vector<PendingComponent> m_pending;
     std::string m_statusText;
     bool m_playing = false;
+    bool m_loadIsReload = false;
     bool m_autoBuild = true;
     f64 m_buildAt = -1.0; // when the debounced automatic build is due (< 0: none)
 };
