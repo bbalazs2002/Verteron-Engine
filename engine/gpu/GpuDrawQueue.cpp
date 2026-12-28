@@ -313,7 +313,7 @@ void GpuDrawQueue::Update(const SceneSync& sync, const GpuScene& scene, const Gp
     m_bindingsDirty = false;
 }
 
-void GpuDrawQueue::Cull(const wgpu::ComputePassEncoder& pass) const {
+void GpuDrawQueue::Cull(const wgpu::ComputePassEncoder& pass, bool shadowViews) const {
     if (!IsValid() || !m_cullGroup || m_batches.Batches().empty()) {
         return;
     }
@@ -321,7 +321,8 @@ void GpuDrawQueue::Cull(const wgpu::ComputePassEncoder& pass) const {
     pass.SetPipeline(m_resetPipeline);
     pass.DispatchWorkgroups((BatchCount() + kWorkgroupSize - 1) / kWorkgroupSize, m_viewCount + 1);
     pass.SetPipeline(m_cullPipeline);
-    pass.DispatchWorkgroups((m_renderableCount + kWorkgroupSize - 1) / kWorkgroupSize, m_viewCount);
+    // View 0 is the camera; the reset above cleared every view's arguments, so skipped views draw nothing.
+    pass.DispatchWorkgroups((m_renderableCount + kWorkgroupSize - 1) / kWorkgroupSize, shadowViews ? m_viewCount : 1);
 }
 
 void GpuDrawQueue::CullLate(const wgpu::ComputePassEncoder& pass) const {

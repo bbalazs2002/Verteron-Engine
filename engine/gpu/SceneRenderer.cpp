@@ -103,12 +103,14 @@ void SceneRenderer::Update(const SceneSync& sync, LightSync& lights, MaterialTab
 
 std::vector<RenderPassInfo> SceneRenderer::DescribePasses() const {
     const bool occlusion = m_drawQueue->OcclusionEnabled();
+    const bool lights = DebugModeUsesLights(m_debugMode);
+    const bool shadows = DebugModeUsesShadows(m_debugMode);
     return {
         {"Transform propagation", true, "per hierarchy level, workgroup 64", true},
-        {"Shadow setup", true, "cascades, spot and cube-face views, workgroup 32", true},
-        {"Light clusters", true, "16x9x24 clusters, workgroup 64", true},
-        {"Culling (early)", true, "frustum + last frame's visibility, workgroup 64", true},
-        {"Shadow tiles", false, "Depth32Float atlas, indirect draws", true},
+        {"Shadow setup", true, "cascades, spot and cube-face views, workgroup 32", shadows},
+        {"Light clusters", true, "16x9x24 clusters, workgroup 64", lights},
+        {"Culling (early)", true, shadows ? "frustum + last frame's visibility, workgroup 64" : "camera only, workgroup 64", true},
+        {"Shadow tiles", false, "Depth32Float atlas, indirect draws", shadows},
         {"Forward (early)", false, "rgba16float HDR + Depth32Float", true},
         {"Hi-Z build", true, "depth pyramid, workgroup 8x8", occlusion},
         {"Culling (late)", true, "occlusion against Hi-Z, workgroup 64", occlusion},
@@ -124,18 +126,28 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         view.view, view.projection, {static_cast<f32>(view.width), static_cast<f32>(view.height)}, view.seconds,
         view.delta, static_cast<f32>(view.frameIndex), view.ambient, view.debugMode);
     m_resources.Queue().WriteBuffer(m_frameUniforms, 0, &uniforms, sizeof(uniforms));
+    // Views without lights or shadows (debug views, the cheap "No materials" view) skip that GPU work.
+    m_debugMode = view.debugMode;
+    const bool lights = DebugModeUsesLights(view.debugMode);
+    const bool shadows = DebugModeUsesShadows(view.debugMode);
     m_tone->SetExposure(view.exposure,
                         IsLitDebugMode(view.debugMode) ? ToneCurve::AcesFit : ToneCurve::Clamp);
 
     {
         const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
         m_scene->Propagate(compute);
-        m_shadows->Setup(compute);
-        m_clusters->Build(compute);
-        m_drawQueue->Cull(compute);
+        if (shadows) {
+            m_shadows->Setup(compute);
+        }
+        if (lights) {
+            m_clusters->Build(compute);
+        }
+        m_drawQueue->Cull(compute, shadows);
         compute.End();
     }
-    m_shadows->Render(encoder, *m_drawQueue, *m_meshes);
+    if (shadows) {
+        m_shadows->Render(encoder, *m_drawQueue, *m_meshes);
+    }
 
     // Early pass: what was visible last frame (everything in the frustum without occlusion culling).
     wgpu::RenderPassColorAttachment color;

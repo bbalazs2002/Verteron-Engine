@@ -112,20 +112,21 @@ fn vs_main(input : VertexIn, @builtin(instance_index) instance : u32) -> VertexO
 
 @fragment
 fn fs_main(input : VertexOut) -> @location(0) vec4f {
+    let normal = normalize(input.normal);
+    if (frame.debug.x == DEBUG_NO_MATERIALS) {
+        // Geometry only, as cheap as possible: no material read, relief, lights or shadows. A sky/ground
+        // term plus a view-facing term keep the shapes readable. (frame.debug is uniform, so this branch
+        // does not break the uniformity the derivatives below need.)
+        let to_camera = normalize(frame.camera_position.xyz - input.world_position);
+        let sky = mix(0.35, 1.0, normal.y * 0.5 + 0.5);
+        let facing = max(dot(normal, to_camera), 0.0);
+        return vec4f(vec3f(0.62 * (0.55 * sky + 0.45 * facing)), 1.0);
+    }
     var surface : Surface;
     surface.position = input.world_position;
-    surface.normal = normalize(input.normal);
+    surface.normal = normal;
     surface.view = normalize(frame.camera_position.xyz - input.world_position);
     surface.material = materials[input.material];
-    if (frame.debug.x == DEBUG_NO_MATERIALS) {
-        // Geometry only: neutral grey, a faint highlight, no emission and no relief.
-        surface.material.diffuse = vec4f(0.6, 0.6, 0.6, 1.0);
-        surface.material.specular = vec4f(0.08, 0.08, 0.08, 24.0);
-        surface.material.ambient = vec4f(0.0);
-        surface.material.emission = vec4f(0.0);
-        surface.material.relief_layer = NO_RELIEF;
-        surface.material.uv_scale = 1.0;
-    }
 
     // Derivatives in uniform control flow (needed by the relief tangent frame).
     let uv = input.uv * surface.material.uv_scale;
@@ -156,7 +157,7 @@ fn fs_main(input : VertexOut) -> @location(0) vec4f {
     let cluster = cluster_index(input.clip_position.xy, frame.viewport.xy, distance, frame.projection.z,
                                 frame.projection.w) * CLUSTER_STRIDE;
     let cluster_count = clusters[cluster];
-    if (frame.debug.x != DEBUG_NONE && frame.debug.x != DEBUG_NO_MATERIALS) {
+    if (frame.debug.x != DEBUG_NONE) {
         return vec4f(debug_view(surface, has_relief, relief_hit, cluster_count), 1.0);
     }
     for (var i = 0u; i < cluster_count; i = i + 1u) {

@@ -122,6 +122,7 @@ private:
     u32 m_width = 0;
     u32 m_height = 0;
     bool m_statisticsRequested = false;
+    RenderDebugMode m_debugMode = RenderDebugMode::None; // of the last Render (DescribePasses)
 };
 
 } // namespace vt

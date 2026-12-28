@@ -41,7 +41,8 @@ public:
                 const HiZPyramid& hiz, bool occlusion);
     // Records the reset and culling dispatches for every view (after transform propagation and shadow
     // setup in the same pass).
-    void Cull(const wgpu::ComputePassEncoder& pass) const;
+    // `shadowViews` = false culls for the camera only (the shadow views draw nothing this frame).
+    void Cull(const wgpu::ComputePassEncoder& pass, bool shadowViews = true) const;
     // Records the late occlusion test (after the Hi-Z pyramid was built from the early pass's depth).
     void CullLate(const wgpu::ComputePassEncoder& pass) const;
     // Issues the batches of `view` (or LateView()). The caller has set the pipeline (built with

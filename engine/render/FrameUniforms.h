@@ -18,13 +18,21 @@ enum class RenderDebugMode : u32 {
     LightCount = 4,   // lights in the fragment's cluster (forward+)
     Normals = 5,      // world-space normals as colour (relief normals included)
     Unlit = 6,        // material colours with a flat ambient tint, no lights
-    NoMaterials = 7,  // lit, but every surface is plain grey (geometry and lighting only)
+    NoMaterials = 7,  // geometry only: plain grey, no materials, lights or shadows (cheapest view)
 };
 constexpr u32 kRenderDebugModeCount = 8;
 
-// Debug views that show lit HDR radiance (they keep the tone curve).
+// Views that show lit HDR radiance (they keep the tone curve).
 constexpr bool IsLitDebugMode(RenderDebugMode mode) {
-    return mode == RenderDebugMode::None || mode == RenderDebugMode::NoMaterials;
+    return mode == RenderDebugMode::None;
+}
+// What a view needs from the frame: the renderer skips the light clustering and the shadow work (setup,
+// shadow-view culling, shadow tiles) for views that do not show them.
+constexpr bool DebugModeUsesLights(RenderDebugMode mode) {
+    return mode == RenderDebugMode::None || mode == RenderDebugMode::LightCount;
+}
+constexpr bool DebugModeUsesShadows(RenderDebugMode mode) {
+    return mode == RenderDebugMode::None;
 }
 
 struct FrameUniforms {

@@ -4,6 +4,27 @@
 
 #include "core/Log.h"
 
+#if VT_PLATFORM_WEB
+#include <emscripten/emscripten.h>
+#endif
+
+namespace {
+#if VT_PLATFORM_WEB
+// Chrome on Windows ignores powerPreference and warns about it on every start (crbug.com/369219127).
+EM_JS(int, vt_gpu_is_windows, (), {
+    const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.userAgent;
+    return /Win/.test(platform) ? 1 : 0;
+});
+bool PowerPreferenceIgnored() {
+    return vt_gpu_is_windows() != 0;
+}
+#else
+bool PowerPreferenceIgnored() {
+    return false;
+}
+#endif
+} // namespace
+
 namespace vt {
 
 namespace {
@@ -47,7 +68,10 @@ void GpuContext::Initialize(const std::string& canvasSelector, u32 width, u32 he
 #endif
 
     wgpu::RequestAdapterOptions options;
-    options.powerPreference = wgpu::PowerPreference::HighPerformance;
+    // The discrete GPU where the choice matters (laptops, Macs with two GPUs); left out where it is ignored.
+    if (!PowerPreferenceIgnored()) {
+        options.powerPreference = wgpu::PowerPreference::HighPerformance;
+    }
     options.compatibleSurface = m_surface;
     m_state = GpuState::RequestingAdapter;
     m_instance.RequestAdapter(&options, wgpu::CallbackMode::AllowSpontaneous,

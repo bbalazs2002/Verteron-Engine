@@ -328,7 +328,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   Chrome (25 checks, including GPU picking).
 
 - M3 fixes after the user's review: view modes Normals, Unlit (material colours under a sky/ground
-  ambient) and No materials (lit, plain grey, no relief), also as `?debug=normals|unlit|no-materials` in
+  ambient) and No materials (plain grey geometry), also as `?debug=normals|unlit|no-materials` in
   the runtime (CI screenshots); WASD/QE camera movement without holding a mouse button (World: along the
   ground and world up, Local: camera axes), tools on 1-4, Shift + wheel sets the speed, Shift + right
   drag pans; top bar text centred; the UI keeps redrawing 0.75 s after input (ImGui's time-based modal
@@ -337,6 +337,11 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   hover flag, so a handle hovered once could never be grabbed) and `IsUsing`/`IsOver` were queried
   outside the gizmo's ID scope (always false). New headless tests drag the gizmo and drive the camera
   with simulated input.
+- No materials is now the cheapest view (user request): no material reads, relief, lights or shadows in
+  the shader, and the renderer skips the light clustering for every view that does not show lights and
+  the shadow setup, shadow-view culling and shadow tiles for every view without shadows (Compute Passes
+  shows them inactive). `powerPreference` is no longer passed on Windows, where Chrome ignores it and
+  warns (crbug.com/369219127).
 
 ## Next steps
 

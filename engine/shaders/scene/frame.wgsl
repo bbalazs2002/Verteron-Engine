@@ -22,7 +22,7 @@ const DEBUG_RELIEF_CONE : u32 = 3u;
 const DEBUG_LIGHT_COUNT : u32 = 4u;
 const DEBUG_NORMALS : u32 = 5u;      // world-space normal as colour
 const DEBUG_UNLIT : u32 = 6u;        // material colours with a flat ambient tint, no lights or shadows
-const DEBUG_NO_MATERIALS : u32 = 7u; // lit like Lit, but every surface is plain grey without relief
+const DEBUG_NO_MATERIALS : u32 = 7u; // geometry only: grey, no materials, lights, shadows or relief
 
 fn camera_forward(frame : Frame) -> vec3f {
     return -frame.inverse_view[2].xyz;
