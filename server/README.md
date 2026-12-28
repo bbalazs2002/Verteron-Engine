@@ -75,6 +75,12 @@ separate maintenance task: change all three (and `@types/node`), then run the fu
 `docker build -f server/Dockerfile -t verteron:<version> --build-arg VERSION=<version> .` from the
 repository root after the web editor build;
 `docker build -f server/Dockerfile.compiler -t verteron-compiler:<version> --build-arg VERSION=<version> .`
-for the compiler (`deploy/compiler-smoke.sh verteron-compiler:<version>` checks it). Deployment through
+for the compiler (`deploy/compiler-smoke.sh verteron-compiler:<version>` checks it). Both images are slim and flattened
+into one layer: the app image drops npm, corepack, the Node.js headers and the development-only files of
+its dependencies; the compiler image takes from the official Emscripten image only the files a side-module
+build uses (clang, wasm-ld, wasm-opt, llvm-objcopy, llvm-cxxfilt, Clang's headers, the Python driver, and a
+cache filled by building the starter game) and runs them on the slim Node.js image with Python 3. Its last
+build step compiles the starter game with the cache frozen, so a file the subset lacks fails the build. If a
+future Emscripten needs another tool, add it to the copy list in `Dockerfile.compiler`. Deployment through
 the Installer: `deploy/deploy.json` (schema 2: two images, the compiler is an optional service),
 `deploy/docker-compose.deploy.yml`, `server/migrations/migrations.txt`.

@@ -855,6 +855,11 @@ sequenceDiagram
 - **Fordítószolgáltatás** (`verteron-compiler` image, opcionális szolgáltatás): csak a belső `builder`
   hálózaton van (nincs adatbázis, nincs internet), közös tokennel (`COMPILER_SECRET`). Egyszerre egy
   feladat; csak olvasható gyökér-fájlrendszer, `/tmp` tmpfs, memória- és folyamatkorlát.
+  Az image a hivatalos Emscripten image-ből csak a side modul fordításához használt fájlokat veszi át
+  (clang, wasm-ld, wasm-opt, llvm-objcopy, llvm-cxxfilt, a Clang headerei, a Python-meghajtó és a
+  kezdőjáték fordításával feltöltött gyorsítótár), és a slim Node.js image-en futtatja Python 3-mal, egy
+  rétegbe lapítva; az utolsó build-lépés fagyasztott gyorsítótárral fordít, így a hiányzó fájl a buildet
+  töri el.
 - **Forrásszabályzat** (`server/src/compiler/sourcePolicy.ts`): fájlnevek (`src/**/*.cpp|h…`), méretek,
   majd tokenszintű vizsgálat (kommentek és sztringliterálok nélkül, sorfolytatások összevonva): tiltott a
   makróval számolt vagy abszolút/`..` include, a platform-headerek (Emscripten, WASI, POSIX I/O,

@@ -3,7 +3,12 @@
 # root.   docker build -f server/Dockerfile.compiler -t verteron-compiler:<version> --build-arg VERSION=<version> .
 #
 # Pinned exactly: Emscripten (toolchain/emsdk-version, the official image by digest) and Node.js (the same
-# version as server/.node-version, only its binary). CI checks that the pins agree with those files.
+# version as server/.node-version). CI checks that the pins agree with those files.
+#
+# The official Emscripten image is about 2.4 GB (a JDK, GCC, CMake, prebuilt libraries for every build
+# variant, Closure Compiler, its own Node.js). The service only compiles and links shared-memory side
+# modules, so the image takes from it just the files such a build uses (measured by tracing the compiler
+# tests) and runs them on the slim Node.js image, flattened into one layer.
 ARG EMSDK_IMAGE=emscripten/emsdk:7.0.5@sha256:b65cf3fb6a6737d45401458342164e1e5a1f20b5917bc4dc6c445bae6a0f10c1
 ARG NODE_IMAGE=node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
@@ -15,29 +20,75 @@ COPY server/tsconfig.json ./
 COPY server/src ./src
 RUN npx tsc -p tsconfig.json
 
-FROM ${NODE_IMAGE} AS node
-
-FROM ${EMSDK_IMAGE}
-ARG VERSION=0.0.0-dev
-COPY --from=node /usr/local/bin/node /usr/local/bin/node
-# The emsdk image puts its own Node.js first in PATH; the service runs on the pinned one.
-ENV PATH=/usr/local/bin:${PATH}
+# The toolchain subset, assembled in /toolchain (the layout of /emsdk).
+FROM ${EMSDK_IMAGE} AS toolchain
 COPY sdk/include /opt/verteron/sdk/include
 COPY sdk/module-imports.txt sdk/module-flags.json /opt/verteron/sdk/
 COPY sdk/templates /opt/verteron/sdk/templates
 COPY --from=build /src/server/dist/src/compiler /opt/verteron/compiler
-# Fill Emscripten's cache with everything a game module build needs (the side-module runtime libraries),
-# so that at run time the cache is frozen and read-only: build the starter game once with the SDK's vt tool
-# (the service's own pipeline and flags, without the frozen cache).
 RUN set -eux; \
+    em=/emsdk/upstream/emscripten; \
+    # A fresh Emscripten cache holding only what a game module build needs: the system headers and the
+    # side-module runtime libraries. Building the starter game with the SDK's vt tool (the service's own
+    # pipeline and flags) fills it; the object files of the library builds are dropped.
+    rm -rf "$em/cache"; \
     work=$(mktemp -d); \
     node /opt/verteron/compiler/vt.js new "$work/game" --sdk /opt/verteron/sdk; \
     node /opt/verteron/compiler/vt.js build "$work/game" --sdk /opt/verteron/sdk; \
-    rm -rf "$work"; \
+    rm -rf "$work" "$em/cache/build"; \
+    mkdir -p /toolchain/upstream/bin /toolchain/upstream/emscripten; \
+    cp -a /emsdk/.emscripten /toolchain/; \
+    # The compiler driver, the linker, the optimizer em++ runs on the linked module, the tool that strips
+    # it, and the demangler for refused imports.
+    cd /emsdk/upstream/bin; \
+    cp -a clang-[0-9]* clang clang++ lld wasm-ld wasm-opt llvm-objcopy llvm-strip llvm-cxxfilt /toolchain/upstream/bin/; \
+    # Clang's own headers (stddef.h, stdint.h, ...), not its prebuilt libraries.
+    for dir in /emsdk/upstream/lib/clang/*; do \
+        mkdir -p "/toolchain/upstream/lib/clang/${dir##*/}"; \
+        cp -a "$dir/include" "/toolchain/upstream/lib/clang/${dir##*/}/"; \
+    done; \
+    # Emscripten's Python driver and JS settings, without its npm packages (Closure Compiler, terser, ...:
+    # only used for JS output), tests, docs and the sources of the system libraries.
+    tar -C "$em" --exclude=./node_modules --exclude=./test --exclude=./docs --exclude=./media --exclude=./html \
+        --exclude=./site --exclude=./.gemini --exclude=./ChangeLog.md --exclude=./system/lib \
+        --exclude=__pycache__ -cf - . | tar -C /toolchain/upstream/emscripten -xf -; \
+    du -sh /toolchain
+
+FROM ${NODE_IMAGE} AS runtime
+ARG VERSION=0.0.0-dev
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends python3; \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/cache/debconf/*-old /var/log/apt /var/log/dpkg.log; \
+    # Node.js tooling the service never runs (npm, corepack, yarn) and the C headers for native addons.
+    rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+        /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* /usr/local/include/node \
+        /usr/local/share/doc /usr/local/share/man /usr/local/*.md /usr/share/doc/* /usr/share/man/*; \
     useradd --uid 10001 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin compiler; \
-    mkdir -p /cache; chown compiler:compiler /cache; \
-    test "$(command -v node)" = /usr/local/bin/node; node --version
-ENV NODE_ENV=production \
+    mkdir -p /cache; chown compiler:compiler /cache
+COPY --from=toolchain /toolchain /emsdk
+COPY sdk/include /opt/verteron/sdk/include
+COPY sdk/module-imports.txt sdk/module-flags.json /opt/verteron/sdk/
+COPY sdk/templates /opt/verteron/sdk/templates
+COPY --from=build /src/server/dist/src/compiler /opt/verteron/compiler
+# Check the subset: build the starter game the way the service does, with the cache frozen, so anything the
+# build needs and the subset lacks fails here. (As root, this also stores Python's bytecode for the driver.)
+RUN set -eux; \
+    work=$(mktemp -d); \
+    node /opt/verteron/compiler/vt.js new "$work/game" --sdk /opt/verteron/sdk; \
+    EMSDK=/emsdk EM_FROZEN_CACHE=1 EMCC_SKIP_SANITY_CHECK=1 EM_NODE_JS=/usr/local/bin/node \
+        node /opt/verteron/compiler/vt.js build "$work/game" --emsdk /emsdk --sdk /opt/verteron/sdk; \
+    test -s "$work/game/build/game.wasm"; \
+    rm -rf "$work"; \
+    test "$(command -v node)" = /usr/local/bin/node; node --version; python3 --version
+
+FROM scratch
+COPY --from=runtime / /
+ARG VERSION=0.0.0-dev
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    LANG=C.UTF-8 \
+    EMSDK=/emsdk \
+    NODE_ENV=production \
     PORT=2581 \
     VERTERON_VERSION=${VERSION} \
     VERTERON_SDK_DIR=/opt/verteron/sdk \

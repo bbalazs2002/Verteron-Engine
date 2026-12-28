@@ -15,10 +15,29 @@ COPY server/ ./
 COPY docs/design/logos /src/docs/design/logos
 COPY editor/assets/fonts /src/editor/assets/fonts
 RUN npm run build && npm prune --omit=dev
+# Production dependencies without what only development reads: source maps, TypeScript sources and
+# declarations, docs (licenses stay), tests, benchmarks and examples (about 28 MB to 8 MB).
+RUN set -eux; \
+    find node_modules -type f \( -name '*.map' -o -name '*.ts' -o -name '*.mts' -o -name '*.cts' \
+        -o \( -iname '*.md' ! -iname 'license*' \) \) -delete; \
+    find node_modules -depth -type d \( -name test -o -name tests -o -name __tests__ -o -name benchmark \
+        -o -name benchmarks -o -name bench -o -name example -o -name examples -o -name docs -o -name .github \) \
+        -prune -exec rm -rf {} +
 
-FROM ${NODE_IMAGE}
+# The Node.js image without the tooling the service never runs (npm, corepack, yarn), the C headers for
+# native addons and the package index cache; flattened below so that the removed files are really gone.
+FROM ${NODE_IMAGE} AS runtime
+RUN set -eux; \
+    rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+        /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* /usr/local/include/node \
+        /usr/local/share/doc /usr/local/share/man /usr/local/*.md /var/cache/apk/*; \
+    node --version
+
+FROM scratch
+COPY --from=runtime / /
 ARG VERSION=0.0.0-dev
-ENV NODE_ENV=production \
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    NODE_ENV=production \
     PORT=2580 \
     VERTERON_VERSION=${VERSION} \
     VERTERON_BLOB_DIR=/data/blobs \
