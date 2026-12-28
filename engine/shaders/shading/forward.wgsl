@@ -3,6 +3,7 @@
 #include "scene/frame.wgsl"
 #include "scene/scene_types.wgsl"
 #include "shading/lighting.wgsl"
+#include "shading/clusters.wgsl"
 #define SHADOW_SAMPLING
 #include "shading/shadows.wgsl"
 #include "relief/cone_step.wgsl"
@@ -29,6 +30,7 @@ struct PassUniforms {
 @group(1) @binding(2) var<storage, read> shadow_views : array<ShadowView>;
 @group(1) @binding(3) var shadow_atlas : texture_depth_2d;
 @group(1) @binding(4) var shadow_compare : sampler_comparison;
+@group(1) @binding(5) var<storage, read> clusters : array<u32>;
 @group(2) @binding(0) var<storage, read> materials : array<Material>;
 @group(2) @binding(1) var conemaps : texture_2d_array<f32>;
 @group(2) @binding(2) var relief_sampler : sampler;
@@ -101,8 +103,13 @@ fn fs_main(input : VertexOut) -> @location(0) vec4f {
     }
 
     var color = surface.material.emission.rgb + shade_ambient(surface, frame.ambient.rgb);
-    for (var i = 0u; i < pass_uniforms.light_count; i = i + 1u) {
-        let light = lights[i];
+    // Only the lights of this fragment's cluster (forward+, shading/light_clusters.wgsl).
+    let distance = dot(input.world_position - frame.camera_position.xyz, camera_forward(frame));
+    let cluster = cluster_index(input.clip_position.xy, frame.viewport.xy, distance, frame.projection.z,
+                                frame.projection.w) * CLUSTER_STRIDE;
+    let cluster_count = clusters[cluster];
+    for (var i = 0u; i < cluster_count; i = i + 1u) {
+        let light = lights[clusters[cluster + 1u + i]];
         var sample = sample_light(light, world_matrices[light.slot], surface.position);
         if (light.shadow_count > 0u && any(sample.radiance > vec3f(0.0))) {
             sample.radiance = sample.radiance *

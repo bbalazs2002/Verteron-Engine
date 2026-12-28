@@ -15,14 +15,16 @@ f32 NearPlane(const glm::mat4& projection) {
 
 SceneRenderer::SceneRenderer(GpuResources& resources, ShaderCompiler& shaders, const IShadingModel& shadingModel,
                              wgpu::TextureFormat outputFormat, const SceneRendererSettings& settings)
-    : m_resources(resources), m_shadowPlanner(settings.shadows) {
+    : m_resources(resources), m_shadowPlanner(settings.shadows), m_occlusion(settings.occlusionCulling) {
     m_scene = std::make_unique<GpuScene>(resources, shaders);
     m_meshes = std::make_unique<GpuMeshPool>(resources);
     m_drawQueue = std::make_unique<GpuDrawQueue>(resources, shaders);
     m_shadows = std::make_unique<ShadowRenderer>(resources, shaders, *m_drawQueue, m_shadowPlanner.Settings());
     m_conemaps = std::make_unique<ConemapLibrary>(resources, shaders, settings.conemapSize);
+    m_clusters = std::make_unique<LightClusters>(resources, shaders);
+    m_hiz = std::make_unique<HiZPyramid>(resources, shaders);
     m_forward = std::make_unique<ForwardRenderer>(resources, shaders, *m_drawQueue, *m_shadows, *m_conemaps,
-                                                  shadingModel, kHdrFormat, kDepthFormat);
+                                                  *m_clusters, shadingModel, kHdrFormat, kDepthFormat);
     m_tone = std::make_unique<ToneMapper>(resources, shaders, outputFormat);
 
     wgpu::BufferDescriptor uniforms;
@@ -40,6 +42,8 @@ SceneRenderer::~SceneRenderer() {
     m_resources.Retire(std::move(m_frameUniforms));
     m_tone.reset();
     m_forward.reset();
+    m_hiz.reset();
+    m_clusters.reset();
     m_conemaps.reset();
     m_shadows.reset();
     m_drawQueue.reset();
@@ -49,7 +53,7 @@ SceneRenderer::~SceneRenderer() {
 
 bool SceneRenderer::IsValid() const {
     return m_scene->IsValid() && m_drawQueue->IsValid() && m_shadows->IsValid() && m_conemaps->IsValid() &&
-           m_forward->IsValid() && m_tone->IsValid();
+           m_forward->IsValid() && m_tone->IsValid() && m_clusters->IsValid() && m_hiz->IsValid();
 }
 
 void SceneRenderer::EnsureTargets(u32 width, u32 height) {
@@ -73,12 +77,14 @@ void SceneRenderer::EnsureTargets(u32 width, u32 height) {
     descriptor.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
     m_depth = device.CreateTexture(&descriptor);
     m_depthView = m_depth.CreateView();
+    m_hiz->Resize(width, height, m_depthView);
     m_width = width;
     m_height = height;
 }
 
 void SceneRenderer::Update(const SceneSync& sync, LightSync& lights, MaterialTable& materials, bool lightsChanged,
                            const RenderView& view) {
+    EnsureTargets(view.width, view.height);
     const f32 nearPlane = NearPlane(view.projection);
     if (lightsChanged || nearPlane != m_plannedNear) {
         m_shadowPlanner.Plan(lights.MutableLights(), nearPlane);
@@ -88,9 +94,11 @@ void SceneRenderer::Update(const SceneSync& sync, LightSync& lights, MaterialTab
     }
     m_scene->Upload(sync);
     m_meshes->Flush();
-    m_drawQueue->Update(sync, *m_scene, *m_meshes, m_frameUniforms, m_shadows->Views(), m_shadows->ViewCount());
+    m_drawQueue->Update(sync, *m_scene, *m_meshes, m_frameUniforms, m_shadows->Views(), m_shadows->ViewCount(),
+                        *m_hiz, m_occlusion);
     m_shadows->Update(*m_scene, m_frameUniforms);
     m_forward->Update(lights.Lights(), lightsChanged, materials);
+    m_clusters->Update(m_forward->Lights(), static_cast<u32>(lights.Lights().size()), *m_scene, m_frameUniforms);
 }
 
 void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView& view,
@@ -106,15 +114,13 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
         m_scene->Propagate(compute);
         m_shadows->Setup(compute);
+        m_clusters->Build(compute);
         m_drawQueue->Cull(compute);
         compute.End();
     }
     m_shadows->Render(encoder, *m_drawQueue, *m_meshes);
-    if (m_statisticsRequested) {
-        m_drawQueue->RequestVisibleCount(encoder);
-        m_statisticsRequested = false;
-    }
 
+    // Early pass: what was visible last frame (everything in the frustum without occlusion culling).
     wgpu::RenderPassColorAttachment color;
     color.view = m_hdrView;
     color.loadOp = wgpu::LoadOp::Clear;
@@ -127,14 +133,35 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
     depth.depthStoreOp = wgpu::StoreOp::Store;
     depth.depthClearValue = 1.0f;
     wgpu::RenderPassDescriptor pass;
-    pass.label = "forward";
+    pass.label = "forward early";
     pass.colorAttachmentCount = 1;
     pass.colorAttachments = &color;
     pass.depthStencilAttachment = &depth;
     {
         const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&pass);
-        m_forward->Render(render, *m_drawQueue, *m_meshes);
+        m_forward->Render(render, *m_drawQueue, *m_meshes, 0);
         render.End();
+    }
+
+    if (m_drawQueue->OcclusionEnabled()) {
+        {
+            const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
+            m_hiz->Build(compute);
+            m_drawQueue->CullLate(compute);
+            compute.End();
+        }
+        // Late pass: what became visible, on top of the early pass.
+        color.loadOp = wgpu::LoadOp::Load;
+        depth.depthLoadOp = wgpu::LoadOp::Load;
+        depth.depthStoreOp = wgpu::StoreOp::Discard;
+        pass.label = "forward late";
+        const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&pass);
+        m_forward->Render(render, *m_drawQueue, *m_meshes, m_drawQueue->LateView());
+        render.End();
+    }
+    if (m_statisticsRequested) {
+        m_drawQueue->RequestVisibleCount(encoder);
+        m_statisticsRequested = false;
     }
     m_tone->Render(encoder, m_hdrView, target);
 }

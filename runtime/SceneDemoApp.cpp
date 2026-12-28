@@ -182,8 +182,19 @@ void SceneDemoApp::BuildScene(u32 sphere, u32 box, u32 brickRelief) {
     const Entity ground = renderable(node({0, -3.4f, -1.0f}, 1.0f, kNullEntity), box, groundMaterial);
     world.Get<LocalTransform>(ground)->scale = glm::vec3(34.0f, 0.2f, 26.0f);
     // A pedestal with linear-search relief.
-    const Entity plinth = renderable(node({-6.0f, -2.3f, 3.0f}, 1.0f, kNullEntity), box, pedestalMaterial);
-    world.Get<LocalTransform>(plinth)->scale = glm::vec3(3.0f, 2.0f, 3.0f);
+    const Entity plinth = renderable(node({-6.0f, -1.3f, 3.0f}, 1.0f, kNullEntity), box, pedestalMaterial);
+    world.Get<LocalTransform>(plinth)->scale = glm::vec3(4.0f, 4.0f, 3.0f);
+    // Hidden behind the pedestal as seen from the camera: occlusion culling must drop it (CI checks the
+    // visible count).
+    renderable(node({-6.3f, -2.9f, 0.8f}, 0.6f, kNullEntity), sphere, planetMaterials[3]);
+    // Small point lights around the ground: each touches only a few clusters (forward+).
+    const glm::vec3 accents[] = {{0.49f, 0.42f, 0.94f}, {0.22f, 0.74f, 0.97f}, {0.29f, 0.87f, 0.5f},
+                                 {0.96f, 0.45f, 0.71f}};
+    for (int i = 0; i < 8; ++i) {
+        const f32 angle = 6.2831853f * (static_cast<f32>(i) + 0.5f) / 8.0f;
+        const Entity lamp = node({10.0f * std::cos(angle), -2.8f, -1.0f + 8.0f * std::sin(angle)}, 1.0f, kNullEntity);
+        world.Add(lamp, Light{static_cast<u32>(LightType::Point), accents[i % 4], 6.0f, 5.0f, 0.0f, 0.0f});
+    }
     // Behind the camera: the culling pass must drop it (checked through the visible-count readback).
     renderable(node({0, 9.0f, 30.0f}, 1.0f, kNullEntity), sphere, planetMaterials[1]);
 

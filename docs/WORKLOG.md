@@ -33,6 +33,10 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - GPU-first: only control runs on the CPU (exception: Jolt rigid bodies, complemented by GPU modules).
 - Editor-only lazy redraw; games render every frame.
 - Mermaid diagrams only.
+- Dev server resources (2 cores, 3.5 GB RAM, no GPU, shared with other services; it froze once from memory
+  exhaustion): batch changes into few build/verify cycles; build with `-j1`, one build tree at a time,
+  never a build and headless Chrome together; ASan and the full web render check run in CI (download the
+  `runtime.png` artifact with `gh run download`); local Chrome only for debugging visuals.
 
 ## Milestone status
 

@@ -20,9 +20,10 @@ wgpu::BindGroupLayoutEntry Entry(u32 binding, wgpu::BufferBindingType type) {
 
 ForwardRenderer::ForwardRenderer(GpuResources& resources, ShaderCompiler& shaders, const GpuDrawQueue& drawQueue,
                                  const ShadowRenderer& shadows, const ConemapLibrary& conemaps,
-                                 const IShadingModel& shadingModel, wgpu::TextureFormat colorFormat,
-                                 wgpu::TextureFormat depthFormat)
-    : m_resources(resources), m_shadows(shadows), m_conemaps(conemaps), m_shadingModel(shadingModel) {
+                                 const LightClusters& clusters, const IShadingModel& shadingModel,
+                                 wgpu::TextureFormat colorFormat, wgpu::TextureFormat depthFormat)
+    : m_resources(resources), m_shadows(shadows), m_conemaps(conemaps), m_clusters(clusters),
+      m_shadingModel(shadingModel) {
     const wgpu::Device& device = m_resources.Device();
     wgpu::SamplerDescriptor relief;
     relief.label = "relief";
@@ -43,7 +44,7 @@ ForwardRenderer::ForwardRenderer(GpuResources& resources, ShaderCompiler& shader
     const wgpu::BindGroupLayoutEntry passEntries[] = {Entry(0, wgpu::BufferBindingType::Uniform),
                                                       Entry(1, wgpu::BufferBindingType::ReadOnlyStorage),
                                                       Entry(2, wgpu::BufferBindingType::ReadOnlyStorage), atlasEntry,
-                                                      samplerEntry};
+                                                      samplerEntry, Entry(5, wgpu::BufferBindingType::ReadOnlyStorage)};
     wgpu::BindGroupLayoutDescriptor passLayout;
     passLayout.label = "forward pass";
     passLayout.entryCount = std::size(passEntries);
@@ -174,7 +175,8 @@ void ForwardRenderer::Update(const std::vector<GpuLight>& lights, bool lightsCha
                                                 {.binding = 1, .buffer = m_lights},
                                                 {.binding = 2, .buffer = m_shadows.Views()},
                                                 {.binding = 3, .textureView = m_shadows.AtlasView()},
-                                                {.binding = 4, .sampler = m_shadows.CompareSampler()}};
+                                                {.binding = 4, .sampler = m_shadows.CompareSampler()},
+                                                {.binding = 5, .buffer = m_clusters.Clusters()}};
         m_shadowGeneration = m_shadows.Generation();
         wgpu::BindGroupDescriptor group;
         group.label = "forward pass";
@@ -203,14 +205,14 @@ void ForwardRenderer::Update(const std::vector<GpuLight>& lights, bool lightsCha
 }
 
 void ForwardRenderer::Render(const wgpu::RenderPassEncoder& pass, const GpuDrawQueue& drawQueue,
-                             const GpuMeshPool& meshes) const {
+                             const GpuMeshPool& meshes, u32 view) const {
     if (!IsValid() || !m_passGroup || !m_materialGroup) {
         return;
     }
     pass.SetPipeline(m_pipeline);
     pass.SetBindGroup(1, m_passGroup);
     pass.SetBindGroup(2, m_materialGroup);
-    drawQueue.Draw(pass, meshes);
+    drawQueue.Draw(pass, meshes, view);
 }
 
 } // namespace vt

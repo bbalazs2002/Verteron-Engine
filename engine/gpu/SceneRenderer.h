@@ -5,8 +5,13 @@
 // targets, and records a whole frame. Callers (runtime, editor viewport) keep the ECS side: they run
 // SceneSync/LightSync and hand the results over.
 //
-// Frame: Update() (uploads, batches, shadow plan) -> Render() (compute: propagate, shadow setup, cull;
-// shadow tiles; forward into HDR; tone mapping into the target) -> submit -> AfterSubmit().
+// Frame: Update() (uploads, batches, shadow plan) -> Render() -> submit -> AfterSubmit(). Render records:
+//   compute: transform propagation, shadow setup, light clusters, culling (shadow views + early camera)
+//   shadow tiles
+//   forward (early): what was visible last frame, into HDR + depth
+//   compute: Hi-Z pyramid from that depth, late occlusion culling
+//   forward (late): what became visible this frame
+//   tone mapping into the target
 
 #include <memory>
 #include <optional>
@@ -19,6 +24,8 @@
 #include "gpu/GpuDrawQueue.h"
 #include "gpu/GpuMeshPool.h"
 #include "gpu/GpuScene.h"
+#include "gpu/HiZPyramid.h"
+#include "gpu/LightClusters.h"
 #include "gpu/ShadowRenderer.h"
 #include "gpu/ToneMapper.h"
 #include "render/MaterialTable.h"
@@ -45,6 +52,7 @@ struct RenderView {
 struct SceneRendererSettings {
     ShadowSettings shadows{};
     u32 conemapSize = 256;
+    bool occlusionCulling = true; // two-pass Hi-Z occlusion culling for the camera
 };
 
 class SceneRenderer {
@@ -87,6 +95,9 @@ private:
     std::unique_ptr<GpuDrawQueue> m_drawQueue;
     std::unique_ptr<ShadowRenderer> m_shadows;
     std::unique_ptr<ConemapLibrary> m_conemaps;
+    std::unique_ptr<LightClusters> m_clusters;
+    std::unique_ptr<HiZPyramid> m_hiz;
+    bool m_occlusion = true;
     std::unique_ptr<ForwardRenderer> m_forward;
     std::unique_ptr<ToneMapper> m_tone;
     wgpu::Buffer m_frameUniforms;

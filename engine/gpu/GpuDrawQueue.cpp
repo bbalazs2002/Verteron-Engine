@@ -31,6 +31,15 @@ wgpu::BindGroupLayout CreateLayout(const wgpu::Device& device, const char* label
     return device.CreateBindGroupLayout(&descriptor);
 }
 
+wgpu::BindGroupLayoutEntry HiZEntry(u32 binding) {
+    wgpu::BindGroupLayoutEntry entry;
+    entry.binding = binding;
+    entry.visibility = wgpu::ShaderStage::Compute;
+    entry.texture.sampleType = wgpu::TextureSampleType::UnfilterableFloat;
+    entry.texture.viewDimension = wgpu::TextureViewDimension::e2D;
+    return entry;
+}
+
 u64 Grow(u64 required, u64 minimum) {
     return std::max(minimum, std::bit_ceil(std::max<u64>(required, 1)));
 }
@@ -49,7 +58,8 @@ GpuDrawQueue::GpuDrawQueue(GpuResources& resources, ShaderCompiler& shaders) : m
                                  BufferEntry(5, S::Compute, B::ReadOnlyStorage),
                                  BufferEntry(6, S::Compute, B::ReadOnlyStorage), BufferEntry(7, S::Compute, B::Storage),
                                  BufferEntry(8, S::Compute, B::Storage),
-                                 BufferEntry(9, S::Compute, B::ReadOnlyStorage)});
+                                 BufferEntry(9, S::Compute, B::ReadOnlyStorage), HiZEntry(10),
+                                 BufferEntry(11, S::Compute, B::Storage)});
     m_drawLayout = CreateLayout(device, "scene draw",
                                 {BufferEntry(0, S::Vertex | S::Fragment, B::Uniform),
                                  BufferEntry(1, S::Vertex | S::Fragment, B::ReadOnlyStorage),
@@ -61,7 +71,7 @@ GpuDrawQueue::GpuDrawQueue(GpuResources& resources, ShaderCompiler& shaders) : m
     empty.layout = m_emptyLayout;
     m_emptyGroup = device.CreateBindGroup(&empty);
 
-    m_params = CreateBuffer("cull params", 16, wgpu::BufferUsage::Uniform);
+    m_params = CreateBuffer("cull params", 32, wgpu::BufferUsage::Uniform);
 
     const wgpu::ShaderModule module = shaders.Compile("engine/scene/culling.wgsl");
     if (!module) {
@@ -80,6 +90,9 @@ GpuDrawQueue::GpuDrawQueue(GpuResources& resources, ShaderCompiler& shaders) : m
     pipeline.label = "culling";
     pipeline.compute.entryPoint = "cull";
     m_cullPipeline = device.CreateComputePipeline(&pipeline);
+    pipeline.label = "culling late";
+    pipeline.compute.entryPoint = "cull_late";
+    m_latePipeline = device.CreateComputePipeline(&pipeline);
 }
 
 GpuDrawQueue::~GpuDrawQueue() {
@@ -87,6 +100,7 @@ GpuDrawQueue::~GpuDrawQueue() {
     m_drawGroup = nullptr;
     m_batchGroup = nullptr;
     m_resources.Retire(std::move(m_params));
+    m_resources.Retire(std::move(m_visibility));
     m_resources.Retire(std::move(m_primitiveDraw));
     m_resources.Retire(std::move(m_drawArgs));
     m_resources.Retire(std::move(m_visible));
@@ -101,7 +115,7 @@ void GpuDrawQueue::RequestVisibleCount(const wgpu::CommandEncoder& encoder) {
     if (readback.pending || readback.requested || !m_drawArgs || m_batches.Batches().empty()) {
         return;
     }
-    const u64 bytes = u64{BatchCount()} * 20;
+    const u64 bytes = u64{BatchCount()} * (m_viewCount + 1) * 20; // every slot up to the late pass
     if (!readback.buffer || readback.buffer.GetSize() < bytes) {
         m_resources.Retire(std::move(readback.buffer));
         readback.buffer = CreateBuffer("draw args readback", Grow(bytes, 256), wgpu::BufferUsage::MapRead);
@@ -109,6 +123,7 @@ void GpuDrawQueue::RequestVisibleCount(const wgpu::CommandEncoder& encoder) {
     encoder.CopyBufferToBuffer(m_drawArgs, 0, readback.buffer, 0, bytes);
     readback.bytes = bytes;
     readback.batches = BatchCount();
+    readback.lateSlot = m_viewCount;
     readback.requested = true;
 }
 
@@ -129,7 +144,8 @@ void GpuDrawQueue::BeginReadback() {
                                       readback->buffer.GetConstMappedRange(0, readback->bytes));
                                   u32 visible = 0;
                                   for (u32 b = 0; args != nullptr && b < readback->batches; ++b) {
-                                      visible += args[b * 5 + 1];
+                                      visible += args[b * 5 + 1]; // early camera pass
+                                      visible += args[(readback->lateSlot * readback->batches + b) * 5 + 1];
                                   }
                                   readback->visible = visible;
                                   readback->buffer.Unmap();
@@ -160,7 +176,7 @@ void GpuDrawQueue::RebuildBatches(const SceneSync& sync, const GpuMeshPool& mesh
         m_primitiveDraw = CreateBuffer("primitive draw table", m_primitiveDrawCapacity, U::Storage);
         m_bindingsDirty = true;
     }
-    const u64 views = m_viewCount;
+    const u64 views = m_viewCount + 1; // slots: views, then the late camera pass
     const u64 argsBytes = std::max<u64>(batches.size(), 1) * views * 20;
     if (argsBytes > m_drawArgsCapacity) {
         m_drawArgsCapacity = Grow(argsBytes, 1280);
@@ -200,7 +216,7 @@ void GpuDrawQueue::RebuildBatches(const SceneSync& sync, const GpuMeshPool& mesh
             args[entry * 5 + 3] = static_cast<u32>(primitive.baseVertex);
             args[entry * 5 + 4] = 0; // firstInstance must be 0 without the indirect-first-instance feature
             batchUniforms[entry * (kBatchStride / 4)] = view * capacity + batch.instanceBase;
-            batchUniforms[entry * (kBatchStride / 4) + 1] = view;
+            batchUniforms[entry * (kBatchStride / 4) + 1] = view == m_viewCount ? 0u : view; // late = camera
         }
     }
     if (!primitiveDraw.empty()) {
@@ -211,14 +227,30 @@ void GpuDrawQueue::RebuildBatches(const SceneSync& sync, const GpuMeshPool& mesh
         queue.WriteBuffer(m_batchUniforms, 0, batchUniforms.data(), batchUniforms.size() * 4);
     }
     m_renderableCount = static_cast<u32>(sync.RenderableSlots().size());
-    const u32 params[4] = {m_renderableCount, static_cast<u32>(batches.size()), m_viewCount, capacity};
-    queue.WriteBuffer(m_params, 0, params, sizeof(params));
+    // Renderable indices changed: forget last frame's visibility (everything is tested in the late pass).
+    const u64 visibilityBytes = std::max<u64>(m_renderableCount, 1) * 4;
+    if (visibilityBytes > m_visibilityCapacity) {
+        m_visibilityCapacity = Grow(visibilityBytes, 256);
+        m_resources.Retire(std::move(m_visibility));
+        m_visibility = CreateBuffer("renderable visibility", m_visibilityCapacity, U::Storage);
+        m_bindingsDirty = true;
+    }
+    const std::vector<u32> zeros(m_visibilityCapacity / 4, 0);
+    queue.WriteBuffer(m_visibility, 0, zeros.data(), m_visibilityCapacity);
 }
 
 void GpuDrawQueue::Update(const SceneSync& sync, const GpuScene& scene, const GpuMeshPool& meshes,
-                          const wgpu::Buffer& frameUniforms, const wgpu::Buffer& shadowViews, u32 shadowViewCount) {
+                          const wgpu::Buffer& frameUniforms, const wgpu::Buffer& shadowViews, u32 shadowViewCount,
+                          const HiZPyramid& hiz, bool occlusion) {
     if (!IsValid()) {
         return;
+    }
+    m_occlusion = occlusion && hiz.LevelCount() > 0;
+    m_hizLevels = hiz.LevelCount();
+    if (hiz.Generation() != m_hizGeneration) {
+        m_hizGeneration = hiz.Generation();
+        m_hizView = hiz.View();
+        m_bindingsDirty = true;
     }
     const u32 viewCount = 1 + shadowViewCount;
     const bool viewsChanged = viewCount != m_viewCount;
@@ -233,6 +265,9 @@ void GpuDrawQueue::Update(const SceneSync& sync, const GpuScene& scene, const Gp
         RebuildBatches(sync, meshes);
         m_meshContentVersion = meshes.ContentVersion();
     }
+    const u32 params[8] = {m_renderableCount, BatchCount(),      m_viewCount, m_batches.InstanceCapacity(),
+                           m_viewCount,       m_occlusion ? 1u : 0u, m_hizLevels, 0};
+    m_resources.Queue().WriteBuffer(m_params, 0, params, sizeof(params));
     if (scene.Generation() != m_sceneGeneration || meshes.Generation() != m_meshGeneration) {
         m_bindingsDirty = true;
     }
@@ -251,6 +286,8 @@ void GpuDrawQueue::Update(const SceneSync& sync, const GpuScene& scene, const Gp
         {.binding = 7, .buffer = m_drawArgs},
         {.binding = 8, .buffer = m_visible},
         {.binding = 9, .buffer = m_shadowViews},
+        {.binding = 10, .textureView = m_hizView},
+        {.binding = 11, .buffer = m_visibility},
     };
     wgpu::BindGroupDescriptor cull;
     cull.label = "culling";
@@ -291,13 +328,22 @@ void GpuDrawQueue::Cull(const wgpu::ComputePassEncoder& pass) const {
     }
     pass.SetBindGroup(0, m_cullGroup);
     pass.SetPipeline(m_resetPipeline);
-    pass.DispatchWorkgroups((BatchCount() + kWorkgroupSize - 1) / kWorkgroupSize, m_viewCount);
+    pass.DispatchWorkgroups((BatchCount() + kWorkgroupSize - 1) / kWorkgroupSize, m_viewCount + 1);
     pass.SetPipeline(m_cullPipeline);
     pass.DispatchWorkgroups((m_renderableCount + kWorkgroupSize - 1) / kWorkgroupSize, m_viewCount);
 }
 
+void GpuDrawQueue::CullLate(const wgpu::ComputePassEncoder& pass) const {
+    if (!IsValid() || !m_cullGroup || m_batches.Batches().empty() || !m_occlusion) {
+        return;
+    }
+    pass.SetBindGroup(0, m_cullGroup);
+    pass.SetPipeline(m_latePipeline);
+    pass.DispatchWorkgroups((m_renderableCount + kWorkgroupSize - 1) / kWorkgroupSize);
+}
+
 void GpuDrawQueue::Draw(const wgpu::RenderPassEncoder& pass, const GpuMeshPool& meshes, u32 view) const {
-    if (!IsValid() || !m_drawGroup || m_batches.Batches().empty() || view >= m_viewCount) {
+    if (!IsValid() || !m_drawGroup || m_batches.Batches().empty() || view > m_viewCount) {
         return;
     }
     pass.SetBindGroup(0, m_drawGroup); // groups 1 (pass) and 2 (material) are set by the caller
