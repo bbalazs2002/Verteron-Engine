@@ -16,6 +16,7 @@ add_executable(tests_core
     shader/ShaderPreprocessorTests.cpp
     scene/SceneSyncTests.cpp
     scene/ModelInstanceTests.cpp
+    scene/HierarchyTests.cpp
     geometry/MeshPackingTests.cpp
     render/DrawBatchesTests.cpp
     render/ShadingDataTests.cpp
@@ -64,3 +65,17 @@ if(EMSCRIPTEN)
 endif()
 
 add_test(NAME tests_core COMMAND tests_core)
+
+if(VT_BUILD_EDITOR)
+    # Editor framework and panels, drawn headlessly with ImGui's null backend.
+    add_executable(tests_editor editor/EditorTests.cpp)
+    target_link_libraries(tests_editor PRIVATE vt_editor_core GTest::gtest_main)
+    target_compile_definitions(tests_editor PRIVATE
+        VT_EDITOR_FONT_DIR="${PROJECT_SOURCE_DIR}/editor/assets/fonts")
+    vt_target_warnings(tests_editor)
+    if(EMSCRIPTEN)
+        target_link_options(tests_editor PRIVATE -sPTHREAD_POOL_SIZE=4 -sALLOW_MEMORY_GROWTH=1
+            -Wno-pthreads-mem-growth -sEXIT_RUNTIME=1 -sENVIRONMENT=node,worker -sSTACK_SIZE=1MB -sNODERAWFS=1)
+    endif()
+    add_test(NAME tests_editor COMMAND tests_editor)
+endif()

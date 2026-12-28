@@ -85,6 +85,46 @@ void World::Destroy(Entity entity) {
     --m_aliveCount;
 }
 
+bool World::Revive(Entity entity) {
+    if (entity.IsNull()) {
+        return false;
+    }
+    if (entity.index < m_records.size() && m_records[entity.index].alive) {
+        return false;
+    }
+    // Grow the record table: the skipped indices become free.
+    while (m_records.size() <= entity.index) {
+        const u32 index = static_cast<u32>(m_records.size());
+        m_records.emplace_back();
+        m_records[index].nextFree = m_freeHead;
+        m_freeHead = index;
+    }
+    // Unlink the index from the free list (editor operation: a linear walk is fine).
+    if (m_freeHead == entity.index) {
+        m_freeHead = m_records[entity.index].nextFree;
+    } else {
+        u32 previous = m_freeHead;
+        while (previous != kNoFree && m_records[previous].nextFree != entity.index) {
+            previous = m_records[previous].nextFree;
+        }
+        VT_VERIFY(previous != kNoFree, "free entity index missing from the free list");
+        m_records[previous].nextFree = m_records[entity.index].nextFree;
+    }
+    Record& record = m_records[entity.index];
+    record.alive = true;
+    record.generation = entity.generation;
+    const auto [chunk, row] = AllocateRow(*m_root, entity);
+    record.archetype = m_root;
+    record.chunk = chunk;
+    record.row = row;
+    ++m_aliveCount;
+    return true;
+}
+
+const ComponentMask& World::ComponentsOf(Entity entity) const {
+    return RecordOf(entity).archetype->Mask();
+}
+
 bool World::IsAlive(Entity entity) const {
     return !entity.IsNull() && entity.index < m_records.size() && m_records[entity.index].alive &&
            m_records[entity.index].generation == entity.generation;

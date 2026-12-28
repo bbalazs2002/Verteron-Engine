@@ -34,3 +34,56 @@ int RunApplication(IApplication& app, const PlatformConfig& config) {
 }
 
 } // namespace vt
+
+// ---- Platform services: in-memory stand-ins -------------------------------------------------------------
+
+#include <map>
+#include <mutex>
+
+#include "platform/PlatformServices.h"
+
+namespace vt::platform {
+
+namespace {
+struct HeadlessServices {
+    std::mutex mutex;
+    std::map<std::string, std::string, std::less<>> settings;
+    std::string clipboard;
+};
+HeadlessServices& Services() {
+    static HeadlessServices services;
+    return services;
+}
+} // namespace
+
+void SetCursorShape(CursorShape) {}
+
+void SetClipboardText(std::string_view text) {
+    const std::lock_guard lock(Services().mutex);
+    Services().clipboard = std::string(text);
+}
+
+std::optional<std::string> TakePastedText() {
+    return std::nullopt;
+}
+
+f32 DevicePixelRatio() {
+    return 1.0f;
+}
+
+std::optional<std::string> LoadSetting(std::string_view key) {
+    const std::lock_guard lock(Services().mutex);
+    const auto it = Services().settings.find(key);
+    return it != Services().settings.end() ? std::optional<std::string>(it->second) : std::nullopt;
+}
+
+void SaveSetting(std::string_view key, std::string_view value) {
+    const std::lock_guard lock(Services().mutex);
+    Services().settings[std::string(key)] = std::string(value);
+}
+
+std::string QueryParameter(std::string_view) {
+    return {};
+}
+
+} // namespace vt::platform

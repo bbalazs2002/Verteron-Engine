@@ -74,6 +74,17 @@ jobs:
             --wait-for "debug view: relief-steps||culling: 25 of 27" --screenshot runtime-relief-steps.png --timeout 120000 --settle 2000
           node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8080/?debug=light-count" \
             --wait-for "debug view: light-count||culling: 25 of 27" --screenshot runtime-light-count.png --timeout 120000 --settle 2000
+      - name: Editor check in headless Chrome (self-test, screenshot)
+        run: |
+          CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
+          python3 tools/serve.py build/web-release/editor --port 8081 &
+          sleep 1
+          # Scripted edit session (select, edit, undo/redo, duplicate, delete, reparent, Play/Stop, GPU picking).
+          node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8081/?selftest=1" \
+            --wait-for "editor: ready||editor selftest: passed" --timeout 180000 --settle 500 --size 1600x900
+          # A clean start for the screenshot (default layout, demo scene).
+          node tools/webcheck.mjs --chrome "$CHROME" --url http://127.0.0.1:8081/ \
+            --wait-for "editor: ready" --screenshot editor.png --timeout 180000 --settle 2500 --size 1600x900
       - name: Upload runtime and screenshot
         if: always()
         uses: actions/upload-artifact@v7
@@ -83,3 +94,12 @@ jobs:
             build/web-release/runtime/index.*
             build/web-release/runtime/brand/
             runtime*.png
+      - name: Upload editor and screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: verteron-editor-web
+          path: |
+            build/web-release/editor/index.*
+            build/web-release/editor/brand/
+            editor*.png

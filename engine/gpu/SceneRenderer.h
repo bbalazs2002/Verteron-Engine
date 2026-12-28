@@ -15,6 +15,7 @@
 
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include <glm/glm.hpp>
 #include <webgpu/webgpu_cpp.h>
@@ -30,6 +31,7 @@
 #include "gpu/ToneMapper.h"
 #include "render/FrameUniforms.h"
 #include "render/MaterialTable.h"
+#include "render/RenderPassInfo.h"
 #include "render/ShadingModel.h"
 #include "render/ShadowAtlas.h"
 #include "scene/LightSync.h"
@@ -69,6 +71,14 @@ public:
     GpuMeshPool& Meshes() { return *m_meshes; }
     ConemapLibrary& Conemaps() { return *m_conemaps; }
     ToneMapper& Tone() { return *m_tone; }
+    const GpuMeshPool& Meshes() const { return *m_meshes; }
+    const GpuDrawQueue& DrawQueue() const { return *m_drawQueue; }
+    // Scene depth of the last Render (Depth32Float, view size): editor overlays test against it.
+    const wgpu::TextureView& DepthView() const { return m_depthView; }
+    // The frame uniforms of the last Render (engine/render/FrameUniforms.h): overlays bind them.
+    const wgpu::Buffer& FrameUniformBuffer() const { return m_frameUniforms; }
+    // The frame's passes in recording order.
+    std::vector<RenderPassInfo> DescribePasses() const;
 
     // Uploads the frame's changes. `lights` may be re-planned (shadow tiles are written into it).
     void Update(const SceneSync& sync, LightSync& lights, MaterialTable& materials, bool lightsChanged,
@@ -80,6 +90,8 @@ public:
     // Requests the culling statistics of the next Render (asynchronous; see LastVisibleCount).
     void RequestStatistics() { m_statisticsRequested = true; }
     std::optional<u32> LastVisibleCount() const { return m_drawQueue->LastVisibleCount(); }
+    // True from RequestStatistics until the answer arrived.
+    bool StatisticsPending() const { return m_statisticsRequested || m_drawQueue->ReadbackPending(); }
 
     u32 RenderableCount() const { return m_scene->RenderableCount(); }
     u32 BatchCount() const { return m_drawQueue->BatchCount(); }

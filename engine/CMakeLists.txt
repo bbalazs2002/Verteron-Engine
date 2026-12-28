@@ -32,6 +32,9 @@ add_library(vt_core STATIC
     render/Conemap.cpp
     scene/LightSync.cpp
     scene/ModelInstance.cpp
+    scene/Animation.cpp
+    scene/Hierarchy.cpp
+    ecs/EntitySnapshot.cpp
 )
 add_library(vt::core ALIAS vt_core)
 
@@ -63,6 +66,9 @@ else()
 endif()
 add_library(vt::platform ALIAS vt_platform)
 target_link_libraries(vt_platform PUBLIC vt_core)
+if(EMSCRIPTEN)
+    # JS helpers the platform services' EM_JS glue calls.
+endif()
 vt_target_warnings(vt_platform)
 
 # vt_gpu: WebGPU backend (web: emdawnwebgpu; native: Dawn, optional).

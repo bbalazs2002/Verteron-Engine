@@ -28,6 +28,8 @@ std::string_view ToString(FieldType type) {
         return "Mat4";
     case FieldType::Entity:
         return "Entity";
+    case FieldType::String:
+        return "String";
     }
     return "Unknown";
 }

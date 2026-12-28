@@ -43,6 +43,42 @@ endif()
 add_library(vt_stb INTERFACE)
 target_include_directories(vt_stb SYSTEM INTERFACE "${stb_SOURCE_DIR}")
 
+# Dear ImGui (docking branch) and ImGuizmo: the editor UI (Architecture 12). Built only with the editor.
+if(VT_BUILD_EDITOR)
+    FetchContent_Declare(imgui
+        GIT_REPOSITORY https://github.com/ocornut/imgui.git
+        GIT_TAG v1.93.1-docking
+        GIT_SHALLOW ON)
+    FetchContent_GetProperties(imgui)
+    if(NOT imgui_POPULATED)
+        FetchContent_Populate(imgui)
+    endif()
+    # ImGuizmo has no releases: pinned to a commit that builds against the ImGui version above.
+    FetchContent_Declare(imguizmo
+        GIT_REPOSITORY https://github.com/CedricGuillemet/ImGuizmo.git
+        GIT_TAG 5b473bc30438dc128520b90b688745bca85c4a91)
+    FetchContent_GetProperties(imguizmo)
+    if(NOT imguizmo_POPULATED)
+        FetchContent_Populate(imguizmo)
+    endif()
+    add_library(vt_imgui STATIC
+        "${imgui_SOURCE_DIR}/imgui.cpp"
+        "${imgui_SOURCE_DIR}/imgui_draw.cpp"
+        "${imgui_SOURCE_DIR}/imgui_tables.cpp"
+        "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
+        "${imguizmo_SOURCE_DIR}/src/ImGuizmo.cpp"
+        "${imgui_SOURCE_DIR}/backends/imgui_impl_null.cpp") # tests and headless runs (no renderer)
+    target_include_directories(vt_imgui SYSTEM PUBLIC "${imgui_SOURCE_DIR}" "${imgui_SOURCE_DIR}/backends"
+                               "${imguizmo_SOURCE_DIR}/src")
+    target_compile_definitions(vt_imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
+    if(EMSCRIPTEN)
+        # WebGPU renderer backend (emdawnwebgpu port).
+        target_sources(vt_imgui PRIVATE "${imgui_SOURCE_DIR}/backends/imgui_impl_wgpu.cpp")
+        target_compile_definitions(vt_imgui PRIVATE IMGUI_IMPL_WEBGPU_BACKEND_DAWN)
+        target_compile_options(vt_imgui PRIVATE --use-port=emdawnwebgpu)
+    endif()
+endif()
+
 if(VT_BUILD_TESTS)
     FetchContent_Declare(googletest
         GIT_REPOSITORY https://github.com/google/googletest.git

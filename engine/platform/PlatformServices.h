@@ -1,0 +1,33 @@
+#pragma once
+
+// Small services of the host environment that UI code needs besides events: cursor shape, clipboard,
+// persistent settings and page parameters. Web: browser APIs (localStorage, navigator.clipboard, URL);
+// native headless: in-memory stand-ins (tests).
+
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "core/Base.h"
+
+namespace vt {
+
+enum class CursorShape : u8 { Arrow, TextInput, ResizeAll, ResizeEW, ResizeNS, ResizeNESW, ResizeNWSE, Hand, NotAllowed, Hidden };
+
+namespace platform {
+
+void SetCursorShape(CursorShape shape);
+// Copies text to the system clipboard (asynchronous on the web; needs a recent user gesture).
+void SetClipboardText(std::string_view text);
+// Text pasted into the page since the last call (the browser only exposes it through paste events).
+std::optional<std::string> TakePastedText();
+// CSS pixels to drawing-buffer pixels.
+f32 DevicePixelRatio();
+// Persistent per-user settings (web: localStorage).
+std::optional<std::string> LoadSetting(std::string_view key);
+void SaveSetting(std::string_view key, std::string_view value);
+// A query parameter of the page URL (?name=value), empty if absent.
+std::string QueryParameter(std::string_view name);
+
+} // namespace platform
+} // namespace vt

@@ -1,0 +1,285 @@
+#include "core/EditorContext.h"
+
+#include <algorithm>
+#include <cstring>
+
+#include <imgui.h>
+
+#include "core/Log.h"
+#include "scene/ModelInstance.h"
+#include "scene/SceneComponents.h"
+
+namespace vt::editor {
+
+EditorContext::EditorContext(World& world, AssetCatalog& catalog) : m_world(world), m_catalog(catalog) {}
+
+const SceneHierarchy& EditorContext::Hierarchy() {
+    // The undo revision covers every edit made through the editor; play-mode systems change transforms
+    // only, which do not affect the hierarchy.
+    if (m_hierarchyDirty || m_hierarchyRevision != m_undo.Revision()) {
+        m_hierarchy.Build(m_world);
+        m_hierarchyDirty = false;
+        m_hierarchyRevision = m_undo.Revision();
+    }
+    return m_hierarchy;
+}
+
+void EditorContext::Execute(std::unique_ptr<IUndoableCommand> command) {
+    if (!command) {
+        return;
+    }
+    CommandContext context = Commands();
+    m_undo.Execute(context, std::move(command));
+}
+
+void EditorContext::UndoLast() {
+    if (m_mode != EditorMode::Edit) {
+        return; // the play state is not undoable; Stop restores the scene
+    }
+    const std::string name(m_undo.UndoName());
+    CommandContext context = Commands();
+    if (m_undo.Undo(context)) {
+        SetStatus("Undo: " + name);
+    }
+}
+
+void EditorContext::RedoLast() {
+    if (m_mode != EditorMode::Edit) {
+        return;
+    }
+    CommandContext context = Commands();
+    if (m_undo.Redo(context)) {
+        SetStatus("Redo: " + std::string(m_undo.UndoName()));
+    }
+}
+
+Entity EditorContext::CreateWith(std::string commandName, std::function<void(World&, Entity)> fill, Entity parent,
+                                 glm::vec3 position) {
+    auto command = std::make_unique<CreateEntitiesCommand>(
+        std::move(commandName), [fill = std::move(fill), parent, position](World& world) {
+            const Entity e = world.Create();
+            LocalTransform local;
+            local.position = position;
+            world.Add(e, local);
+            if (!parent.IsNull() && world.IsAlive(parent)) {
+                world.Add(e, Parent{parent});
+            }
+            fill(world, e);
+            return std::vector<Entity>{e};
+        });
+    CreateEntitiesCommand* raw = command.get();
+    Execute(std::move(command));
+    // In Play mode the command is dropped after execution; the selection still holds the entity.
+    return m_undo.Recording() ? raw->Created().front() : m_selection.Primary();
+}
+
+Entity EditorContext::CreateEmpty(const std::string& name, Entity parent, glm::vec3 position) {
+    return CreateWith("Create " + name, [name](World& world, Entity e) { world.Add(e, Name{name}); }, parent, position);
+}
+
+Entity EditorContext::CreateFromPrototype(const AssetCatalog::Prototype& prototype, Entity parent, glm::vec3 position) {
+    return CreateWith(
+        "Create " + prototype.name,
+        [prototype](World& world, Entity e) {
+            world.Add(e, Name{prototype.name});
+            world.Add(e, MeshRenderer{prototype.mesh, prototype.material, true});
+        },
+        parent, position);
+}
+
+Entity EditorContext::CreateLight(LightType type, Entity parent, glm::vec3 position) {
+    static const char* const kNames[] = {"Directional Light", "Point Light", "Spot Light"};
+    const char* name = kNames[static_cast<u32>(type)];
+    return CreateWith(
+        std::string("Create ") + name,
+        [type, name](World& world, Entity e) {
+            world.Add(e, Name{name});
+            Light light;
+            light.type = static_cast<u32>(type);
+            light.intensity = type == LightType::Directional ? 1.0f : 10.0f;
+            world.Add(e, light);
+            if (type != LightType::Point) {
+                // Shine downwards and forwards.
+                world.Get<LocalTransform>(e)->rotation =
+                    glm::quatLookAt(glm::normalize(glm::vec3(0.3f, -1.0f, -0.4f)), glm::vec3(0, 0, -1));
+            }
+        },
+        parent, position);
+}
+
+Entity EditorContext::InstantiateModel(const AssetCatalog::Model& model, Entity parent, glm::vec3 position) {
+    const GpuModel* gpuModel = &model.model; // catalog models outlive the commands (released at shutdown)
+    const std::string name = model.name;
+    auto command = std::make_unique<CreateEntitiesCommand>("Create " + name, [gpuModel, name, parent, position](World& world) {
+        ModelInstanceOptions options;
+        options.parent = parent;
+        options.transform.position = position;
+        const Entity root = vt::InstantiateModel(world, *gpuModel, options);
+        world.Add(root, Name{name});
+        std::vector<Entity> created{root};
+        world.Select<const Parent>().EachWithEntity([&](Entity e, const Parent& p) {
+            if (p.entity == root) {
+                created.push_back(e);
+            }
+        });
+        return created;
+    });
+    CreateEntitiesCommand* raw = command.get();
+    Execute(std::move(command));
+    return m_undo.Recording() ? raw->Created().front() : m_selection.Primary();
+}
+
+void EditorContext::AcceptAssetDrop(Entity parent, glm::vec3 position) {
+    if (!ImGui::BeginDragDropTarget()) {
+        return;
+    }
+    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("VT_MODEL")) {
+        const AssetCatalog::Model* model = nullptr;
+        std::memcpy(&model, payload->Data, sizeof(model));
+        InstantiateModel(*model, parent, position);
+    } else if (const ImGuiPayload* shape = ImGui::AcceptDragDropPayload("VT_PROTOTYPE")) {
+        const AssetCatalog::Prototype* prototype = nullptr;
+        std::memcpy(&prototype, shape->Data, sizeof(prototype));
+        CreateFromPrototype(*prototype, parent, position);
+    }
+    ImGui::EndDragDropTarget();
+}
+
+void EditorContext::DeleteSelection() {
+    if (m_selection.Empty()) {
+        return;
+    }
+    std::vector<Entity> roots(m_selection.Entities().begin(), m_selection.Entities().end());
+    Execute(std::make_unique<DestroyEntitiesCommand>(std::move(roots)));
+}
+
+void EditorContext::DuplicateSelection() {
+    if (m_selection.Empty()) {
+        return;
+    }
+    // Only the topmost selected entities: a selected child is copied with its selected ancestor.
+    std::vector<Entity> roots;
+    for (const Entity e : m_selection.Entities()) {
+        const bool covered = std::any_of(m_selection.Entities().begin(), m_selection.Entities().end(), [&](Entity other) {
+            return other != e && IsSelfOrAncestor(m_world, other, e);
+        });
+        if (!covered && m_world.IsAlive(e)) {
+            roots.push_back(e);
+        }
+    }
+    const usize count = roots.size();
+    Execute(std::make_unique<CreateEntitiesCommand>(
+        count == 1 ? "Duplicate" : "Duplicate " + std::to_string(count) + " entities",
+        [roots](World& world) { return DuplicateSubtrees(world, roots); }, count));
+}
+
+void EditorContext::Reparent(Entity entity, Entity parent) {
+    Execute(MakeReparent(m_world, entity, parent));
+}
+
+void EditorContext::Rename(Entity entity, const std::string& name) {
+    if (!m_world.IsAlive(entity)) {
+        return;
+    }
+    EditComponent(entity, Name{name}, false, "Rename");
+}
+
+std::pair<glm::vec3, f32> EditorContext::Bounds(Entity entity) const {
+    const glm::mat4 world = WorldMatrix(m_world, entity);
+    const glm::vec3 center(world[3]);
+    const f32 scale = std::max({glm::length(glm::vec3(world[0])), glm::length(glm::vec3(world[1])),
+                                glm::length(glm::vec3(world[2]))});
+    // Engine primitives are unit sized (radius about 0.87 for the unit cube); lights get a small radius.
+    const f32 radius = m_world.Has<MeshRenderer>(entity) ? 0.87f * scale : 1.0f;
+    return {center, radius};
+}
+
+void EditorContext::FocusSelection() {
+    const Entity primary = m_selection.Primary();
+    if (!m_world.IsAlive(primary)) {
+        return;
+    }
+    const auto [center, radius] = Bounds(primary);
+    m_camera.Frame(center, radius);
+}
+
+void EditorContext::Play() {
+    if (m_mode == EditorMode::Paused) {
+        m_mode = EditorMode::Play;
+        m_events.Post(ModeChangedEvent{m_mode});
+        return;
+    }
+    if (m_mode != EditorMode::Edit) {
+        return;
+    }
+    m_undo.BreakMerge();
+    m_playSnapshot.Clear();
+    m_playSnapshot.CaptureAll(m_world);
+    m_playSelection.assign(m_selection.Entities().begin(), m_selection.Entities().end());
+    m_undo.SetRecording(false);
+    m_mode = EditorMode::Play;
+    m_events.Post(ModeChangedEvent{m_mode});
+    VT_LOG_INFO("editor: play ({} entities captured, {} KiB)", m_playSnapshot.Entities().size(),
+                m_playSnapshot.ByteSize() / 1024);
+}
+
+void EditorContext::Pause() {
+    if (m_mode == EditorMode::Play) {
+        m_mode = EditorMode::Paused;
+        m_events.Post(ModeChangedEvent{m_mode});
+    }
+}
+
+void EditorContext::Stop() {
+    if (m_mode == EditorMode::Edit) {
+        return;
+    }
+    if (!m_playSnapshot.RestoreExact(m_world)) {
+        VT_LOG_WARN("editor: some entities could not be restored after Play");
+    }
+    m_playSnapshot.Clear();
+    m_selection.Set(m_playSelection);
+    m_selection.Prune(m_world);
+    m_undo.SetRecording(true);
+    m_mode = EditorMode::Edit;
+    m_hierarchyDirty = true;
+    m_events.Post(ModeChangedEvent{m_mode});
+    VT_LOG_INFO("editor: stop (scene restored)");
+}
+
+void EditorContext::Tick(f32 deltaSeconds) {
+    if (m_mode != EditorMode::Play) {
+        return;
+    }
+    for (const GameSystem& system : m_systems) {
+        system(m_world, deltaSeconds);
+    }
+}
+
+void EditorContext::ReplaceScene(const std::function<void(World&)>& build) {
+    if (m_mode != EditorMode::Edit) {
+        Stop();
+    }
+    std::vector<Entity> all;
+    m_world.ForEachEntity([&](Entity e) { all.push_back(e); });
+    for (const Entity e : all) {
+        m_world.Destroy(e);
+    }
+    build(m_world);
+    m_selection.Clear();
+    m_undo.Clear();
+    m_hierarchyDirty = true;
+    m_events.Post(SceneReplacedEvent{});
+}
+
+void EditorContext::AgeStatus(f32 deltaSeconds) {
+    if (m_status.empty()) {
+        return;
+    }
+    m_statusAge += deltaSeconds;
+    if (m_statusAge > 4.0f) {
+        m_status.clear();
+    }
+}
+
+} // namespace vt::editor

@@ -101,6 +101,22 @@ void SceneRenderer::Update(const SceneSync& sync, LightSync& lights, MaterialTab
     m_clusters->Update(m_forward->Lights(), static_cast<u32>(lights.Lights().size()), *m_scene, m_frameUniforms);
 }
 
+std::vector<RenderPassInfo> SceneRenderer::DescribePasses() const {
+    const bool occlusion = m_drawQueue->OcclusionEnabled();
+    return {
+        {"Transform propagation", true, "per hierarchy level, workgroup 64", true},
+        {"Shadow setup", true, "cascades, spot and cube-face views, workgroup 32", true},
+        {"Light clusters", true, "16x9x24 clusters, workgroup 64", true},
+        {"Culling (early)", true, "frustum + last frame's visibility, workgroup 64", true},
+        {"Shadow tiles", false, "Depth32Float atlas, indirect draws", true},
+        {"Forward (early)", false, "rgba16float HDR + Depth32Float", true},
+        {"Hi-Z build", true, "depth pyramid, workgroup 8x8", occlusion},
+        {"Culling (late)", true, "occlusion against Hi-Z, workgroup 64", occlusion},
+        {"Forward (late)", false, "newly visible instances", occlusion},
+        {"Tone mapping", false, "exposure, ACES fit, output format", true},
+    };
+}
+
 void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView& view,
                            const wgpu::TextureView& target) {
     EnsureTargets(view.width, view.height);
@@ -154,7 +170,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         // Late pass: what became visible, on top of the early pass.
         color.loadOp = wgpu::LoadOp::Load;
         depth.depthLoadOp = wgpu::LoadOp::Load;
-        depth.depthStoreOp = wgpu::StoreOp::Discard;
+        depth.depthStoreOp = wgpu::StoreOp::Store; // editor overlays (grid, gizmo depth) read it
         pass.label = "forward late";
         const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&pass);
         m_forward->Render(render, *m_drawQueue, *m_meshes, m_drawQueue->LateView());

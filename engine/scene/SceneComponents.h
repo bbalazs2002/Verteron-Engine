@@ -11,6 +11,18 @@
 
 namespace vt {
 
+// Display name (Outliner, logs). Optional: unnamed entities show their id.
+struct Name {
+    FixedString<64> value;
+};
+
+// Rotates the node's LocalTransform about `axis` (local) at a constant rate: a built-in gameplay system
+// (scene/Animation.h). In the editor it runs in Play mode only.
+struct Spin {
+    glm::vec3 axis{0.0f, 1.0f, 0.0f};
+    f32 radiansPerSecond = 1.0f;
+};
+
 // Position, rotation and scale relative to the parent (or to the world for a root).
 // Every entity with a LocalTransform is a node of the GPU scene.
 struct LocalTransform {
@@ -50,8 +62,12 @@ struct Light {
 
 VT_COMPONENT(vt::LocalTransform, 1, VT_FIELD(position), VT_FIELD(rotation), VT_FIELD(scale));
 VT_COMPONENT(vt::Parent, 1, VT_FIELD(entity));
-VT_COMPONENT(vt::MeshRenderer, 2, VT_FIELD(mesh), VT_FIELD(material), VT_FIELD(castShadows));
-VT_COMPONENT(vt::Light, 2, VT_FIELD(type), VT_FIELD(color), VT_FIELD(intensity, vt::Range(0.0f, 1000.0f)),
+VT_COMPONENT(vt::MeshRenderer, 2, VT_FIELD(mesh, vt::AssetRef(vt::AssetKind::Mesh)),
+             VT_FIELD(material, vt::AssetRef(vt::AssetKind::Material)), VT_FIELD(castShadows));
+VT_COMPONENT(vt::Light, 2, VT_FIELD(type, vt::EnumNames("Directional\0Point\0Spot\0")),
+             VT_FIELD(color, vt::Color()), VT_FIELD(intensity, vt::Range(0.0f, 1000.0f)),
              VT_FIELD(range, vt::Range(0.0f, 10000.0f)), VT_FIELD(innerConeDegrees, vt::Range(0.0f, 89.0f)),
              VT_FIELD(outerConeDegrees, vt::Range(0.0f, 89.0f)), VT_FIELD(castShadows),
              VT_FIELD(shadowBias, vt::Range(0.0f, 10.0f)));
+VT_COMPONENT(vt::Name, 1, VT_FIELD(value));
+VT_COMPONENT(vt::Spin, 1, VT_FIELD(axis), VT_FIELD(radiansPerSecond, vt::Range(-20.0f, 20.0f)));

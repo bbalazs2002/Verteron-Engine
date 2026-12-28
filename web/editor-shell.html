@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verteron Editor</title>
+  <link rel="icon" type="image/svg+xml" href="brand/verteron-icon.svg">
+  <style>
+    /* Verteron design tokens (docs/design/VisualDesign.md). Fonts fall back to system fonts here:
+       the shell must not wait for web fonts before showing loading or error states. */
+    :root {
+      --verteron-bg: #0b0d12;
+      --verteron-surface: #121620;
+      --verteron-elevated: #1a2030;
+      --verteron-border: #273046;
+      --verteron-border-beam: rgba(245, 158, 11, 0.36);
+      --verteron-text: #f1f5f9;
+      --verteron-text-muted: #9aa6bd;
+      --verteron-beam: #f59e0b;
+      --verteron-beam-hover: #fbbf24;
+      --verteron-particle-hover: #9a8df7;
+      --verteron-err: #ef4444;
+      --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+    }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--verteron-bg);
+                 color: var(--verteron-text); font: 14px/1.55 var(--font-sans); }
+    #canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+    #status { position: fixed; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 8px;
+              padding: 4px 10px; border: 1px solid var(--verteron-border-beam); border-radius: 6px;
+              background: rgba(18, 22, 32, 0.88); color: var(--verteron-text-muted);
+              font: 11px/1.6 var(--font-mono); pointer-events: none; }
+    #status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--verteron-beam);
+                      box-shadow: 0 0 8px rgba(245, 158, 11, 0.7); }
+    /* Loading screen: the animated logo (reserved for loading states, VisualDesign) until the editor is ready. */
+    #loader { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+              justify-content: center; gap: 18px; background:
+                radial-gradient(ellipse 55% 45% at 50% 40%, rgba(245, 158, 11, 0.08), transparent 70%),
+                var(--verteron-bg); transition: opacity 0.25s ease; }
+    #loader img { width: min(360px, 60vw); height: auto; }
+    #loader .hint { color: var(--verteron-text-muted); font: 11px/1.6 var(--font-mono); letter-spacing: 0.04em; }
+    #loader.done { opacity: 0; pointer-events: none; }
+    #error { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; padding: 16px;
+             background: radial-gradient(ellipse 60% 50% at 75% 25%, rgba(124, 108, 240, 0.16), transparent 65%),
+                         var(--verteron-bg); }
+    #error .box { max-width: 680px; padding: 22px 26px; border: 1px solid var(--verteron-border);
+                  border-top: 2px solid var(--verteron-err); border-radius: 8px; background: var(--verteron-surface);
+                  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
+    #error .brand { display: block; height: 40px; width: auto; margin-bottom: 14px; }
+    #error h1 { margin: 0 0 10px; font-size: 20px; letter-spacing: -0.01em; color: var(--verteron-text); }
+    #error p { color: var(--verteron-text-muted); }
+    #error code { padding: 1px 6px; border-radius: 4px; border: 1px solid var(--verteron-border);
+                  background: var(--verteron-bg); color: var(--verteron-particle-hover); font: 12px var(--font-mono); }
+    #error pre { max-height: 40vh; overflow: auto; padding: 10px; border-radius: 6px; background: var(--verteron-bg);
+                 color: var(--verteron-text-muted); font: 11.5px/1.55 var(--font-mono); }
+    #error summary { cursor: pointer; color: var(--verteron-beam-hover); }
+    #error summary:focus-visible { outline: 2px solid var(--verteron-particle-hover); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="loader"><img src="brand/verteron-logo-dark-animated.svg" alt="Verteron Engine">
+    <div class="hint" id="loader-hint">Starting the editor…</div></div>
+  <div id="status">Loading…</div>
+  <div id="error"><div class="box" role="alert">
+    <img class="brand" src="brand/verteron-logo-dark.svg" alt="Verteron Engine">
+    <h1 id="error-title">WebGPU is not available</h1>
+    <div id="error-body"></div>
+  </div></div>
+
+  <script>
+    // Shows a full-page error. Also called from C++ (window.verteronShowError).
+    function verteronShowError(message, detailsHtml) {
+      document.getElementById('error-title').textContent = message;
+      document.getElementById('error-body').innerHTML = detailsHtml || '';
+      document.getElementById('error').style.display = 'flex';
+      document.getElementById('loader').style.display = 'none';
+      document.getElementById('status').style.display = 'none';
+    }
+    window.verteronShowError = verteronShowError;
+    // Called from C++ once the first editor frame with a viewport image was presented.
+    window.verteronEditorReady = function () {
+      document.getElementById('loader').classList.add('done');
+      document.getElementById('canvas').focus();
+    };
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    // Any uncaught error stops the frame loop, so it is shown as a fatal error instead of a frozen canvas.
+    // An environment problem (no WebGPU, no isolation) is the root cause of whatever fails afterwards, so a
+    // later crash of main() must not replace its explanation.
+    var fatalShown = false;
+    var environmentFailed = false;
+    function showFatal(error) {
+      if (fatalShown || environmentFailed) return;
+      fatalShown = true;
+      var message = (error && error.message) ? error.message : String(error);
+      var details = '<p><code>' + escapeHtml(message) + '</code></p>';
+      if (error && error.stack) {
+        details += '<details><summary>Stack trace</summary><pre>' +
+                   escapeHtml(error.stack) + '</pre></details>';
+      }
+      details += '<p>Browser: ' + escapeHtml(navigator.userAgent) + '</p>';
+      verteronShowError('The application stopped unexpectedly', details);
+    }
+    window.addEventListener('error', function (e) { showFatal(e.error || e.message); });
+    window.addEventListener('unhandledrejection', function (e) { showFatal(e.reason); });
+
+    function webGpuHelpHtml() {
+      const linux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
+      let html = '<p>This application needs a browser with WebGPU support (Chrome, Edge or another Chromium-based browser is recommended).</p>';
+      if (linux) {
+        html += '<p>On Linux, WebGPU may be disabled by default. In Chrome open <code>chrome://flags</code>, enable ' +
+                '<code>#enable-unsafe-webgpu</code> and <code>#enable-vulkan</code>, then restart the browser.</p>';
+      }
+      return html;
+    }
+
+    var Module = {
+      canvas: document.getElementById('canvas'),
+      setStatus: function (text) {
+        document.getElementById('status').textContent = text;
+        if (text) document.getElementById('loader-hint').textContent = text;
+      },
+      onRuntimeInitialized: function () { document.getElementById('status').style.display = 'none'; },
+      onAbort: function (what) { showFatal(what); }
+    };
+
+    (async function checkEnvironment() {
+      if (!window.crossOriginIsolated) {
+        environmentFailed = true;
+        verteronShowError('The page is not cross-origin isolated',
+          '<p>The server must send <code>Cross-Origin-Opener-Policy: same-origin</code> and ' +
+          '<code>Cross-Origin-Embedder-Policy: require-corp</code> (needed for threads).</p>');
+        return false;
+      }
+      if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) {
+        environmentFailed = true;
+        verteronShowError('WebGPU is not available', webGpuHelpHtml());
+        return false;
+      }
+      return true;
+    })();
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

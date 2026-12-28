@@ -34,6 +34,23 @@ public:
     Entity Create();
     void Destroy(Entity entity);
     bool IsAlive(Entity entity) const;
+    // Recreates `entity` with exactly this index and generation, without components (editor undo, Play
+    // mode restore: references to it become valid again). The index must not be in use. Returns false if it is.
+    bool Revive(Entity entity);
+    // Components of a live entity.
+    const ComponentMask& ComponentsOf(Entity entity) const;
+    // Calls fn(Entity) for every live entity (archetype order). Do not create or destroy entities inside.
+    template <typename Fn>
+    void ForEachEntity(Fn&& fn) const {
+        for (const auto& archetype : m_archetypes) {
+            for (const Chunk& chunk : std::as_const(*archetype).Chunks()) {
+                const Entity* entities = archetype->Entities(chunk);
+                for (u32 row = 0; row < chunk.count; ++row) {
+                    fn(entities[row]);
+                }
+            }
+        }
+    }
 
     // Adds (or overwrites) a component.
     template <ComponentType T>

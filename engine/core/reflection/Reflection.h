@@ -3,8 +3,10 @@
 // Field-level reflection for components. It drives the editor inspector, serialization, hot-reload
 // state transfer and data migration. Register a type with VT_COMPONENT (see ecs/Component.h).
 
+#include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <cstring>
 #include <string_view>
 #include <type_traits>
 #include <vector>
@@ -16,7 +18,39 @@
 
 namespace vt {
 
-enum class FieldType : u8 { Unknown, Bool, I32, U32, F32, F64, Vec2, Vec3, Vec4, Quat, Mat4, Entity };
+enum class FieldType : u8 { Unknown, Bool, I32, U32, F32, F64, Vec2, Vec3, Vec4, Quat, Mat4, Entity, String };
+
+// Inline, fixed-capacity UTF-8 string (components are plain data: no heap pointers). Always zero
+// terminated; text longer than N - 1 bytes is cut at a code point boundary.
+template <usize N>
+struct FixedString {
+    static_assert(N >= 2);
+    char text[N] = {};
+
+    FixedString() = default;
+    // Implicit from anything string-like (literals, std::string, string_view): one conversion, so that
+    // aggregates such as Name{"Sun"} work.
+    template <typename S>
+        requires std::convertible_to<const S&, std::string_view>
+    FixedString(const S& value) { // NOLINT(google-explicit-constructor)
+        Assign(std::string_view(value));
+    }
+
+    void Assign(std::string_view value) {
+        usize length = std::min(value.size(), N - 1);
+        while (length > 0 && length < value.size() && (static_cast<u8>(value[length]) & 0xC0) == 0x80) {
+            --length; // do not split a multi-byte sequence
+        }
+        std::memcpy(text, value.data(), length);
+        std::memset(text + length, 0, N - length);
+    }
+    std::string_view View() const { return std::string_view(text, ::strnlen(text, N)); }
+    bool Empty() const { return text[0] == '\0'; }
+    static constexpr usize Capacity() { return N; } // including the terminator
+};
+
+// Asset kinds a u32 field can refer to (the inspector shows a picker instead of a number).
+enum class AssetKind : u8 { None, Mesh, Material };
 
 std::string_view ToString(FieldType type);
 
@@ -26,6 +60,9 @@ struct FieldAttributes {
     f32 rangeMax = 0.0f;
     bool hidden = false;   // not shown in the inspector
     bool readOnly = false; // shown but not editable
+    bool color = false;    // Vec3/Vec4: edited with a colour picker (linear values)
+    const char* enumNames = nullptr; // U32/I32: names of the values 0, 1, ... separated by '\0', ending "\0\0"
+    AssetKind asset = AssetKind::None; // U32: index into the mesh pool or the material table
 };
 
 struct FieldInfo {
@@ -59,6 +96,11 @@ VT_DECLARE_FIELD_TYPE(glm::vec4, Vec4);
 VT_DECLARE_FIELD_TYPE(glm::quat, Quat);
 VT_DECLARE_FIELD_TYPE(glm::mat4, Mat4);
 
+template <usize N>
+struct FieldTypeTraits<FixedString<N>> {
+    static constexpr FieldType kType = FieldType::String;
+};
+
 // Field attributes, passed as extra arguments to VT_FIELD.
 struct Range {
     f32 min;
@@ -67,6 +109,16 @@ struct Range {
 };
 struct Hidden {};
 struct ReadOnly {};
+struct Color {};
+// VT_FIELD(type, vt::EnumNames("Directional\0Point\0Spot\0"))
+struct EnumNames {
+    const char* names;
+    constexpr explicit EnumNames(const char* list) : names(list) {}
+};
+struct AssetRef {
+    AssetKind kind;
+    constexpr explicit AssetRef(AssetKind assetKind) : kind(assetKind) {}
+};
 
 namespace detail {
 inline void ApplyAttribute(FieldAttributes& a, Range r) {
@@ -79,6 +131,15 @@ inline void ApplyAttribute(FieldAttributes& a, Hidden) {
 }
 inline void ApplyAttribute(FieldAttributes& a, ReadOnly) {
     a.readOnly = true;
+}
+inline void ApplyAttribute(FieldAttributes& a, Color) {
+    a.color = true;
+}
+inline void ApplyAttribute(FieldAttributes& a, EnumNames e) {
+    a.enumNames = e.names;
+}
+inline void ApplyAttribute(FieldAttributes& a, AssetRef r) {
+    a.asset = r.kind;
 }
 } // namespace detail
 

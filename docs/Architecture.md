@@ -865,11 +865,22 @@ public:
     virtual PanelInfo Info() const = 0;               // id, title, menu path, default dock slot
     virtual void OnGui(EditorContext& ctx) = 0;       // draw the panel
     virtual RedrawPolicy Redraw() const { return RedrawPolicy::OnInput; }
-    virtual void OnEvent(const EditorEvent&) {}       // selection, asset reload, build finished...
+    virtual void OnEvent(EditorContext& ctx, const EditorEvent&) {} // scene replaced, focus, rename...
 };
 
-VT_REGISTER_EDITOR_PANEL(ContentBrowserPanel);
+// Explicit registration at start-up (editor/panels/BuiltinPanels.cpp). Self-registration through static
+// initializers is unreliable in static libraries: the linker drops objects nobody references.
+registry.Register<ContentBrowserPanel>();
 ```
+
+- Szerkesztési modell (M3): minden jelenetmódosítás `IUndoableCommand` az `UndoStack`-en (256 lépés);
+  a folyamatos húzások (gizmo, csúszkák) egy lépéssé olvadnak. Létrehozás/törlés `EntitySnapshot`-tal
+  ugyanazokat az entitásokat (index + generáció) állítja vissza, így a hivatkozások épek maradnak.
+- **Play mód**: belépéskor a teljes világ pillanatképe készül, a rendszerek (egyelőre a beépítettek, pl.
+  `Spin`) futnak, a módosítások nem kerülnek az undo-verembe; Stop pontosan visszaállítja a jelenetet.
+- Kijelölés a viewportban GPU-picking: külön rg32uint passz írja az entitás (index, generáció) párját a
+  kamera látható példányaiból; ugyanebből a pufferből rajzolódik a kijelölés körvonala. A rács és a
+  körvonal overlay-passz a tone mapping után, a jelenet mélységpufferével tesztelve.
 
 - Az `EditorContext` homlokzat adja a szolgáltatásokat (kijelölés, parancssor, asset-adatbázis, eseménybusz,
   beállítások); a panelek nem ismerik egymást, csak eseményeken keresztül kommunikálnak.
@@ -948,6 +959,10 @@ flowchart LR
   képet mutatja.
 - A panelek `RedrawPolicy`-je szabja meg, mikor kell újrarajzolni őket (bemenetre, időzítve, folyamatosan).
 - **Play módban** a viewport minden képkockában renderel, ahogy a kész játék is.
+- Megvalósítás (M3): képkocka csak bemenet, szerkesztőesemény, aszinkron GPU-válasz (picking, statisztika),
+  futó kamera-repülés, `Continuous` panel vagy Play mód esetén épül; üresjáratban sem `NewFrame`, sem
+  felületkérés nincs. A viewport-kép csak akkor renderelődik újra, ha a jelenet, a fények, a kamera, a
+  kijelölés, a nézetbeállítások vagy a méret változott.
 
 ---
 

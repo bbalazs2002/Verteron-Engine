@@ -43,6 +43,7 @@ public:
     u32 ColumnSize(u32 column) const { return m_columnSizes[column]; }
 
     Entity* Entities(Chunk& chunk) const { return reinterpret_cast<Entity*>(chunk.memory); }
+    const Entity* Entities(const Chunk& chunk) const { return reinterpret_cast<const Entity*>(chunk.memory); }
     u8* Column(Chunk& chunk, u32 column) const { return chunk.memory + m_columnOffsets[column]; }
     u8* Element(Chunk& chunk, u32 column, u32 row) const {
         return Column(chunk, column) + static_cast<usize>(row) * m_columnSizes[column];

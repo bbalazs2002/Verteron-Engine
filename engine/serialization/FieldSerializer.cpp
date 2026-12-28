@@ -1,5 +1,6 @@
 #include "serialization/FieldSerializer.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include <glm/gtc/type_ptr.hpp>
@@ -92,6 +93,9 @@ JsonValue SerializeField(const FieldInfo& field, const void* object) {
         pair.Append(e.generation);
         return pair;
     }
+    case FieldType::String: // FixedString<N>: N == field.size
+        return std::string_view(static_cast<const char*>(object) + field.offset,
+                                ::strnlen(static_cast<const char*>(object) + field.offset, field.size));
     case FieldType::Unknown:
         break;
     }
@@ -182,6 +186,20 @@ bool DeserializeField(const FieldInfo& field, const JsonValue& json, void* objec
         }
         Store(object, field.offset,
               Entity{static_cast<u32>(pair[0].AsNumber()), static_cast<u32>(pair[1].AsNumber())});
+        return true;
+    }
+    case FieldType::String: {
+        if (!json.IsString()) {
+            return false;
+        }
+        const std::string& text = json.AsString();
+        char* destination = static_cast<char*>(object) + field.offset;
+        usize length = std::min<usize>(text.size(), field.size - 1);
+        while (length > 0 && length < text.size() && (static_cast<u8>(text[length]) & 0xC0) == 0x80) {
+            --length;
+        }
+        std::memcpy(destination, text.data(), length);
+        std::memset(destination + length, 0, field.size - length);
         return true;
     }
     case FieldType::Unknown:

@@ -12,6 +12,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(VT_BUILD_TESTS "Build the test suites" ON)
 option(VT_BUILD_RUNTIME "Build the runtime (game launcher)" ON)
+option(VT_BUILD_EDITOR "Build the editor (web: the full editor; native: its GPU-independent core and tests)" ON)
 option(VT_NATIVE_GPU "Native builds: enable the WebGPU backend through Dawn" OFF)
 option(VT_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
@@ -31,6 +32,10 @@ add_subdirectory(engine)
 
 if(VT_BUILD_RUNTIME AND VT_GPU_ENABLED)
     add_subdirectory(runtime)
+endif()
+
+if(VT_BUILD_EDITOR)
+    add_subdirectory(editor)
 endif()
 
 if(VT_BUILD_TESTS)

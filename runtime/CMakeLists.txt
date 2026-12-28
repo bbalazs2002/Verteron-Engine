@@ -1,5 +1,17 @@
+# The demo scene, shared with the editor. On the web its assets (OBJ, MTL, height map) are embedded as an
+# in-memory file system under /assets in every executable that links it.
+add_library(vt_demo STATIC demo/DemoScene.cpp)
+target_include_directories(vt_demo PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(vt_demo PUBLIC vt_core vt_gpu)
+vt_target_warnings(vt_demo)
+if(EMSCRIPTEN)
+    target_link_options(vt_demo INTERFACE "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/assets@/assets")
+    file(GLOB VT_DEMO_ASSETS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/*")
+    set(VT_DEMO_ASSETS ${VT_DEMO_ASSETS} PARENT_SCOPE) # the editor relinks on asset changes too
+endif()
+
 add_executable(verteron_runtime main.cpp SceneDemoApp.cpp)
-target_link_libraries(verteron_runtime PRIVATE vt_core vt_platform vt_gpu)
+target_link_libraries(verteron_runtime PRIVATE vt_core vt_platform vt_gpu vt_demo)
 target_include_directories(verteron_runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 vt_target_warnings(verteron_runtime)
 
@@ -14,14 +26,11 @@ if(EMSCRIPTEN)
         -Wno-pthreads-mem-growth
         -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency
         -sEXIT_RUNTIME=0
-        # Demo assets (OBJ, MTL, height map) as an in-memory file system under /assets.
-        "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/assets@/assets"
         $<$<CONFIG:Debug>:-sASSERTIONS=2>
         $<$<CONFIG:Debug>:-gsource-map>
         $<$<CONFIG:Release>:-O3>
         $<$<CONFIG:Release>:-flto>)
     set_property(TARGET verteron_runtime APPEND PROPERTY LINK_DEPENDS "${PROJECT_SOURCE_DIR}/web/shell.html")
-    file(GLOB VT_DEMO_ASSETS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/*")
     set_property(TARGET verteron_runtime APPEND PROPERTY LINK_DEPENDS ${VT_DEMO_ASSETS})
     # Brand files used by the shell (favicon, error page logo); single source: docs/design/logos.
     set(VT_BRAND_DIR "${PROJECT_SOURCE_DIR}/docs/design/logos")

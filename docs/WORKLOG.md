@@ -179,6 +179,42 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - [x] CI: the warnings-as-errors flag was misspelled (`WG_` prefix from the old name) for the native
       debug and web jobs; now `VT_WARNINGS_AS_ERRORS`
 
+### M3 checklist — Editor
+
+- [x] Engine support: `FixedString<N>` reflected field type (`FieldType::String`, serialized, cut at code
+      point boundaries), inspector attributes `Color`, `EnumNames`, `AssetRef`; components `Name`, `Spin`
+      (built-in gameplay system `UpdateSpin`); `World::Revive`, `ComponentsOf`, `ForEachEntity`;
+      `EntitySnapshot` (capture/restore entities with their exact component sets, same index and
+      generation); `Hierarchy` helpers (world matrices, decompose, local-for-world, child lists);
+      `AssetCatalog` (mesh/material names, models, prototypes); `SceneRenderer::DescribePasses`
+- [x] Platform: text input and focus events, wheel in notches, keyboard capture (browser shortcuts off
+      except copy/paste/cut, F5, F12), cursor shapes, clipboard (write + paste event), localStorage
+      settings, URL query parameters (`PlatformServices.h`; in-memory versions for native)
+- [x] Dependencies: Dear ImGui v1.93.1-docking (WebGPU backend for emdawnwebgpu, null backend for tests),
+      ImGuizmo (pinned commit), behind `VT_BUILD_EDITOR`
+- [x] Panel system: `IEditorPanel` + `PanelRegistry` (explicit registration), `EditorShell` (top bar with
+      brand, menus, Play/Pause/Stop, undo/redo; dockspace with the default layout; status bar; global
+      shortcuts; layout + open panels saved in localStorage)
+- [x] Verteron theme (`EditorTheme`): full ImGuiCol mapping and style from VisualDesign, Inter/JetBrains
+      Mono subsets (`tools/subset_fonts.py`), DPI scaling
+- [x] Viewport: SceneRenderer into a texture, editor camera (fly, orbit, pan, dolly, focus), GPU picking
+      (rg32uint id pass), selection outline and ground grid overlay, light icons, HUD pills (tools, view
+      modes incl. the debug views, grid/light toggles, statistics), drop target for Content Browser items
+- [x] Gizmos: ImGuizmo move/rotate/scale, world/local space, Ctrl snapping, continuous undoable edits
+- [x] Outliner (tree, search, multi-select, drag-and-drop reparenting that keeps the world transform,
+      inline rename, context menus), Details (reflection-driven component cards, add/remove components,
+      enum/asset/colour/Euler widgets), Content Browser (models, shapes, materials), Output Log (bounded
+      capture of the engine log), Compute Passes (the GPU passes of the frame)
+- [x] Undo/redo: `UndoStack` (256 steps, merging of continuous edits), set/add/remove component,
+      create/destroy with snapshots, reparent, duplicate (remapped parents)
+- [x] Play mode: snapshot on Play, systems tick, edits not recorded, Stop restores exactly; Pause/Resume
+- [x] Lazy redraw: frames only on input/events/async GPU answers/camera flight/live panels/Play; the
+      viewport re-renders only on changes
+- [x] Tests: engine (revive, snapshots, hierarchy, spin, fixed strings) and editor (undo, commands,
+      Play/Stop, camera, the whole shell drawn headlessly with every panel, the scripted self-test)
+- [x] Web editor `build/web-release/editor` with loading screen; CI runs the scripted self-test
+      (`?selftest=1`, includes GPU picking) and uploads `editor.png` (artifact `verteron-editor-web`)
+
 ### M0 checklist
 
 - [x] Repository skeleton, `.gitignore`, `.editorconfig`, `.clang-format`, CMake presets (native/web)
@@ -281,13 +317,17 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - Staging ring moved to the future options (Architecture 22). M2 follow-ups done in one batch: OBJ upload
   path, image height maps (stb_image), debug views, demo column asset.
 
+- M3 (editor) implemented in batches: engine support and platform services, editor core and panels,
+  native tests (131 pass), then the web editor with the WebGPU viewport; verified through the CI
+  self-test and screenshot (no local browser, per the resource rules).
+
 ## Next steps
 
 1. Browser check procedure: `python3 tools/serve.py build/web-release/runtime --port 8080` on the server; on
    the workstation `ssh -p 917 -l <user> -i <key> -N -L 8080:127.0.0.1:8080 <server>` (password login is
    disabled), then open http://127.0.0.1:8080/. Automate later with headless Chromium.
-2. M3 — Editor (Architecture 20): panel system, Verteron theme (docs/design/VisualDesign.md), Viewport
-   (drives `SceneRenderer` with its own `RenderView`; renders on demand), Outliner, Details, gizmos,
-   undo/redo, Play mode. The debug views (`RenderDebugMode`) become a Viewport menu; asset import through
-   `ModelUploader` drives the content browser.
-3. Module loader follow-ups belong to M5 (see the M1 checklist).
+2. M4 — Server and persistence (Architecture 20): Fastify + EJS app, accounts, projects, saves (autosave
+   + 5 manual), the editor page served by the app; deployment through the Installer.
+3. Editor follow-ups: OBJ import from the user's disk into the Content Browser, scene save/load (with M4),
+   Profiler/WGSL Preview/Upload Manager panels.
+4. Module loader follow-ups belong to M5 (see the M1 checklist).

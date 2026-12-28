@@ -17,6 +17,7 @@ struct KeyEvent {
     bool shift = false;
     bool control = false;
     bool alt = false;
+    bool meta = false; // Cmd on macOS
 };
 
 struct MouseMoveEvent {
@@ -33,9 +34,20 @@ struct MouseButtonEvent {
     f32 y = 0.0f;
 };
 
+// In wheel notches (the platform normalizes pixel/line/page modes); positive = scroll right/down.
 struct MouseWheelEvent {
     f32 deltaX = 0.0f;
     f32 deltaY = 0.0f;
+};
+
+// A typed character (Unicode code point), delivered after the key's KeyEvent.
+struct TextInputEvent {
+    u32 codepoint = 0;
+};
+
+// The page/window gained or lost the keyboard focus (on loss, keys held down are released).
+struct FocusEvent {
+    bool focused = true;
 };
 
 struct ResizeEvent {
@@ -43,6 +55,7 @@ struct ResizeEvent {
     u32 height = 0;
 };
 
-using Event = std::variant<KeyEvent, MouseMoveEvent, MouseButtonEvent, MouseWheelEvent, ResizeEvent>;
+using Event = std::variant<KeyEvent, MouseMoveEvent, MouseButtonEvent, MouseWheelEvent, ResizeEvent, TextInputEvent,
+                           FocusEvent>;
 
 } // namespace vt

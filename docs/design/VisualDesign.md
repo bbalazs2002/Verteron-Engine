@@ -57,7 +57,12 @@ use either as plain decoration, so that they keep their meaning.
 Editor sizes: UI 13 px, small UI (tabs, buttons, tags) 12 px, mono 11.5 px, micro labels 10–11 px.
 Both fonts are SIL OFL 1.1 licensed and are embedded in the editor as **subsets** (Latin + Latin
 Extended, incl. Hungarian accents, plus the symbols used by icons), compressed, and loaded once;
-budget ≈ 250 KB total.
+budget ≈ 250 KB total. Implemented (M3): `editor/assets/fonts` holds Inter Regular, Inter SemiBold and
+JetBrains Mono Regular (164 KB together, licences next to them), regenerated with
+`tools/subset_fonts.py`; the editor embeds them under `/editor/fonts` and rasterizes them at the device
+pixel ratio. The top bar shows the mark (`editor/assets/brand/verteron-mark-64.png`, made from
+`verteron-mark-1024.png` by `tools/make_editor_icon.py`) and the wordmark in Inter SemiBold; the
+editor's loading screen uses `verteron-logo-dark-animated.svg`.
 
 ### Geometry
 

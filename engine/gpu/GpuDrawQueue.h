@@ -58,6 +58,8 @@ public:
     // Call after the frame was submitted: starts the asynchronous map of a requested readback.
     void BeginReadback();
     std::optional<u32> LastVisibleCount() const { return m_readback->visible; }
+    // True while a requested readback has not been answered yet.
+    bool ReadbackPending() const { return m_readback->requested || m_readback->pending; }
 
     const wgpu::BindGroupLayout& DrawLayout() const { return m_drawLayout; }
     const wgpu::BindGroupLayout& BatchLayout() const { return m_batchLayout; }

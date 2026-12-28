@@ -24,6 +24,9 @@ public:
     // Called once per display frame. Returning false stops the application.
     virtual bool Frame(const FrameInfo& frame) = 0;
     virtual void OnEvent(const Event& event) = 0;
+    // Web: true makes the platform suppress the browser's default key actions (Backspace, Tab, Ctrl+S, ...)
+    // except copy/cut/paste and developer keys, so that an editor UI receives them.
+    virtual bool CapturesKeyboard() const { return false; }
     // Called once when the application stops; must release every resource it owns.
     virtual void Shutdown() = 0;
 };

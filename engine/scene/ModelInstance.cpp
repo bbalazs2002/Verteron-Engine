@@ -13,6 +13,9 @@ Entity InstantiateModel(World& world, const GpuModel& model, const ModelInstance
         world.Add(child, LocalTransform{});
         world.Add(child, Parent{root});
         world.Add(child, MeshRenderer{part.primitive, part.material, options.castShadows});
+        if (!part.name.empty()) {
+            world.Add(child, Name{part.name});
+        }
     }
     return root;
 }

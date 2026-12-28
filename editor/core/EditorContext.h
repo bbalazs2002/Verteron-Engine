@@ -1,0 +1,140 @@
+#pragma once
+
+// The facade every panel works through (Architecture 12.1): the scene, the selection, undo/redo, events,
+// the editor mode (Edit/Play/Paused), the viewport camera and the services the application provides.
+// Scene edits go through Execute() so that they are undoable; in Play mode they apply to the play state
+// and are not recorded.
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "asset/AssetCatalog.h"
+#include "core/EditorCamera.h"
+#include "core/EditorEvents.h"
+#include "core/EditorTypes.h"
+#include "core/EntityCommands.h"
+#include "core/Selection.h"
+#include "core/UndoStack.h"
+#include "core/ViewportServices.h"
+#include "ecs/EntitySnapshot.h"
+#include "ecs/World.h"
+#include "render/FrameUniforms.h"
+#include "scene/Hierarchy.h"
+
+namespace vt::editor {
+
+// A gameplay system run every frame in Play mode (until user modules arrive, the built-in ones).
+using GameSystem = std::function<void(World&, f32 deltaSeconds)>;
+
+class EditorContext {
+public:
+    EditorContext(World& world, AssetCatalog& catalog);
+    VT_NON_COPYABLE(EditorContext);
+
+    World& GetWorld() { return m_world; }
+    const World& GetWorld() const { return m_world; }
+    AssetCatalog& Catalog() { return m_catalog; }
+    Selection& GetSelection() { return m_selection; }
+    const Selection& GetSelection() const { return m_selection; }
+    UndoStack& Undo() { return m_undo; }
+    EventQueue& Events() { return m_events; }
+    EditorCamera& Camera() { return m_camera; }
+    const EditorCamera& Camera() const { return m_camera; }
+
+    // Child lists of the current scene (rebuilt at most once per frame, after changes).
+    const SceneHierarchy& Hierarchy();
+    void MarkSceneChanged() { m_hierarchyDirty = true; }
+
+    // ---- Scene edits (undoable in Edit mode) ----
+    void Execute(std::unique_ptr<IUndoableCommand> command);
+    void UndoLast();
+    void RedoLast();
+    // Continuous edit of a component (drag): merges with the previous one until EndContinuousEdit.
+    template <ComponentType T>
+    void EditComponent(Entity entity, const T& value, bool continuous, std::string name = "Edit") {
+        Execute(MakeSetComponent(m_world, entity, value, continuous, std::move(name)));
+    }
+    void EndContinuousEdit() { m_undo.BreakMerge(); }
+
+    // Creation helpers; `position` is local to `parent`. The new entity becomes the selection.
+    Entity CreateEmpty(const std::string& name, Entity parent, glm::vec3 position = glm::vec3(0.0f));
+    Entity CreateFromPrototype(const AssetCatalog::Prototype& prototype, Entity parent,
+                               glm::vec3 position = glm::vec3(0.0f));
+    Entity CreateLight(LightType type, Entity parent, glm::vec3 position = glm::vec3(0.0f));
+    Entity InstantiateModel(const AssetCatalog::Model& model, Entity parent, glm::vec3 position = glm::vec3(0.0f));
+    // Drop target for Content Browser payloads (models and shapes): creates the dropped asset.
+    void AcceptAssetDrop(Entity parent, glm::vec3 position);
+    void DeleteSelection();
+    void DuplicateSelection();
+    void Reparent(Entity entity, Entity parent);
+    void Rename(Entity entity, const std::string& name);
+    // Frames the primary selection in the viewport.
+    void FocusSelection();
+    // World-space bounding sphere estimate of an entity (unit mesh bounds scaled), for focusing.
+    std::pair<glm::vec3, f32> Bounds(Entity entity) const;
+
+    // ---- Modes ----
+    EditorMode Mode() const { return m_mode; }
+    void Play();   // Edit -> Play (captures the scene); Paused -> Play
+    void Pause();  // Play -> Paused
+    void Stop();   // Play/Paused -> Edit (restores the captured scene)
+    void AddSystem(GameSystem system) { m_systems.push_back(std::move(system)); }
+    // Runs the gameplay systems when playing. Call once per frame before the scene is synchronized.
+    void Tick(f32 deltaSeconds);
+    // Replaces the scene (clears undo, selection; leaves Play mode first). `build` fills the empty world.
+    void ReplaceScene(const std::function<void(World&)>& build);
+
+    // ---- Tools and view state ----
+    GizmoTool Tool() const { return m_tool; }
+    void SetTool(GizmoTool tool) { m_tool = tool; }
+    GizmoSpace Space() const { return m_space; }
+    void SetSpace(GizmoSpace space) { m_space = space; }
+    RenderDebugMode DebugMode() const { return m_debugMode; }
+    void SetDebugMode(RenderDebugMode mode) { m_debugMode = mode; }
+    bool ShowGrid() const { return m_showGrid; }
+    void SetShowGrid(bool show) { m_showGrid = show; }
+    bool ShowLightIcons() const { return m_showLightIcons; }
+    void SetShowLightIcons(bool show) { m_showLightIcons = show; }
+
+    // ---- Services from the application (may be null in tests) ----
+    IViewportRenderer* Viewport() { return m_viewport; }
+    void SetViewport(IViewportRenderer* viewport) { m_viewport = viewport; }
+
+    // A status message shown in the status bar for a few seconds.
+    void SetStatus(std::string message) { m_status = std::move(message); m_statusAge = 0.0f; }
+    const std::string& Status() const { return m_status; }
+    void AgeStatus(f32 deltaSeconds);
+
+private:
+    CommandContext Commands() { return CommandContext{m_world, m_selection}; }
+    Entity CreateWith(std::string commandName, std::function<void(World&, Entity)> fill, Entity parent,
+                      glm::vec3 position);
+
+    World& m_world;
+    AssetCatalog& m_catalog;
+    Selection m_selection;
+    UndoStack m_undo;
+    EventQueue m_events;
+    EditorCamera m_camera;
+    SceneHierarchy m_hierarchy;
+    bool m_hierarchyDirty = true;
+    u64 m_hierarchyRevision = ~0ull;
+
+    EditorMode m_mode = EditorMode::Edit;
+    EntitySnapshot m_playSnapshot;
+    std::vector<Entity> m_playSelection;
+    std::vector<GameSystem> m_systems;
+
+    GizmoTool m_tool = GizmoTool::Move;
+    GizmoSpace m_space = GizmoSpace::World;
+    RenderDebugMode m_debugMode = RenderDebugMode::None;
+    bool m_showGrid = true;
+    bool m_showLightIcons = true;
+    IViewportRenderer* m_viewport = nullptr;
+    std::string m_status;
+    f32 m_statusAge = 0.0f;
+};
+
+} // namespace vt::editor

@@ -1,0 +1,70 @@
+#pragma once
+
+// The editor frame around the panels (VisualDesign 2): top bar (brand, menus, tools, Play controls), the
+// dockspace with the default layout, the status bar, global shortcuts and the per-user layout (saved in
+// the platform settings together with the open/closed state of every panel).
+
+#include <functional>
+#include <string>
+
+#include <imgui.h>
+
+#include "core/EditorContext.h"
+#include "core/PanelRegistry.h"
+
+namespace vt::editor {
+
+struct EditorActions {
+    std::function<void()> newScene;
+    std::function<void()> loadDemoScene;
+};
+
+class EditorShell {
+public:
+    EditorShell(EditorContext& context, PanelRegistry& panels);
+    ~EditorShell();
+    VT_NON_COPYABLE(EditorShell);
+
+    void SetActions(EditorActions actions) { m_actions = std::move(actions); }
+    void SetBrandTexture(ImTextureID texture) { m_brand = texture; }
+    void SetDeviceStatus(std::string status, bool ok) {
+        m_deviceStatus = std::move(status);
+        m_deviceOk = ok;
+    }
+
+    // Call once after the ImGui context exists: registers the settings handler and loads the saved layout.
+    void LoadLayout();
+    // Builds the UI of one frame (between ImGui::NewFrame and ImGui::Render).
+    void Draw();
+    // Persists the layout when ImGui reports a change.
+    void SaveLayoutIfNeeded();
+    void ResetLayout() { m_resetLayout = true; }
+
+    // True if the next frame must be drawn even without input (Play mode, live panels).
+    bool WantsContinuousRedraw() const;
+
+    static constexpr const char* kLayoutKey = "verteron.editor.layout";
+
+private:
+    void DispatchEvents();
+    void HandleShortcuts();
+    void DrawTopBar();
+    void DrawMenus();
+    void DrawStatusBar();
+    void DrawPanels();
+    void BuildDefaultLayout(ImGuiID dockspace);
+    void DrawHelpPopups();
+
+    EditorContext& m_context;
+    PanelRegistry& m_panels;
+    EditorActions m_actions;
+    ImTextureID m_brand{};
+    std::string m_deviceStatus = "Starting";
+    bool m_deviceOk = false;
+    bool m_layoutChecked = false;
+    bool m_resetLayout = false;
+    bool m_openControls = false;
+    bool m_openAbout = false;
+};
+
+} // namespace vt::editor

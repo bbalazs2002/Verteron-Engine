@@ -4,8 +4,9 @@ A web-based 2D/3D game engine and editor. Games are written in **C++** (compiled
 custom **WGSL** shaders, and rendered with **WebGPU**. The editor runs in the browser; the server only
 stores projects and compiles user code.
 
-> Status: early development. M0 (build skeleton, first WebGPU frame) and M1 (engine core, user-module
-> loader prototype) are done; M2 (GPU scene and renderer) is next.
+> Status: early development. M0 (build skeleton), M1 (engine core, user-module loader prototype), M2 (GPU
+> scene and renderer) and M3 (the editor: panels, viewport, gizmos, undo/redo, Play mode) are done; M4
+> (server and persistence) is next.
 > Design documents (Hungarian): [docs/Architecture.md](docs/Architecture.md),
 > [docs/WebGPU_vs_WebGL2.md](docs/WebGPU_vs_WebGL2.md). Progress: [docs/WORKLOG.md](docs/WORKLOG.md).
 
@@ -46,10 +47,12 @@ source /path/to/emsdk/emsdk_env.sh
 cmake --preset web-debug          # or web-release
 cmake --build build/web-debug
 ctest --preset web-debug          # the core tests run under Node.js
-python3 tools/serve.py build/web-debug/runtime --port 8080
+python3 tools/serve.py build/web-debug/runtime --port 8080   # the demo game
+python3 tools/serve.py build/web-debug/editor --port 8081    # the editor
 ```
 
-Open <http://127.0.0.1:8080/>. The server must send cross-origin isolation headers
+Open <http://127.0.0.1:8080/> (runtime) or <http://127.0.0.1:8081/> (editor; `?selftest=1` runs a
+scripted edit session and logs the result). The server must send cross-origin isolation headers
 (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`);
 `tools/serve.py` does this, `python3 -m http.server` does not.
 
@@ -64,12 +67,15 @@ engine/       C++ engine
   serialization/ reflection-driven component serialization
   module/       user-module loader (relocatable WebAssembly modules, own heap, full unload)
   geometry/     mesh data and topology
-  platform/     web (html5) and native (headless) platform layers
-  gpu/          WebGPU context
-runtime/      game launcher (currently the M0 triangle)
-web/          HTML shell
+  platform/     web (html5) and native (headless) platform layers, platform services
+  scene/        scene components, hierarchy helpers, GPU scene synchronization
+  render/, gpu/ renderer data and the WebGPU renderer (GPU culling, shadows, clustered lights, relief)
+  shaders/      WGSL shader library
+editor/       the editor: core (context, undo, theme, shell), panels, app (web: viewport, ImGui renderer)
+runtime/      game launcher and the demo scene
+web/          HTML shells
 tests/        GoogleTest suites (native and WebAssembly)
-tools/        development tools (serve.py)
+tools/        development tools (dev server, headless web check, asset/font/icon generators)
 cmake/        CMake modules
 docs/         design documents and work log
 ```

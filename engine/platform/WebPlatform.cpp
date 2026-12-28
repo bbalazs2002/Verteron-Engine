@@ -2,10 +2,12 @@
 #include <emscripten/html5.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 
 #include "core/Log.h"
 #include "platform/Application.h"
+#include "platform/PlatformServices.h"
 
 namespace vt {
 
@@ -43,6 +45,35 @@ bool SyncCanvasSize(u32& width, u32& height) {
     return changed;
 }
 
+// Decodes `text` if it is exactly one UTF-8 encoded code point (KeyboardEvent.key of a printable key).
+u32 SingleCodepoint(const char* text) {
+    const auto* s = reinterpret_cast<const unsigned char*>(text);
+    u32 codepoint = 0;
+    usize length = 0;
+    if (s[0] < 0x80) {
+        codepoint = s[0];
+        length = 1;
+    } else if ((s[0] & 0xE0) == 0xC0) {
+        codepoint = s[0] & 0x1Fu;
+        length = 2;
+    } else if ((s[0] & 0xF0) == 0xE0) {
+        codepoint = s[0] & 0x0Fu;
+        length = 3;
+    } else if ((s[0] & 0xF8) == 0xF0) {
+        codepoint = s[0] & 0x07u;
+        length = 4;
+    } else {
+        return 0;
+    }
+    for (usize i = 1; i < length; ++i) {
+        if ((s[i] & 0xC0) != 0x80) {
+            return 0;
+        }
+        codepoint = (codepoint << 6) | (s[i] & 0x3Fu);
+    }
+    return s[length] == 0 ? codepoint : 0;
+}
+
 EM_BOOL OnKey(int type, const EmscriptenKeyboardEvent* e, void*) {
     KeyEvent event;
     event.keyCode = e->keyCode;
@@ -51,8 +82,28 @@ EM_BOOL OnKey(int type, const EmscriptenKeyboardEvent* e, void*) {
     event.shift = e->shiftKey;
     event.control = e->ctrlKey;
     event.alt = e->altKey;
+    event.meta = e->metaKey;
     g_state.app->OnEvent(event);
-    return EM_FALSE; // let the browser handle shortcuts we do not consume
+    // Text comes from KeyboardEvent.key of key presses (no deprecated keypress event, so preventing the
+    // default action below does not suppress it). Shortcuts with Ctrl/Cmd produce no text.
+    const bool command = e->ctrlKey || e->metaKey;
+    if (event.pressed && !command) {
+        if (const u32 codepoint = SingleCodepoint(e->key); codepoint >= 32 && codepoint != 127) {
+            g_state.app->OnEvent(TextInputEvent{codepoint});
+        }
+    }
+    if (!g_state.app->CapturesKeyboard()) {
+        return EM_FALSE; // let the browser handle shortcuts we do not consume
+    }
+    // Keep copy/cut/paste (their clipboard events need the default action) and developer keys.
+    const bool clipboard = command && (e->keyCode == 67 || e->keyCode == 86 || e->keyCode == 88);
+    const bool developer = e->keyCode == 116 || e->keyCode == 123; // F5, F12
+    return clipboard || developer ? EM_FALSE : EM_TRUE;
+}
+
+EM_BOOL OnFocus(int type, const EmscriptenFocusEvent*, void*) {
+    g_state.app->OnEvent(FocusEvent{type == EMSCRIPTEN_EVENT_FOCUS});
+    return EM_FALSE;
 }
 
 MouseButton ToButton(unsigned short button) {
@@ -82,7 +133,14 @@ EM_BOOL OnMouse(int type, const EmscriptenMouseEvent* e, void*) {
 }
 
 EM_BOOL OnWheel(int, const EmscriptenWheelEvent* e, void*) {
-    g_state.app->OnEvent(MouseWheelEvent{static_cast<f32>(e->deltaX), static_cast<f32>(e->deltaY)});
+    // To notches: browsers report about 100 pixels or 3 lines per notch.
+    f64 scale = 1.0;
+    if (e->deltaMode == DOM_DELTA_PIXEL) {
+        scale = 1.0 / 100.0;
+    } else if (e->deltaMode == DOM_DELTA_LINE) {
+        scale = 1.0 / 3.0;
+    }
+    g_state.app->OnEvent(MouseWheelEvent{static_cast<f32>(e->deltaX * scale), static_cast<f32>(e->deltaY * scale)});
     return EM_TRUE;
 }
 
@@ -102,6 +160,8 @@ void RemoveCallbacks() {
     emscripten_set_mouseup_callback(canvas, nullptr, EM_FALSE, nullptr);
     emscripten_set_wheel_callback(canvas, nullptr, EM_FALSE, nullptr);
     emscripten_set_resize_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_FALSE, nullptr);
+    emscripten_set_focus_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_FALSE, nullptr);
+    emscripten_set_blur_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_FALSE, nullptr);
 }
 
 EM_BOOL OnAnimationFrame(double nowMs, void*) {
@@ -146,9 +206,136 @@ int RunApplication(IApplication& app, const PlatformConfig& config) {
     emscripten_set_mouseup_callback(canvas, nullptr, EM_FALSE, OnMouse);
     emscripten_set_wheel_callback(canvas, nullptr, EM_FALSE, OnWheel);
     emscripten_set_resize_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_FALSE, OnResize);
+    emscripten_set_focus_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_FALSE, OnFocus);
+    emscripten_set_blur_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_FALSE, OnFocus);
 
     emscripten_request_animation_frame_loop(OnAnimationFrame, nullptr);
     return 0;
 }
 
 } // namespace vt
+
+// ---- Platform services ----------------------------------------------------------------------------------
+
+namespace vt::platform {
+
+namespace {
+
+// JS library functions the EM_JS helpers below use (linked in only when referenced like this).
+EM_JS_DEPS(vt_platform_services, "$stringToNewUTF8,$UTF8ToString");
+
+EM_JS(void, vt_set_cursor, (const char* selector, const char* cursor), {
+    const canvas = document.querySelector(UTF8ToString(selector));
+    if (canvas) {
+        canvas.style.cursor = UTF8ToString(cursor);
+    }
+});
+
+EM_JS(void, vt_clipboard_write, (const char* text), {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(UTF8ToString(text)).catch(() => {});
+    }
+});
+
+// Paste events are collected in JS; the application polls them once per frame.
+EM_JS(char*, vt_take_pasted, (), {
+    if (!Module.verteronPaste) {
+        Module.verteronPaste = [];
+        window.addEventListener('paste', (event) => {
+            const text = event.clipboardData ? event.clipboardData.getData('text/plain') : "";
+            if (text) {
+                Module.verteronPaste.push(text);
+                event.preventDefault();
+            }
+        });
+        // Right-click is a viewport camera control: no browser context menu over the canvas.
+        window.addEventListener('contextmenu', (event) => {
+            if (event.target && event.target.tagName === 'CANVAS') {
+                event.preventDefault();
+            }
+        });
+    }
+    if (Module.verteronPaste.length === 0) {
+        return 0;
+    }
+    const text = Module.verteronPaste.join("");
+    Module.verteronPaste = [];
+    return stringToNewUTF8(text);
+});
+
+EM_JS(char*, vt_storage_get, (const char* key), {
+    try {
+        const value = window.localStorage.getItem(UTF8ToString(key));
+        return value === null ? 0 : stringToNewUTF8(value);
+    } catch (e) {
+        return 0;
+    }
+});
+
+EM_JS(void, vt_storage_set, (const char* key, const char* value), {
+    try {
+        window.localStorage.setItem(UTF8ToString(key), UTF8ToString(value));
+    } catch (e) {
+    }
+});
+
+EM_JS(char*, vt_query_parameter, (const char* name), {
+    const value = new URLSearchParams(window.location.search).get(UTF8ToString(name));
+    return stringToNewUTF8(value === null ? "" : value);
+});
+
+std::string TakeJsString(char* text) {
+    if (text == nullptr) {
+        return {};
+    }
+    std::string result(text);
+    std::free(text);
+    return result;
+}
+
+} // namespace
+
+void SetCursorShape(CursorShape shape) {
+    static CursorShape current = CursorShape::Arrow;
+    if (shape == current) {
+        return;
+    }
+    current = shape;
+    static const char* const kNames[] = {"default",     "text",        "move",        "ew-resize", "ns-resize",
+                                         "nesw-resize", "nwse-resize", "pointer",     "not-allowed", "none"};
+    vt_set_cursor(g_state.canvas.c_str(), kNames[static_cast<u32>(shape)]);
+}
+
+void SetClipboardText(std::string_view text) {
+    vt_clipboard_write(std::string(text).c_str());
+}
+
+std::optional<std::string> TakePastedText() {
+    char* text = vt_take_pasted();
+    if (text == nullptr) {
+        return std::nullopt;
+    }
+    return TakeJsString(text);
+}
+
+f32 DevicePixelRatio() {
+    return static_cast<f32>(emscripten_get_device_pixel_ratio());
+}
+
+std::optional<std::string> LoadSetting(std::string_view key) {
+    char* value = vt_storage_get(std::string(key).c_str());
+    if (value == nullptr) {
+        return std::nullopt;
+    }
+    return TakeJsString(value);
+}
+
+void SaveSetting(std::string_view key, std::string_view value) {
+    vt_storage_set(std::string(key).c_str(), std::string(value).c_str());
+}
+
+std::string QueryParameter(std::string_view name) {
+    return TakeJsString(vt_query_parameter(std::string(name).c_str()));
+}
+
+} // namespace vt::platform
