@@ -269,7 +269,7 @@ bool DeserializeComponent(const ComponentInfo& info, const JsonValue& json, void
         }
         return false;
     }
-    info.construct(component);
+    info.Construct(component);
     const JsonValue* version = json.Find("version");
     if (warnings != nullptr && (version == nullptr || version->AsNumber(-1) != info.version)) {
         warnings->push_back("component '" + info.name + "' was saved with version " +

@@ -80,6 +80,10 @@ public:
         WasmModuleInfo info;
     };
 
+    // Calls a module function `void f(u32, u32)` by its function-table index (a function pointer value of the
+    // module). A trap inside is caught and returned as an error instead of unwinding through the engine.
+    static bool CallFunction(u32 function, u32 first, u32 second, std::string& error);
+
     // Called by the module runtime (JS imports); not part of the public API.
     static void RecordAtExit(Record* record, u32 function, u32 argument);
 

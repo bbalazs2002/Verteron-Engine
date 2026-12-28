@@ -25,8 +25,10 @@ add_executable(tests_core
     render/ConemapTests.cpp
     module/ModuleHeapTests.cpp
     module/ModuleLoaderTests.cpp
+    script/ScriptHostTests.cpp
+    script/GameCodeTests.cpp
 )
-target_link_libraries(tests_core PRIVATE vt::core vt::module vt_stb GTest::gtest_main)
+target_link_libraries(tests_core PRIVATE vt::core vt::module vt::script vt_stb GTest::gtest_main)
 vt_target_warnings(tests_core)
 
 if(EMSCRIPTEN)
@@ -38,21 +40,33 @@ endif()
 if(EMSCRIPTEN)
     # User-module fixtures: built as relocatable side modules exactly like user game code will be, then
     # embedded into the test binary as byte arrays.
-    set(_vt_module_flags -O2 -std=c++20 -fno-exceptions -fno-rtti -matomics -mbulk-memory
-        -sSIDE_MODULE=2 -Wl,--shared-memory
-        -I${PROJECT_SOURCE_DIR}/engine)
+    set(_vt_module_flags -O2 -std=c++20 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fvisibility=hidden
+        -matomics -mbulk-memory -sSIDE_MODULE=2 -Wl,--shared-memory
+        -I${PROJECT_SOURCE_DIR}/engine -I${PROJECT_SOURCE_DIR}/sdk/include)
     set(_exports_good_module "_vt_module_register,_vt_module_shutdown")
     set(_exports_trapping_module "_vt_module_register")
     set(_exports_forbidden_module "_vt_module_register")
-    foreach(_fixture good_module trapping_module forbidden_module)
-        set(_source "${CMAKE_CURRENT_SOURCE_DIR}/module/fixtures/${_fixture}.cpp")
+    set(_game_exports "_vt_module_register,_vt_module_shutdown")
+    set(_exports_game_v1 ${_game_exports})
+    set(_exports_game_v2 ${_game_exports})
+    set(_exports_game_trap ${_game_exports})
+    set(_exports_game_fail ${_game_exports})
+    set(_source_game_trap game_bad)
+    set(_source_game_fail game_bad)
+    set(_defines_game_fail -DVT_FIXTURE_FAIL_REGISTER=1)
+    foreach(_fixture good_module trapping_module forbidden_module game_v1 game_v2 game_trap game_fail)
+        if(DEFINED _source_${_fixture})
+            set(_source "${CMAKE_CURRENT_SOURCE_DIR}/module/fixtures/${_source_${_fixture}}.cpp")
+        else()
+            set(_source "${CMAKE_CURRENT_SOURCE_DIR}/module/fixtures/${_fixture}.cpp")
+        endif()
         set(_wasm "${CMAKE_CURRENT_BINARY_DIR}/fixtures/${_fixture}.wasm")
         set(_embedded "${CMAKE_CURRENT_BINARY_DIR}/fixtures/${_fixture}_wasm.cpp")
         add_custom_command(OUTPUT "${_wasm}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/fixtures"
-            COMMAND ${CMAKE_CXX_COMPILER} ${_vt_module_flags} "-sEXPORTED_FUNCTIONS=${_exports_${_fixture}}"
+            COMMAND ${CMAKE_CXX_COMPILER} ${_vt_module_flags} ${_defines_${_fixture}} "-sEXPORTED_FUNCTIONS=${_exports_${_fixture}}"
                     "${_source}" -o "${_wasm}"
-            DEPENDS "${_source}" "${PROJECT_SOURCE_DIR}/engine/module/ModuleAbi.h"
+            DEPENDS "${_source}" "${PROJECT_SOURCE_DIR}/sdk/include/verteron/abi.h" "${PROJECT_SOURCE_DIR}/sdk/include/verteron/sdk.h"
             COMMENT "Building user-module fixture ${_fixture}"
             VERBATIM)
         add_custom_command(OUTPUT "${_embedded}"

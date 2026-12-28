@@ -1,0 +1,134 @@
+#pragma once
+
+// C ABI between the engine and a user module (a relocatable WebAssembly side module).
+// This header is compiled into both sides (engine: module/ModuleAbi.h includes it), so it must stay plain
+// C-compatible and stable within a major version: add fields only at the end and bump VT_MODULE_ABI_VERSION.
+//
+// A module exports (extern "C"):
+//   int32_t vt_module_register(const VtModuleHost* host);  // required; non-negative = success
+//   void    vt_module_shutdown(void);                        // optional; called before unloading
+// Engine services are reached through the function pointers in VtModuleHost (direct call_indirect
+// through the shared function table; no JavaScript in between). Module and engine share one linear
+// memory, so component data is read and written in place through the pointers the host returns.
+//
+// Version history: 1 = log only (M1 prototype); 2 = components, systems, queries, entities, input (M5).
+
+#include <stdint.h>
+
+#define VT_MODULE_ABI_VERSION 2u
+
+#ifdef __cplusplus
+#define VT_MODULE_EXPORT extern "C" __attribute__((used, visibility("default")))
+extern "C" {
+#else
+#define VT_MODULE_EXPORT __attribute__((used, visibility("default")))
+#endif
+
+// An entity handle (same layout as vt::Entity). generation 0 = null.
+typedef struct VtEntity {
+    uint32_t index;
+    uint32_t generation;
+} VtEntity;
+
+// Field types; the numbers match vt::FieldType.
+enum {
+    VT_FIELD_BOOL = 1,
+    VT_FIELD_I32 = 2,
+    VT_FIELD_U32 = 3,
+    VT_FIELD_F32 = 4,
+    VT_FIELD_F64 = 5,
+    VT_FIELD_VEC2 = 6,
+    VT_FIELD_VEC3 = 7,
+    VT_FIELD_VEC4 = 8,
+    VT_FIELD_QUAT = 9,
+    VT_FIELD_MAT4 = 10,
+    VT_FIELD_ENTITY = 11,
+    VT_FIELD_STRING = 12
+};
+
+// Field flags (inspector hints).
+enum { VT_FIELD_RANGE = 1, VT_FIELD_HIDDEN = 2, VT_FIELD_READ_ONLY = 4, VT_FIELD_COLOR = 8 };
+
+typedef struct VtFieldDesc {
+    const char* name;
+    uint32_t type;
+    uint32_t offset;
+    uint32_t size;
+    uint32_t flags;
+    float rangeMin;
+    float rangeMax;
+    const char* enumNames; // "A\0B\0C\0" (ends with an empty name), or null
+} VtFieldDesc;
+
+typedef struct VtComponentDesc {
+    const char* name; // unique, e.g. "game::Bob"
+    uint32_t version;
+    uint32_t size;
+    uint32_t alignment;
+    uint32_t fieldCount;
+    const VtFieldDesc* fields;
+    const void* defaults; // size bytes (the default-constructed value), or null for zeros
+} VtComponentDesc;
+
+// System phases.
+enum {
+    VT_PHASE_START = 0,      // once when the game starts (Play)
+    VT_PHASE_UPDATE = 1,     // every frame
+    VT_PHASE_LATE_UPDATE = 2 // every frame, after all Update systems
+};
+
+typedef struct VtFrame {
+    double time;      // seconds since the game started
+    float deltaTime;  // seconds since the previous frame (clamped)
+    uint32_t frame;   // frame number since the game started
+} VtFrame;
+
+typedef void (*VtSystemFn)(void* user, const VtFrame* frame);
+
+#define VT_QUERY_MAX_COMPONENTS 8u
+
+// One chunk of a query: `count` entities and one column per queried component (in query order).
+typedef struct VtChunk {
+    uint32_t count;
+    const VtEntity* entities;
+    void* columns[VT_QUERY_MAX_COMPONENTS];
+} VtChunk;
+
+typedef struct VtModuleHost {
+    uint32_t abiVersion;
+    void* context; // passed back to every host function
+    void (*log)(void* context, int32_t level, const char* message); // level: 0 trace .. 4 error
+
+    // ---- ABI 2 ----
+    // Components: returns the id (>= 0) or -1 (the reason is logged).
+    int32_t (*componentRegister)(void* context, const VtComponentDesc* desc);
+    // Id of a component by name (engine components: "vt::LocalTransform", "vt::Name", ...), or -1.
+    int32_t (*componentFind)(void* context, const char* name);
+    // Systems run in registration order within their phase. Returns 0 on success.
+    int32_t (*systemRegister)(void* context, const char* name, uint32_t phase, VtSystemFn function, void* user);
+
+    // Queries: every entity that has all `count` components. Bit i of writeMask = component i is written
+    // (marks it changed). Returns a query id (0 = invalid); iterate with queryNext until it returns 0, then
+    // call queryEnd. Structural changes requested meanwhile are applied when the system returns.
+    uint32_t (*queryBegin)(void* context, const uint32_t* components, uint32_t count, uint32_t writeMask);
+    int32_t (*queryNext)(void* context, uint32_t query, VtChunk* chunk);
+    void (*queryEnd)(void* context, uint32_t query);
+
+    // Entities. Destroy, add and remove are deferred while a system runs (applied when it returns).
+    void (*entityCreate)(void* context, VtEntity* out);
+    void (*entityDestroy)(void* context, const VtEntity* entity);
+    int32_t (*entityAlive)(void* context, const VtEntity* entity);
+    // Pointer to the entity's component (null if it has none). write != 0 marks it changed. Valid until the
+    // current system returns.
+    void* (*componentGet)(void* context, const VtEntity* entity, uint32_t component, int32_t write);
+    // value: the initial value (size bytes) or null for the component's default.
+    void (*componentAdd)(void* context, const VtEntity* entity, uint32_t component, const void* value);
+    void (*componentRemove)(void* context, const VtEntity* entity, uint32_t component);
+
+    // Input: key codes are the browser's KeyboardEvent.keyCode values (A = 65, Space = 32, Left = 37, ...).
+    int32_t (*keyDown)(void* context, uint32_t key);
+} VtModuleHost;
+
+#ifdef __cplusplus
+}
+#endif

@@ -389,7 +389,7 @@ void DetailsPanel::DrawAddComponent(EditorContext& context, Entity entity) {
             const std::string title = ComponentTitle(info.name);
             if (ImGui::MenuItem(title.c_str())) {
                 std::vector<u8> bytes(info.size);
-                info.construct(bytes.data());
+                info.Construct(bytes.data());
                 context.Execute(std::make_unique<SetComponentCommand>("Add " + title, entity, static_cast<ComponentId>(id),
                                                                       std::nullopt, std::move(bytes), false));
             }

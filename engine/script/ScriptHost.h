@@ -1,0 +1,97 @@
+#pragma once
+
+// The engine side of the module ABI (module/ModuleAbi.h, Architecture 11.1): one VtModuleHost whose
+// functions act on a World. It keeps track of what the loaded module registered (components, systems), so
+// that everything can be taken back when the module is unloaded, and runs the module's systems.
+//
+// Structural changes (destroy, add, remove) requested while a system runs are deferred until it returns,
+// so the chunks a query hands out stay valid for the whole system call.
+
+#include <bitset>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "ecs/World.h"
+#include "module/ModuleAbi.h"
+
+namespace vt {
+
+class ScriptHost {
+public:
+    struct System {
+        std::string name;
+        u32 phase = VT_PHASE_UPDATE;
+        u32 function = 0; // function-table index in the module
+        u32 user = 0;     // pointer passed back to the function
+    };
+
+    explicit ScriptHost(World& world);
+    ~ScriptHost();
+    VT_NON_COPYABLE(ScriptHost);
+
+    World& GetWorld() { return m_world; }
+    // The table handed to the module; stays at the same address for the host's lifetime.
+    const VtModuleHost& Host() const { return m_host; }
+
+    const std::vector<ComponentId>& Components() const { return m_components; }
+    const std::vector<System>& Systems() const { return m_systems; }
+
+    // Runs the systems of `phase` in registration order. A trap stops the remaining systems of the call and
+    // returns false with "system '<name>': <reason>".
+    bool RunPhase(u32 phase, const VtFrame& frame, std::string& error);
+
+    // Takes back every registration: removes the module's components from all entities, unregisters them and
+    // forgets the systems. Call before the module is unloaded.
+    void ClearRegistrations();
+
+    // Keyboard state for the module (browser keyCode values).
+    void SetKeyDown(u32 key, bool down);
+    void ClearKeys() { m_keys.reset(); }
+
+private:
+    struct Query {
+        std::vector<VtChunk> chunks;
+        usize next = 0;
+        bool active = false;
+    };
+    enum class Op : u8 { Destroy, Add, Remove };
+    struct Deferred {
+        Op op;
+        Entity entity;
+        ComponentId component;
+        std::vector<u8> value; // Add: initial value (empty = default)
+    };
+
+    static ScriptHost& Self(void* context) { return *static_cast<ScriptHost*>(context); }
+    static void Log(void* context, i32 level, const char* message);
+    static i32 ComponentRegister(void* context, const VtComponentDesc* desc);
+    static i32 ComponentFind(void* context, const char* name);
+    static i32 SystemRegister(void* context, const char* name, u32 phase, VtSystemFn function, void* user);
+    static u32 QueryBegin(void* context, const u32* components, u32 count, u32 writeMask);
+    static i32 QueryNext(void* context, u32 query, VtChunk* chunk);
+    static void QueryEnd(void* context, u32 query);
+    static void EntityCreate(void* context, VtEntity* out);
+    static void EntityDestroy(void* context, const VtEntity* entity);
+    static i32 EntityAlive(void* context, const VtEntity* entity);
+    static void* ComponentGet(void* context, const VtEntity* entity, u32 component, i32 write);
+    static void ComponentAdd(void* context, const VtEntity* entity, u32 component, const void* value);
+    static void ComponentRemove(void* context, const VtEntity* entity, u32 component);
+    static i32 KeyDown(void* context, u32 key);
+
+    bool ValidComponent(u32 component) const;
+    void ApplyDeferred();
+
+    World& m_world;
+    VtModuleHost m_host{};
+    VtFrame m_frame{}; // in engine memory (shared with the module), passed to systems
+    std::vector<ComponentId> m_components;
+    std::vector<System> m_systems;
+    std::vector<Query> m_queries;
+    std::vector<Deferred> m_deferred;
+    bool m_inSystem = false;
+    std::bitset<256> m_keys;
+};
+
+} // namespace vt

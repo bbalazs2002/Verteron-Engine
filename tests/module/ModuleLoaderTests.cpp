@@ -41,7 +41,13 @@ struct HostLog {
     static void Log(void* context, int32_t, const char* message) {
         static_cast<HostLog*>(context)->messages.emplace_back(message);
     }
-    VtModuleHost Host() { return VtModuleHost{VT_MODULE_ABI_VERSION, this, &HostLog::Log}; }
+    VtModuleHost Host() {
+        VtModuleHost host{};
+        host.abiVersion = VT_MODULE_ABI_VERSION;
+        host.context = this;
+        host.log = &HostLog::Log;
+        return host;
+    }
 };
 
 TEST(ModuleLoader, LoadsRelocatesRunsAndUnloadsAModule) {

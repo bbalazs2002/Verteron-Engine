@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <iterator>
 
 #include "core/Assert.h"
 #include "core/Log.h"
@@ -17,13 +18,19 @@ namespace {
 
 // C/C++ runtime functions a module may import; the JS glue provides each of them (bound to the
 // module's own heap where memory is involved).
-constexpr std::array<std::string_view, 28> kAllowedFunctions = {
+// Math functions without a WebAssembly instruction come from JavaScript's Math (f32 versions round).
+constexpr std::string_view kAllowedFunctions[] = {
     "malloc", "free", "calloc", "realloc", "aligned_alloc", "posix_memalign",
     "_Znwm", "_Znam", "_ZnwmSt11align_val_t", "_ZnamSt11align_val_t",
     "_ZdlPv", "_ZdlPvm", "_ZdaPv", "_ZdaPvm",
     "_ZdlPvSt11align_val_t", "_ZdlPvmSt11align_val_t", "_ZdaPvSt11align_val_t", "_ZdaPvmSt11align_val_t",
     "__cxa_atexit", "atexit", "__cxa_pure_virtual", "abort", "__assert_fail",
+    "_ZNSt3__122__libcpp_verbose_abortEPKcz",
     "memcpy", "memmove", "memset", "memcmp", "strlen",
+    "sinf", "cosf", "tanf", "asinf", "acosf", "atanf", "atan2f", "sinhf", "coshf", "tanhf",
+    "expf", "exp2f", "logf", "log2f", "log10f", "powf", "fmodf", "roundf", "cbrtf", "hypotf", "lroundf",
+    "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh",
+    "exp", "exp2", "log", "log2", "log10", "pow", "fmod", "round", "cbrt", "hypot", "lround",
 };
 
 constexpr std::array<std::string_view, 5> kAllowedGlobals = {
@@ -71,7 +78,7 @@ bool ValidateModuleImports(const WasmModuleInfo& info, bool sharedMemory, std::s
             }
             break;
         case WasmExternalKind::Function:
-            if (std::find(kAllowedFunctions.begin(), kAllowedFunctions.end(), item.name) == kAllowedFunctions.end()) {
+            if (std::find(std::begin(kAllowedFunctions), std::end(kAllowedFunctions), item.name) == std::end(kAllowedFunctions)) {
                 reject(item, "function not allowed; use the engine API");
             }
             break;
@@ -178,7 +185,20 @@ EM_JS(int, vt_js_module_instantiate,
                       return 0;
                   },
                   strlen: (p) => { let n = 0; while (HEAPU8[p + n]) ++n; return n; },
+                  _ZNSt3__122__libcpp_verbose_abortEPKcz: (format) => {
+                      throw new Error('user module aborted: ' + UTF8ToString(format));
+                  },
               };
+              // Math: the f32 versions return doubles that the module rounds to f32.
+              const unary = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'exp', 'log',
+                             'log2', 'log10', 'cbrt'];
+              for (const name of unary) { env[name] = Math[name]; env[name + 'f'] = Math[name]; }
+              const binary = {atan2: Math.atan2, pow: Math.pow, hypot: Math.hypot, fmod: (a, b) => a % b};
+              for (const name in binary) { env[name] = binary[name]; env[name + 'f'] = binary[name]; }
+              const exp2 = (x) => Math.pow(2, x);
+              const round = (x) => (x < 0 ? -Math.round(-x) : Math.round(x)); // halfway away from zero
+              env.exp2 = exp2; env.exp2f = exp2; env.round = round; env.roundf = round;
+              env.lround = round; env.lroundf = round;
               const module = new WebAssembly.Module(HEAPU8.slice(bytes, bytes + length));
               const instance = new WebAssembly.Instance(module, {env: env});
               if (!Module.vtModules) Module.vtModules = new Map();
@@ -210,6 +230,17 @@ EM_JS(int, vt_js_module_call,
 EM_JS(int, vt_js_call_table_entry, (u32 index, u32 argument, char* error, u32 errorCapacity), {
     try {
         wasmTable.get(index)(argument);
+        return 1;
+    } catch (e) {
+        stringToUTF8(String(e && e.message ? e.message : e), error, errorCapacity);
+        return 0;
+    }
+});
+
+// Calls a function-table entry with two pointer arguments (user systems).
+EM_JS(int, vt_js_call_table_entry2, (u32 index, u32 first, u32 second, char* error, u32 errorCapacity), {
+    try {
+        wasmTable.get(index)(first, second);
         return 1;
     } catch (e) {
         stringToUTF8(String(e && e.message ? e.message : e), error, errorCapacity);
@@ -310,6 +341,23 @@ void ModuleLoader::CollectMemoryStats(std::vector<AllocatorStats>& out) const {
         stats.usedBytes = heap.requestedBytes;
         out.push_back(std::move(stats));
     });
+}
+
+bool ModuleLoader::CallFunction(u32 function, u32 first, u32 second, std::string& error) {
+#if VT_PLATFORM_WEB
+    std::array<char, kErrorCapacity> message{};
+    if (vt_js_call_table_entry2(function, first, second, message.data(), static_cast<u32>(message.size())) == 0) {
+        error = message.data();
+        return false;
+    }
+    return true;
+#else
+    (void)function;
+    (void)first;
+    (void)second;
+    error = "user modules are not supported on this platform";
+    return false;
+#endif
 }
 
 void ModuleLoader::RecordAtExit(Record* record, u32 function, u32 argument) {

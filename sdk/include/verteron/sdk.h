@@ -1,0 +1,617 @@
+#pragma once
+
+// Verteron game SDK: the C++ API for game code (Architecture 11.1). Header-only on top of the module ABI
+// (verteron/abi.h); a game module is built as a relocatable WebAssembly side module and loaded by the
+// engine (hot reload in the editor). Example:
+//
+//   #include <verteron/sdk.h>
+//
+//   struct Bob {
+//       float height = 0.5f;
+//       float speed = 2.0f;
+//   };
+//   VT_COMPONENT(Bob, 1, VT_FIELD(height, vt::Range(0.f, 5.f)), VT_FIELD(speed, vt::Range(0.f, 10.f)));
+//
+//   static void BobSystem(vt::SystemContext& ctx) {
+//       ctx.Each<vt::LocalTransform, const Bob>([&](vt::LocalTransform& t, const Bob& bob) {
+//           t.position.y = bob.height * vt::Sin(ctx.Time() * bob.speed);
+//       });
+//   }
+//
+//   VT_GAME_MODULE(game) {
+//       game.Component<Bob>();
+//       game.System("Bob", vt::Phase::Update, BobSystem);
+//   }
+//
+// Rules (checked when the code is built): components are plain data (no pointers into the module, no
+// virtual functions, no constructors with side effects); no exceptions, RTTI, threads, thread_local or
+// inline assembly. The C++ standard library headers can be used as long as they need no library code
+// beyond memory, string and math functions.
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "verteron/abi.h"
+
+#define VT_SDK_VERSION_MAJOR 0
+#define VT_SDK_VERSION_MINOR 0
+#define VT_SDK_VERSION_PATCH 2
+
+namespace vt {
+
+// ------------------------------------------------------------------------------------------------
+// Math
+// ------------------------------------------------------------------------------------------------
+
+inline float Sin(float x) { return __builtin_sinf(x); }
+inline float Cos(float x) { return __builtin_cosf(x); }
+inline float Tan(float x) { return __builtin_tanf(x); }
+inline float Atan2(float y, float x) { return __builtin_atan2f(y, x); }
+inline float Sqrt(float x) { return __builtin_sqrtf(x); }
+inline float Abs(float x) { return __builtin_fabsf(x); }
+inline float Floor(float x) { return __builtin_floorf(x); }
+inline float Min(float a, float b) { return a < b ? a : b; }
+inline float Max(float a, float b) { return a > b ? a : b; }
+inline float Clamp(float x, float lo, float hi) { return Min(Max(x, lo), hi); }
+inline float Lerp(float a, float b, float t) { return a + (b - a) * t; }
+constexpr float kPi = 3.14159265358979323846f;
+
+struct vec2 {
+    float x = 0.0f, y = 0.0f;
+};
+struct vec3 {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    constexpr vec3() = default;
+    constexpr vec3(float a, float b, float c) : x(a), y(b), z(c) {}
+    constexpr explicit vec3(float s) : x(s), y(s), z(s) {}
+    constexpr vec3 operator+(vec3 o) const { return {x + o.x, y + o.y, z + o.z}; }
+    constexpr vec3 operator-(vec3 o) const { return {x - o.x, y - o.y, z - o.z}; }
+    constexpr vec3 operator-() const { return {-x, -y, -z}; }
+    constexpr vec3 operator*(float s) const { return {x * s, y * s, z * s}; }
+    constexpr vec3 operator*(vec3 o) const { return {x * o.x, y * o.y, z * o.z}; }
+    constexpr vec3 operator/(float s) const { return {x / s, y / s, z / s}; }
+    vec3& operator+=(vec3 o) { return *this = *this + o; }
+    vec3& operator-=(vec3 o) { return *this = *this - o; }
+    vec3& operator*=(float s) { return *this = *this * s; }
+};
+struct vec4 {
+    float x = 0.0f, y = 0.0f, z = 0.0f, w = 0.0f;
+};
+constexpr vec3 operator*(float s, vec3 v) { return v * s; }
+constexpr float Dot(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+constexpr vec3 Cross(vec3 a, vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+inline float Length(vec3 v) { return Sqrt(Dot(v, v)); }
+inline vec3 Normalize(vec3 v) {
+    const float length = Length(v);
+    return length > 0.0f ? v / length : vec3{};
+}
+
+// Rotation quaternion (memory order x, y, z, w, like the engine).
+struct quat {
+    float x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f;
+    constexpr quat operator*(quat o) const {
+        return {w * o.x + x * o.w + y * o.z - z * o.y, w * o.y - x * o.z + y * o.w + z * o.x,
+                w * o.z + x * o.y - y * o.x + z * o.w, w * o.w - x * o.x - y * o.y - z * o.z};
+    }
+    // Rotates a vector.
+    constexpr vec3 operator*(vec3 v) const {
+        const vec3 u{x, y, z};
+        const vec3 t = Cross(u, v) * 2.0f;
+        return v + t * w + Cross(u, t);
+    }
+};
+inline quat AngleAxis(float radians, vec3 axis) {
+    const vec3 n = Normalize(axis);
+    const float s = Sin(radians * 0.5f);
+    return {n.x * s, n.y * s, n.z * s, Cos(radians * 0.5f)};
+}
+inline quat Normalize(quat q) {
+    const float length = Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return length > 0.0f ? quat{q.x / length, q.y / length, q.z / length, q.w / length} : quat{};
+}
+
+// ------------------------------------------------------------------------------------------------
+// Entities, strings, engine components
+// ------------------------------------------------------------------------------------------------
+
+struct Entity {
+    uint32_t index = 0;
+    uint32_t generation = 0; // 0 = null
+    constexpr explicit operator bool() const { return generation != 0; }
+    friend constexpr bool operator==(Entity a, Entity b) { return a.index == b.index && a.generation == b.generation; }
+};
+
+// Fixed-capacity, zero-terminated UTF-8 text (component fields cannot own heap memory).
+template <size_t N>
+struct String {
+    static_assert(N >= 2);
+    char text[N] = {};
+    void Set(const char* value) {
+        size_t i = 0;
+        for (; value != nullptr && value[i] != '\0' && i + 1 < N; ++i) {
+            text[i] = value[i];
+        }
+        for (; i < N; ++i) {
+            text[i] = '\0';
+        }
+    }
+    const char* CStr() const { return text; }
+};
+
+struct LocalTransform {
+    vec3 position;
+    quat rotation;
+    vec3 scale{1.0f, 1.0f, 1.0f};
+    void Rotate(vec3 axis, float radians) { rotation = Normalize(AngleAxis(radians, axis) * rotation); }
+};
+struct Name {
+    String<64> value;
+};
+struct Parent {
+    Entity entity;
+};
+
+// ------------------------------------------------------------------------------------------------
+// Reflection (component descriptions for the engine)
+// ------------------------------------------------------------------------------------------------
+
+struct Range {
+    float min, max;
+    constexpr Range(float lo, float hi) : min(lo), max(hi) {}
+};
+struct Hidden {};
+struct ReadOnly {};
+struct Color {};
+struct EnumNames {
+    const char* names; // "Idle\0Run\0Jump\0"
+    constexpr explicit EnumNames(const char* list) : names(list) {}
+};
+
+template <typename T>
+struct FieldType; // specialized for the supported field types
+#define VT_SDK_FIELD_TYPE(CppType, Value)                                                                              \
+    template <>                                                                                                        \
+    struct FieldType<CppType> {                                                                                        \
+        static constexpr uint32_t kValue = Value;                                                                      \
+    }
+VT_SDK_FIELD_TYPE(bool, VT_FIELD_BOOL);
+VT_SDK_FIELD_TYPE(int32_t, VT_FIELD_I32);
+VT_SDK_FIELD_TYPE(uint32_t, VT_FIELD_U32);
+VT_SDK_FIELD_TYPE(float, VT_FIELD_F32);
+VT_SDK_FIELD_TYPE(double, VT_FIELD_F64);
+VT_SDK_FIELD_TYPE(vec2, VT_FIELD_VEC2);
+VT_SDK_FIELD_TYPE(vec3, VT_FIELD_VEC3);
+VT_SDK_FIELD_TYPE(vec4, VT_FIELD_VEC4);
+VT_SDK_FIELD_TYPE(quat, VT_FIELD_QUAT);
+VT_SDK_FIELD_TYPE(Entity, VT_FIELD_ENTITY);
+#undef VT_SDK_FIELD_TYPE
+template <size_t N>
+struct FieldType<String<N>> {
+    static constexpr uint32_t kValue = VT_FIELD_STRING;
+};
+
+namespace detail {
+constexpr void Apply(VtFieldDesc& f, Range r) {
+    f.flags |= VT_FIELD_RANGE;
+    f.rangeMin = r.min;
+    f.rangeMax = r.max;
+}
+constexpr void Apply(VtFieldDesc& f, Hidden) { f.flags |= VT_FIELD_HIDDEN; }
+constexpr void Apply(VtFieldDesc& f, ReadOnly) { f.flags |= VT_FIELD_READ_ONLY; }
+constexpr void Apply(VtFieldDesc& f, Color) { f.flags |= VT_FIELD_COLOR; }
+constexpr void Apply(VtFieldDesc& f, EnumNames e) { f.enumNames = e.names; }
+
+template <typename Member, typename... Attributes>
+constexpr VtFieldDesc MakeField(const char* name, size_t offset, Attributes... attributes) {
+    VtFieldDesc field{name, FieldType<Member>::kValue, static_cast<uint32_t>(offset), static_cast<uint32_t>(sizeof(Member)),
+                      0, 0.0f, 0.0f, nullptr};
+    (Apply(field, attributes), ...);
+    return field;
+}
+
+inline const VtModuleHost* g_host = nullptr;
+inline const VtModuleHost& Host() { return *g_host; }
+} // namespace detail
+
+template <typename T>
+struct ComponentTraits; // VT_COMPONENT specializes it
+
+// The engine id of a component type: user components get it when registered, engine components are looked
+// up by name on first use.
+template <typename T>
+inline int32_t g_componentId = -1;
+
+template <typename T>
+int32_t ComponentId() {
+    if (g_componentId<T> < 0 && ComponentTraits<T>::kEngine && detail::g_host != nullptr) {
+        g_componentId<T> = detail::Host().componentFind(detail::Host().context, ComponentTraits<T>::Name());
+    }
+    return g_componentId<T>;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Logging (printf-style: %d %u %f %.Nf %s %%)
+// ------------------------------------------------------------------------------------------------
+
+namespace detail {
+struct Writer {
+    char* out;
+    size_t capacity;
+    size_t length = 0;
+    void Put(char c) {
+        if (length + 1 < capacity) {
+            out[length++] = c;
+        }
+    }
+    void Text(const char* s) {
+        while (s != nullptr && *s != '\0') {
+            Put(*s++);
+        }
+    }
+    void Unsigned(uint64_t v) {
+        char digits[24];
+        int n = 0;
+        do {
+            digits[n++] = static_cast<char>('0' + v % 10);
+            v /= 10;
+        } while (v != 0);
+        while (n > 0) {
+            Put(digits[--n]);
+        }
+    }
+    void Signed(int64_t v) {
+        if (v < 0) {
+            Put('-');
+            Unsigned(static_cast<uint64_t>(-(v + 1)) + 1);
+        } else {
+            Unsigned(static_cast<uint64_t>(v));
+        }
+    }
+    void Float(double v, int precision) {
+        if (v != v) {
+            Text("nan");
+            return;
+        }
+        if (v < 0) {
+            Put('-');
+            v = -v;
+        }
+        double scale = 1.0;
+        for (int i = 0; i < precision; ++i) {
+            scale *= 10.0;
+        }
+        const uint64_t whole = static_cast<uint64_t>(v);
+        uint64_t fraction = static_cast<uint64_t>((v - static_cast<double>(whole)) * scale + 0.5);
+        uint64_t carry = whole;
+        if (static_cast<double>(fraction) >= scale) {
+            fraction = 0;
+            ++carry;
+        }
+        Unsigned(carry);
+        if (precision > 0) {
+            Put('.');
+            char digits[20];
+            for (int i = precision - 1; i >= 0; --i) {
+                digits[i] = static_cast<char>('0' + fraction % 10);
+                fraction /= 10;
+            }
+            for (int i = 0; i < precision; ++i) {
+                Put(digits[i]);
+            }
+        }
+    }
+};
+inline void FormatArgs(Writer& w, const char* format) { w.Text(format); }
+template <typename T, typename... Rest>
+void FormatArgs(Writer& w, const char* format, T value, Rest... rest) {
+    for (; *format != '\0'; ++format) {
+        if (*format != '%') {
+            w.Put(*format);
+            continue;
+        }
+        ++format;
+        int precision = 3;
+        if (*format == '.' && format[1] >= '0' && format[1] <= '9') {
+            precision = format[1] - '0';
+            format += 2;
+        }
+        if (*format == '%') {
+            w.Put('%');
+            continue;
+        }
+        if constexpr (__is_same(T, const char*) || __is_same(T, char*)) {
+            w.Text(value);
+        } else if constexpr (__is_same(T, float) || __is_same(T, double)) {
+            w.Float(static_cast<double>(value), precision);
+        } else if constexpr (__is_same(T, bool)) {
+            w.Text(value ? "true" : "false");
+        } else if constexpr (static_cast<T>(-1) < static_cast<T>(0)) {
+            w.Signed(static_cast<int64_t>(value));
+        } else {
+            w.Unsigned(static_cast<uint64_t>(value));
+        }
+        FormatArgs(w, format + (*format != '\0' ? 1 : 0), rest...);
+        return;
+    }
+}
+template <typename... Args>
+void Write(int32_t level, const char* format, Args... args) {
+    char buffer[512];
+    Writer w{buffer, sizeof(buffer)};
+    FormatArgs(w, format, args...);
+    buffer[w.length] = '\0';
+    if (g_host != nullptr) {
+        Host().log(Host().context, level, buffer);
+    }
+}
+} // namespace detail
+
+template <typename... Args>
+void Log(const char* format, Args... args) { detail::Write(2, format, args...); }
+template <typename... Args>
+void LogWarning(const char* format, Args... args) { detail::Write(3, format, args...); }
+template <typename... Args>
+void LogError(const char* format, Args... args) { detail::Write(4, format, args...); }
+
+// ------------------------------------------------------------------------------------------------
+// Queries and systems
+// ------------------------------------------------------------------------------------------------
+
+// Browser KeyboardEvent.keyCode values.
+namespace Key {
+constexpr uint32_t Backspace = 8, Tab = 9, Enter = 13, Shift = 16, Ctrl = 17, Alt = 18, Escape = 27, Space = 32;
+constexpr uint32_t Left = 37, Up = 38, Right = 39, Down = 40;
+constexpr uint32_t Digit0 = 48; // Digit0 + n
+constexpr uint32_t A = 65, B = 66, C = 67, D = 68, E = 69, F = 70, G = 71, H = 72, I = 73, J = 74, K = 75, L = 76,
+                   M = 77, N = 78, O = 79, P = 80, Q = 81, R = 82, S = 83, T = 84, U = 85, V = 86, W = 87, X = 88,
+                   Y = 89, Z = 90;
+} // namespace Key
+
+enum class Phase : uint32_t { Start = VT_PHASE_START, Update = VT_PHASE_UPDATE, LateUpdate = VT_PHASE_LATE_UPDATE };
+
+namespace detail {
+template <typename T>
+struct Plain {
+    using Type = T;
+    static constexpr bool kWrite = true;
+};
+template <typename T>
+struct Plain<const T> {
+    using Type = T;
+    static constexpr bool kWrite = false;
+};
+template <typename T>
+using Bare = typename Plain<T>::Type;
+} // namespace detail
+
+// Every entity that has all of Ts. `const T` is read-only; a non-const T marks the component as changed.
+template <typename... Ts>
+class Query {
+    static_assert(sizeof...(Ts) >= 1 && sizeof...(Ts) <= VT_QUERY_MAX_COMPONENTS, "1 to 8 components per query");
+
+public:
+    template <typename Fn>
+    void Each(Fn&& fn) {
+        Run([&](const VtChunk& chunk, uint32_t row) { Call(fn, chunk, row, Indices<sizeof...(Ts)>{}); });
+    }
+    template <typename Fn>
+    void EachWithEntity(Fn&& fn) {
+        Run([&](const VtChunk& chunk, uint32_t row) {
+            const Entity entity{chunk.entities[row].index, chunk.entities[row].generation};
+            CallWithEntity(fn, entity, chunk, row, Indices<sizeof...(Ts)>{});
+        });
+    }
+    uint32_t Count() {
+        uint32_t total = 0;
+        Run([&](const VtChunk&, uint32_t) { ++total; });
+        return total;
+    }
+
+private:
+    template <size_t... I>
+    struct IndexList {};
+    template <size_t N, size_t... I>
+    struct MakeIndices : MakeIndices<N - 1, N - 1, I...> {};
+    template <size_t... I>
+    struct MakeIndices<0, I...> {
+        using Type = IndexList<I...>;
+    };
+    template <size_t N>
+    using Indices = typename MakeIndices<N>::Type;
+
+    template <typename Fn, size_t... I>
+    static void Call(Fn& fn, const VtChunk& chunk, uint32_t row, IndexList<I...>) {
+        fn(static_cast<Ts*>(chunk.columns[I])[row]...);
+    }
+    template <typename Fn, size_t... I>
+    static void CallWithEntity(Fn& fn, Entity entity, const VtChunk& chunk, uint32_t row, IndexList<I...>) {
+        fn(entity, static_cast<Ts*>(chunk.columns[I])[row]...);
+    }
+
+    template <typename Visit>
+    void Run(Visit&& visit) {
+        const uint32_t ids[] = {static_cast<uint32_t>(ComponentId<detail::Bare<Ts>>())...};
+        const bool writes[] = {detail::Plain<Ts>::kWrite...};
+        uint32_t mask = 0;
+        for (uint32_t i = 0; i < sizeof...(Ts); ++i) {
+            if (static_cast<int32_t>(ids[i]) < 0) {
+                return; // a component that is not registered: no entity can have it
+            }
+            mask |= writes[i] ? (1u << i) : 0u;
+        }
+        const VtModuleHost& host = detail::Host();
+        const uint32_t query = host.queryBegin(host.context, ids, sizeof...(Ts), mask);
+        if (query == 0) {
+            return;
+        }
+        VtChunk chunk;
+        while (host.queryNext(host.context, query, &chunk) != 0) {
+            for (uint32_t row = 0; row < chunk.count; ++row) {
+                visit(chunk, row);
+            }
+        }
+        host.queryEnd(host.context, query);
+    }
+};
+
+class SystemContext {
+public:
+    explicit SystemContext(const VtFrame* frame) : m_frame(frame) {}
+
+    float DeltaTime() const { return m_frame->deltaTime; }
+    float Time() const { return static_cast<float>(m_frame->time); }
+    double TimePrecise() const { return m_frame->time; }
+    uint32_t Frame() const { return m_frame->frame; }
+
+    template <typename... Ts, typename Fn>
+    void Each(Fn&& fn) {
+        Query<Ts...>().Each(static_cast<Fn&&>(fn));
+    }
+    template <typename... Ts, typename Fn>
+    void EachWithEntity(Fn&& fn) {
+        Query<Ts...>().EachWithEntity(static_cast<Fn&&>(fn));
+    }
+
+    Entity Create() {
+        VtEntity out{};
+        Host().entityCreate(Host().context, &out);
+        return {out.index, out.generation};
+    }
+    // Destroy, Add and Remove take effect when the system returns.
+    void Destroy(Entity e) {
+        const VtEntity v{e.index, e.generation};
+        Host().entityDestroy(Host().context, &v);
+    }
+    bool Alive(Entity e) const {
+        const VtEntity v{e.index, e.generation};
+        return Host().entityAlive(Host().context, &v) != 0;
+    }
+    template <typename T>
+    void Add(Entity e, const T& value = T{}) {
+        const VtEntity v{e.index, e.generation};
+        if (ComponentId<T>() >= 0) {
+            Host().componentAdd(Host().context, &v, static_cast<uint32_t>(ComponentId<T>()), &value);
+        }
+    }
+    template <typename T>
+    void Remove(Entity e) {
+        const VtEntity v{e.index, e.generation};
+        if (ComponentId<T>() >= 0) {
+            Host().componentRemove(Host().context, &v, static_cast<uint32_t>(ComponentId<T>()));
+        }
+    }
+    // Null if the entity has no T. Valid until the system returns.
+    template <typename T>
+    T* Get(Entity e) {
+        return static_cast<T*>(Raw(e, ComponentId<T>(), 1));
+    }
+    template <typename T>
+    const T* Read(Entity e) const {
+        return static_cast<const T*>(Raw(e, ComponentId<T>(), 0));
+    }
+    template <typename T>
+    bool Has(Entity e) const {
+        return Raw(e, ComponentId<T>(), 0) != nullptr;
+    }
+    bool KeyDown(uint32_t key) const { return Host().keyDown(Host().context, key) != 0; }
+
+private:
+    static const VtModuleHost& Host() { return detail::Host(); }
+    static void* Raw(Entity e, int32_t id, int32_t write) {
+        if (id < 0) {
+            return nullptr;
+        }
+        const VtEntity v{e.index, e.generation};
+        return Host().componentGet(Host().context, &v, static_cast<uint32_t>(id), write);
+    }
+    const VtFrame* m_frame;
+};
+
+using SystemFunction = void (*)(SystemContext&);
+
+// What VT_GAME_MODULE's body registers.
+class Registry {
+public:
+    template <typename T>
+    bool Component() {
+        static_assert(!ComponentTraits<T>::kEngine, "engine components are already registered");
+        static_assert(__is_trivially_copyable(T) && !__is_polymorphic(T), "components are plain data");
+        uint32_t count = 0;
+        const VtFieldDesc* fields = ComponentTraits<T>::Fields(count);
+        static const T defaults{};
+        const VtComponentDesc desc{ComponentTraits<T>::Name(), ComponentTraits<T>::kVersion, sizeof(T), alignof(T),
+                                   count, fields, &defaults};
+        const int32_t id = detail::Host().componentRegister(detail::Host().context, &desc);
+        g_componentId<T> = id;
+        m_ok = m_ok && id >= 0;
+        return id >= 0;
+    }
+    bool System(const char* name, Phase phase, SystemFunction function) {
+        const int32_t status = detail::Host().systemRegister(detail::Host().context, name, static_cast<uint32_t>(phase),
+                                                             &Trampoline, reinterpret_cast<void*>(function));
+        m_ok = m_ok && status == 0;
+        return status == 0;
+    }
+    bool Ok() const { return m_ok; }
+
+private:
+    static void Trampoline(void* user, const VtFrame* frame) {
+        SystemContext context(frame);
+        reinterpret_cast<SystemFunction>(user)(context);
+    }
+    bool m_ok = true;
+};
+
+namespace detail {
+inline int32_t Start(const VtModuleHost* host, void (*body)(Registry&)) {
+    if (host == nullptr || host->abiVersion < VT_MODULE_ABI_VERSION) {
+        return -1; // built against a newer engine than the one loading it
+    }
+    g_host = host;
+    Registry registry;
+    body(registry);
+    return registry.Ok() ? 0 : -1;
+}
+} // namespace detail
+
+} // namespace vt
+
+// Engine components (looked up by name).
+#define VT_SDK_ENGINE_COMPONENT(Type, EngineName)                                                                      \
+    template <>                                                                                                        \
+    struct vt::ComponentTraits<Type> {                                                                                 \
+        static constexpr bool kEngine = true;                                                                          \
+        static constexpr const char* Name() { return EngineName; }                                                     \
+    }
+VT_SDK_ENGINE_COMPONENT(vt::LocalTransform, "vt::LocalTransform");
+VT_SDK_ENGINE_COMPONENT(vt::Name, "vt::Name");
+VT_SDK_ENGINE_COMPONENT(vt::Parent, "vt::Parent");
+
+// Declares a game component and its fields (inspector, saving, hot reload). Use at global namespace scope.
+#define VT_COMPONENT(Type, VersionNumber, ...)                                                                         \
+    template <>                                                                                                        \
+    struct vt::ComponentTraits<Type> {                                                                                 \
+        using Self = Type;                                                                                             \
+        static constexpr bool kEngine = false;                                                                         \
+        static constexpr uint32_t kVersion = VersionNumber;                                                            \
+        static constexpr const char* Name() { return #Type; }                                                          \
+        static const VtFieldDesc* Fields(uint32_t& count) {                                                            \
+            static constexpr VtFieldDesc fields[] = {__VA_ARGS__};                                                     \
+            count = sizeof(fields) / sizeof(fields[0]);                                                                \
+            return fields;                                                                                             \
+        }                                                                                                              \
+    }
+
+#define VT_FIELD(member, ...)                                                                                          \
+    ::vt::detail::MakeField<decltype(Self::member)>(#member, offsetof(Self, member) __VA_OPT__(, ) __VA_ARGS__)
+
+// Defines the module's entry points; the body registers components and systems.
+#define VT_GAME_MODULE(registryName)                                                                                   \
+    static void VtGameModuleBody(::vt::Registry& registryName);                                                        \
+    VT_MODULE_EXPORT int32_t vt_module_register(const VtModuleHost* host) {                                            \
+        return ::vt::detail::Start(host, &VtGameModuleBody);                                                           \
+    }                                                                                                                  \
+    VT_MODULE_EXPORT void vt_module_shutdown(void) {                                                                   \
+        ::vt::detail::g_host = nullptr;                                                                                \
+    }                                                                                                                  \
+    static void VtGameModuleBody(::vt::Registry& registryName)

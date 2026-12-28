@@ -4,6 +4,7 @@
 // no virtual functions and no owning pointers (use handles). This keeps chunks memcpy-able, lets the
 // GPU scene upload them directly, and guarantees that engine memory never points into a user module.
 
+#include <memory>
 #include <new>
 #include <optional>
 #include <string>
@@ -27,7 +28,32 @@ struct ComponentInfo {
     u32 size = 0;
     u32 alignment = 0;
     std::vector<FieldInfo> fields;
-    void (*construct)(void* destination) = nullptr; // default construction (applies member initializers)
+    void (*construct)(void* destination) = nullptr; // C++ components: default construction (member initializers)
+    // Runtime components (user modules): the default value, and the storage of every string the fields point
+    // to (names, enum lists). Both are shared, so copies of the info stay valid; neither points into the module.
+    std::shared_ptr<const std::vector<u8>> defaults;
+    std::shared_ptr<const std::vector<std::string>> strings;
+    bool runtime = false;
+
+    // Writes the default value of the component to `destination` (size bytes, suitably aligned).
+    void Construct(void* destination) const;
+};
+
+// A component described at run time (no C++ type in the engine): what a user module registers.
+struct RuntimeFieldDesc {
+    std::string name;
+    FieldType type = FieldType::Unknown;
+    u32 offset = 0;
+    u32 size = 0;
+    FieldAttributes attributes; // enumNames is copied (a list of '\0'-terminated names ending with "\0\0")
+};
+struct RuntimeComponentDesc {
+    std::string name;
+    u32 version = 1;
+    u32 size = 0;
+    u32 alignment = 1;
+    std::vector<RuntimeFieldDesc> fields;
+    std::vector<u8> defaults; // size bytes, or empty for zeros
 };
 
 template <typename T>
@@ -70,6 +96,10 @@ public:
         VT_VERIFY(id.has_value(), "component type is not registered");
         return *id;
     }
+
+    // Registers a runtime component. Fails (nullopt + error) if the name is taken or the layout is invalid:
+    // fields must lie inside the component, with sizes matching their types.
+    std::optional<ComponentId> RegisterRuntime(const RuntimeComponentDesc& desc, std::string& error);
 
     const ComponentInfo& Info(ComponentId id) const;
     bool IsRegistered(ComponentId id) const;

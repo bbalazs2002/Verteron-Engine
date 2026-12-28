@@ -96,6 +96,7 @@ add_library(vt_module STATIC
 )
 add_library(vt::module ALIAS vt_module)
 target_link_libraries(vt_module PUBLIC vt_core)
+target_include_directories(vt_module PUBLIC ${PROJECT_SOURCE_DIR}/sdk/include)
 if(EMSCRIPTEN)
     # The loader grows the function table and uses these runtime helpers from its EM_JS glue.
     target_link_options(vt_module PUBLIC
@@ -103,3 +104,12 @@ if(EMSCRIPTEN)
         -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToUTF8)
 endif()
 vt_target_warnings(vt_module)
+
+# vt_script: the engine side of user game modules (module ABI host, systems, hot reload with state transfer).
+add_library(vt_script STATIC
+    script/ScriptHost.cpp
+    script/GameCode.cpp
+)
+add_library(vt::script ALIAS vt_script)
+target_link_libraries(vt_script PUBLIC vt_module vt_core)
+vt_target_warnings(vt_script)

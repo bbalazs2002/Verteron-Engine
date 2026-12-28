@@ -188,7 +188,7 @@ void World::MoveEntity(Entity entity, Archetype& target) {
             std::memcpy(dst, source.Element(srcChunk, static_cast<u32>(srcColumn), record.row),
                         target.ColumnSize(column));
         } else {
-            m_registry.Info(id).construct(dst);
+            m_registry.Info(id).Construct(dst);
         }
         dstChunk.columnVersions[column] = m_version;
     }
