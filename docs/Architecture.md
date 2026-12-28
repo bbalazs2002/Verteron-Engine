@@ -312,6 +312,18 @@ sequenceDiagram
     G-->>CPU: async readbacks (contacts, query results) arrive 1–2 frames later
 ```
 
+#### Böngészőfüggő kerülőutak
+
+Ideiglenes eltérések a szabványos használattól. Ha a böngésző viselkedése megváltozik, az utolsó oszlop
+szerint kell visszaállítani őket.
+
+| Kerülőút | Ok | Hol | Visszaállítás |
+|---|---|---|---|
+| **Windows alatt nem küldünk `powerPreference` beállítást** a `requestAdapter()` hívásban (máshol `HighPerformance`) | A Chrome Windowson figyelmen kívül hagyja, és minden indításkor figyelmeztet ([crbug.com/369219127](https://crbug.com/369219127)) | `engine/gpu/GpuContext.cpp`: `PowerPreferenceIgnored()` (JS-ben a platform alapján dönt) | Ha a Chrome Windowson is támogatja: a `PowerPreferenceIgnored()` feltétel és a hozzá tartozó `vt_gpu_is_windows` EM_JS törlése, a `powerPreference = HighPerformance` feltétel nélkül |
+| A runtime-ot `GROWABLE_ARRAYBUFFERS` nélkül linkeljük (a tesztek Node alatt használják) | A Firefox WebGPU-ja elutasítja az átméretezhető ArrayBuffer nézeteit a `writeBuffer` & co. hívásokban | `runtime/CMakeLists.txt`, `editor/CMakeLists.txt` link opciók | Ha a Firefox elfogadja: a flag visszakapcsolható (kisebb JS-oldali overhead a memórianövekedésnél) |
+| Minden mélységcsatolmány kap `depthClearValue`-t, `Load` esetén is | A böngésző JS-kötése `Load` mellett is ellenőrzi az értéket, és a C++ alapértelmezett NaN-t elutasítja | minden render pass (`engine/gpu`, `editor/app`) | Nem kell visszaállítani (ártalmatlan) |
+| Bind group-gyorsítótárak a forrásobjektumot tartják meg, nem nyers handle-t hasonlítanak | Weben a felszabadított WebGPU-handle azonosítóját a következő objektum megkaphatja (ABA) | `ToneMapper`, `LightClusters` | Szabály, nem kerülőút: maradjon így |
+
 ### 5.2 Memóriakezelés és a végtelen futás szabályai
 
 **Szabály:** minden lefoglalt erőforrásnak egyértelmű tulajdonosa van, és a tulajdonos szabadítja fel —

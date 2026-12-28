@@ -11,6 +11,7 @@
 namespace {
 #if VT_PLATFORM_WEB
 // Chrome on Windows ignores powerPreference and warns about it on every start (crbug.com/369219127).
+// Documented in Architecture 5.1 (browser workarounds) with the steps to undo it once Windows supports it.
 EM_JS(int, vt_gpu_is_windows, (), {
     const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.userAgent;
     return /Win/.test(platform) ? 1 : 0;
