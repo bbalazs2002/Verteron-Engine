@@ -74,7 +74,21 @@ u32 SingleCodepoint(const char* text) {
     return s[length] == 0 ? codepoint : 0;
 }
 
+// True while an HTML text field outside the canvas has the focus (the code editor overlay, dialogs of the
+// page): its keys and pastes belong to the browser, not to the application.
+EM_JS(int, vt_html_text_focus, (), {
+    const element = document.activeElement;
+    if (!element || element === document.body || element.tagName === 'CANVAS') {
+        return 0;
+    }
+    return element.isContentEditable || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' ||
+           element.tagName === 'SELECT' ? 1 : 0;
+});
+
 EM_BOOL OnKey(int type, const EmscriptenKeyboardEvent* e, void*) {
+    if (vt_html_text_focus() != 0) {
+        return EM_FALSE;
+    }
     KeyEvent event;
     event.keyCode = e->keyCode;
     event.pressed = type == EMSCRIPTEN_EVENT_KEYDOWN;
@@ -242,6 +256,10 @@ EM_JS(char*, vt_take_pasted, (), {
     if (!Module.verteronPaste) {
         Module.verteronPaste = [];
         window.addEventListener('paste', (event) => {
+            const element = document.activeElement;
+            if (element && element.tagName !== 'CANVAS' && element !== document.body) {
+                return; // a page text field (code editor) takes its own paste
+            }
             const text = event.clipboardData ? event.clipboardData.getData('text/plain') : "";
             if (text) {
                 Module.verteronPaste.push(text);

@@ -17,6 +17,7 @@ add_executable(tests_core
     scene/SceneSyncTests.cpp
     scene/ModelInstanceTests.cpp
     scene/HierarchyTests.cpp
+    scene/SceneSerializerTests.cpp
     geometry/MeshPackingTests.cpp
     render/DrawBatchesTests.cpp
     render/ShadingDataTests.cpp

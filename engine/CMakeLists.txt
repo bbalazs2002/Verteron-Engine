@@ -34,6 +34,7 @@ add_library(vt_core STATIC
     scene/ModelInstance.cpp
     scene/Animation.cpp
     scene/Hierarchy.cpp
+    scene/SceneSerializer.cpp
     ecs/EntitySnapshot.cpp
 )
 add_library(vt::core ALIAS vt_core)
