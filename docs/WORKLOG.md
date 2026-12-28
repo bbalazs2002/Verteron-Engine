@@ -320,6 +320,12 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - M3 (editor) implemented in batches: engine support and platform services, editor core and panels,
   native tests (131 pass), then the web editor with the WebGPU viewport; verified through the CI
   self-test and screenshot (no local browser, per the resource rules).
+- Found by the CI editor check: (1) the browser binding validates `depthClearValue` even with a Load op
+  (the C++ default is NaN), so every depth attachment sets it; (2) on the web a released WebGPU handle's
+  id is reused by the next object, so caches must hold the object (`wgpu::TextureView`/`wgpu::Buffer`),
+  never compare raw handles: the tone mapper kept a bind group of a destroyed HDR texture after the
+  viewport resized (fixed there and in the light clusters). The self-test then passed in headless
+  Chrome (25 checks, including GPU picking).
 
 ## Next steps
 

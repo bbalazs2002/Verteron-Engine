@@ -240,16 +240,17 @@ void EditorShell::DrawTopBar() {
             Gradient(draw, ImVec2(barMin.x, barMax.y - 6.0f * s), barMax, true);
             draw->AddLine(ImVec2(barMin.x, barMax.y - 1.0f), ImVec2(barMax.x, barMax.y - 1.0f), Palette::BorderBeam);
 
-            // Brand: mark + wordmark.
+            // Brand: mark + wordmark, on the menu items' text line (the menu bar's own layout).
+            const f32 textY = ImGui::GetCursorPosY();
             const f32 mark = 20.0f * s;
             if (m_brand != ImTextureID{}) {
-                ImGui::SetCursorPosY((ImGui::GetWindowHeight() - mark) * 0.5f);
+                ImGui::SetCursorPosY(textY + (ImGui::GetTextLineHeight() - mark) * 0.5f);
                 ImGui::Image(ImTextureRef(m_brand), ImVec2(mark, mark));
                 ImGui::SameLine();
             }
             ImGui::PushFont(EditorTheme::Fonts().uiBold, FontSize::Ui);
             ImGui::PushStyleColor(ImGuiCol_Text, Palette::BeamHover);
-            ImGui::SetCursorPosY((ImGui::GetWindowHeight() - ImGui::GetTextLineHeight()) * 0.5f);
+            ImGui::SetCursorPosY(textY);
             ImGui::TextUnformatted("VERTERON");
             ImGui::PopStyleColor();
             ImGui::PopFont();
