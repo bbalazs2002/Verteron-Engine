@@ -63,7 +63,7 @@ void LightClusters::Update(const wgpu::Buffer& lights, u32 lightCount, const Gpu
         m_resources.Queue().WriteBuffer(m_params, 0, params, sizeof(params));
         m_lightCount = lightCount;
     }
-    if (m_group && lights.Get() == m_boundLights && frameUniforms.Get() == m_boundFrame &&
+    if (m_group && lights.Get() == m_boundLights.Get() && frameUniforms.Get() == m_boundFrame.Get() &&
         scene.Generation() == m_sceneGeneration) {
         return;
     }
@@ -78,8 +78,8 @@ void LightClusters::Update(const wgpu::Buffer& lights, u32 lightCount, const Gpu
     group.entryCount = std::size(entries);
     group.entries = entries;
     m_group = m_resources.Device().CreateBindGroup(&group);
-    m_boundLights = lights.Get();
-    m_boundFrame = frameUniforms.Get();
+    m_boundLights = lights;
+    m_boundFrame = frameUniforms;
     m_sceneGeneration = scene.Generation();
 }
 

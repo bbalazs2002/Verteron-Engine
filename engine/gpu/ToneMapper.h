@@ -29,7 +29,9 @@ private:
     wgpu::RenderPipeline m_pipeline;
     wgpu::Buffer m_params;
     wgpu::BindGroup m_group;
-    WGPUTextureView m_groupSource = nullptr; // the HDR view m_group was built for
+    // The HDR view m_group was built for. Held, not a raw handle: on the web a released handle's id is
+    // reused by the next object, and a raw comparison kept a bind group of a destroyed texture.
+    wgpu::TextureView m_groupSource;
 };
 
 } // namespace vt

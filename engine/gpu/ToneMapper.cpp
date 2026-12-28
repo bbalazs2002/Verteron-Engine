@@ -67,7 +67,7 @@ void ToneMapper::Render(const wgpu::CommandEncoder& encoder, const wgpu::Texture
     if (!IsValid()) {
         return;
     }
-    if (!m_group || m_groupSource != hdr.Get()) {
+    if (!m_group || m_groupSource.Get() != hdr.Get()) {
         const wgpu::BindGroupEntry entries[] = {{.binding = 0, .buffer = m_params}, {.binding = 1, .textureView = hdr}};
         wgpu::BindGroupDescriptor group;
         group.label = "tone mapping";
@@ -75,7 +75,7 @@ void ToneMapper::Render(const wgpu::CommandEncoder& encoder, const wgpu::Texture
         group.entryCount = 2;
         group.entries = entries;
         m_group = m_resources.Device().CreateBindGroup(&group);
-        m_groupSource = hdr.Get();
+        m_groupSource = hdr;
     }
     wgpu::RenderPassColorAttachment color;
     color.view = target;

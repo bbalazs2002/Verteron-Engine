@@ -42,8 +42,10 @@ private:
     wgpu::Buffer m_params;
     wgpu::Buffer m_clusters;
     wgpu::BindGroup m_group;
-    WGPUBuffer m_boundLights = nullptr;
-    WGPUBuffer m_boundFrame = nullptr;
+    // Held (not raw handles): a released handle's id can be reused by a new object on the web, so a raw
+    // comparison could keep a bind group of a destroyed buffer.
+    wgpu::Buffer m_boundLights;
+    wgpu::Buffer m_boundFrame;
     u32 m_sceneGeneration = 0xFFFFFFFFu;
     u32 m_lightCount = 0xFFFFFFFFu;
 };
