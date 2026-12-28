@@ -10,7 +10,8 @@ target_link_libraries(vt_editor_core PUBLIC vt_core vt_platform vt_imgui)
 vt_target_warnings(vt_editor_core)
 
 if(EMSCRIPTEN)
-    add_executable(verteron_editor app/main.cpp app/EditorApp.cpp app/ViewportRenderer.cpp)
+    add_executable(verteron_editor app/main.cpp app/EditorApp.cpp app/ViewportRenderer.cpp app/ProjectAssets.cpp
+                   app/WebProjectHost.cpp)
     target_link_libraries(verteron_editor PRIVATE vt_editor_core vt_gpu vt_demo)
     vt_target_warnings(verteron_editor)
     set_target_properties(verteron_editor PROPERTIES OUTPUT_NAME "index" SUFFIX ".html"
@@ -22,6 +23,8 @@ if(EMSCRIPTEN)
         -Wno-pthreads-mem-growth
         -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency
         -sEXIT_RUNTIME=0
+        # The project bridge (server/client/editor) fills /project before main() and reads it on save.
+        "-sEXPORTED_RUNTIME_METHODS=FS,addRunDependency,removeRunDependency"
         # Fonts and the brand mark under /editor (the demo assets come with vt_demo under /assets).
         "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/assets@/editor"
         $<$<CONFIG:Debug>:-sASSERTIONS=2>

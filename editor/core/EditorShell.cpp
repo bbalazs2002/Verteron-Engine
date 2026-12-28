@@ -145,6 +145,10 @@ void EditorShell::Draw() {
     DrawPanels();
     HandleShortcuts();
     DrawHelpPopups();
+    if (m_projectUi != nullptr) {
+        m_projectUi->DrawPopups();
+        m_projectUi->HandleShortcuts();
+    }
     m_context.AgeStatus(ImGui::GetIO().DeltaTime);
 }
 
@@ -343,11 +347,15 @@ void EditorShell::DrawMenus() {
             m_actions.loadDemoScene();
         }
         ImGui::Separator();
-        ImGui::BeginDisabled();
-        ImGui::MenuItem("Save", "Ctrl+S");
-        ImGui::EndDisabled();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            ImGui::SetTooltip("Projects, saves and autosave arrive with persistence (M4).");
+        if (m_projectUi != nullptr) {
+            m_projectUi->DrawFileMenuItems();
+        } else {
+            ImGui::BeginDisabled();
+            ImGui::MenuItem("Save", "Ctrl+S");
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("Open the editor from a project (Projects page) to save.");
+            }
         }
         EndBarMenu();
     }
@@ -489,6 +497,9 @@ void EditorShell::DrawStatusBar() {
             }
             ImGui::SameLine(0.0f, 18.0f * s);
             ImGui::Text("%zu entities", m_context.GetWorld().EntityCount());
+            if (m_projectUi != nullptr) {
+                m_projectUi->DrawStatus();
+            }
             const EditorMode mode = m_context.Mode();
             if (mode != EditorMode::Edit) {
                 ImGui::SameLine(0.0f, 18.0f * s);

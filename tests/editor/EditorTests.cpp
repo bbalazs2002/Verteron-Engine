@@ -11,6 +11,7 @@
 #include "core/EditorShell.h"
 #include "core/EditorTheme.h"
 #include "core/LogCapture.h"
+#include "core/ProjectSession.h"
 #include "core/Log.h"
 #include "panels/BuiltinPanels.h"
 #include "scene/Animation.h"
@@ -455,6 +456,96 @@ TEST_F(EditorFixture, KeyboardMovesTheCameraInTheSelectedSpace) {
     }
     ui.Button(1, false);
     EXPECT_LT(glm::dot(context.Camera().Forward(), forward), 0.999f);
+}
+
+// ---- Project session (bridge protocol) ----
+
+struct RecordingHost final : IProjectHost {
+    std::vector<JsonValue> sent;
+    void Send(const JsonValue& request) override { sent.push_back(request); }
+    std::string LastType() const { return sent.empty() ? std::string() : sent.back().Find("type")->AsString(); }
+};
+
+JsonValue ParseOrDie(const char* text) {
+    JsonValue json;
+    std::string error;
+    EXPECT_TRUE(ParseJson(text, json, error)) << error;
+    return json;
+}
+
+TEST(ProjectSession, SaveRoundTripAndOneSaveAtATime) {
+    RecordingHost host;
+    ProjectSession session(host, "Demo", 5);
+    session.Save(SaveKind::Manual, "First");
+    ASSERT_EQ(host.LastType(), "save");
+    EXPECT_EQ(host.sent.back().Find("kind")->AsString(), "manual");
+    EXPECT_EQ(host.sent.back().Find("label")->AsString(), "First");
+    EXPECT_TRUE(session.Saving());
+    session.Save(SaveKind::Autosave); // ignored while a save runs
+    EXPECT_EQ(host.sent.size(), 1u);
+    const ProjectEffects effects = session.Apply(ParseOrDie(R"({"type": "saved", "kind": "manual",
+        "save": {"id": "a", "kind": "manual", "label": "First", "createdAt": "2026-12-28T10:00:00Z",
+                 "createdText": "28/12 11:00", "sizeBytes": 2048}})"));
+    EXPECT_TRUE(effects.saved);
+    EXPECT_FALSE(session.Saving());
+    EXPECT_EQ(session.LastSavedAt(), "28/12 11:00");
+    ASSERT_EQ(session.Saves().size(), 1u);
+    EXPECT_EQ(session.ManualCount(), 1u);
+}
+
+TEST(ProjectSession, SaveLimitOffersTheOldestVersion) {
+    RecordingHost host;
+    ProjectSession session(host, "Demo", 2);
+    session.Apply(ParseOrDie(R"({"type": "saves", "manualLimit": 2, "saves": [
+        {"id": "new", "kind": "manual", "createdAt": "2026-12-28T12:00:00Z"},
+        {"id": "auto", "kind": "autosave", "createdAt": "2026-12-28T13:00:00Z"},
+        {"id": "old", "kind": "manual", "createdAt": "2026-12-27T09:00:00Z"}]})"));
+    session.Save(SaveKind::Manual, "Third");
+    session.Apply(ParseOrDie(R"({"type": "save_failed", "kind": "manual", "code": "save_limit", "message": "limit"})"));
+    EXPECT_TRUE(session.SaveLimitHit());
+    EXPECT_FALSE(session.Saving());
+    ASSERT_NE(session.OldestManual(), nullptr);
+    EXPECT_EQ(session.OldestManual()->id, "old");
+    session.Save(SaveKind::Manual, session.PendingLabel(), session.OldestManual()->id);
+    EXPECT_EQ(host.sent.back().Find("replace")->AsString(), "old");
+    EXPECT_EQ(host.sent.back().Find("label")->AsString(), "Third");
+    // The answer removes the replaced save and adds the new one; the autosave slot stays single.
+    session.Apply(ParseOrDie(R"({"type": "saved", "kind": "manual", "replaced": "old",
+        "save": {"id": "third", "kind": "manual", "createdAt": "2026-12-28T14:00:00Z"}})"));
+    EXPECT_EQ(session.ManualCount(), 2u);
+    EXPECT_EQ(session.Saves().size(), 3u);
+}
+
+TEST(ProjectSession, EventsBecomeEffectsAndState) {
+    RecordingHost host;
+    ProjectSession session(host, "Demo", 5);
+    ProjectEffects effects = session.Apply(ParseOrDie(R"({"type": "files_changed", "source": "workspace",
+        "paths": ["assets/rock.obj", "shaders/a.wgsl"]})"));
+    EXPECT_EQ(effects.changedFiles.size(), 2u);
+    effects = session.Apply(ParseOrDie(R"({"type": "restored", "save": {"createdAt": "x"}})"));
+    EXPECT_TRUE(effects.reloadProject);
+    effects = session.Apply(ParseOrDie(R"({"type": "autosave_now"})"));
+    EXPECT_TRUE(effects.autosaveNow);
+    session.Apply(ParseOrDie(R"({"type": "upload", "name": "rock.obj", "loaded": 50, "total": 100, "state": "running"})"));
+    session.Apply(ParseOrDie(R"({"type": "upload", "name": "rock.obj", "loaded": 100, "total": 100, "state": "done"})"));
+    ASSERT_EQ(session.Uploads().size(), 1u);
+    EXPECT_EQ(session.Uploads()[0].state, UploadEntry::State::Done);
+    session.ClearFinishedUploads();
+    EXPECT_TRUE(session.Uploads().empty());
+    session.Apply(ParseOrDie(R"({"type": "workspace", "state": "conflict", "name": "game", "files": ["a.txt"]})"));
+    EXPECT_EQ(session.Workspace(), WorkspaceState::Conflict);
+    EXPECT_EQ(session.WorkspaceConflicts().size(), 1u);
+    session.ResolveWorkspace(true);
+    EXPECT_EQ(host.sent.back().Find("use")->AsString(), "folder");
+    // Dirty is reported only on changes.
+    session.SetDirty(true);
+    session.SetDirty(true);
+    session.SetDirty(false);
+    usize dirtyMessages = 0;
+    for (const JsonValue& request : host.sent) {
+        dirtyMessages += request.Find("type")->AsString() == "dirty" ? 1 : 0;
+    }
+    EXPECT_EQ(dirtyMessages, 2u);
 }
 
 } // namespace

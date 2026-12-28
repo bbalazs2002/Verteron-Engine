@@ -1,6 +1,8 @@
 #include "app/EditorApp.h"
 
 #include <algorithm>
+#include <filesystem>
+#include <system_error>
 #include <type_traits>
 #include <variant>
 
@@ -16,6 +18,7 @@
 #include "platform/PlatformServices.h"
 #include "scene/Animation.h"
 #include "scene/SceneComponents.h"
+#include "scene/SceneSerializer.h"
 
 #if VT_PLATFORM_WEB
 #include <emscripten/emscripten.h>
@@ -44,10 +47,27 @@ void ShowPageError(const std::string&) {}
 void vt_editor_ready() {}
 #endif
 
+EditorApp* g_editorApp = nullptr; // for the page's autosave call
+
 } // namespace
 
-EditorApp::EditorApp() = default;
-EditorApp::~EditorApp() = default;
+EditorApp::EditorApp() {
+    g_editorApp = this;
+}
+
+EditorApp::~EditorApp() {
+    if (g_editorApp == this) {
+        g_editorApp = nullptr;
+    }
+}
+
+bool EditorApp::AutosaveNow() {
+    if (!m_project || m_project->Saving() || !ProjectDirty() || m_context->Mode() != EditorMode::Edit) {
+        return false;
+    }
+    SaveProject(SaveKind::Autosave, {}, {});
+    return m_project->Saving();
+}
 
 bool EditorApp::Init(u32 width, u32 height) {
     m_log = std::make_shared<LogBuffer>();
@@ -91,7 +111,7 @@ bool EditorApp::CreateEditor() {
     m_context = std::make_unique<EditorContext>(*m_world, m_catalog);
     m_context->SetViewport(m_viewport.get());
     m_context->AddSystem([](World& world, f32 delta) { UpdateSpin(world, delta); });
-    LoadDemoScene();
+    const std::optional<BridgeInfo> bridge = WebProjectHost::Query();
 
     // ImGui: context, theme, fonts, platform glue, WebGPU renderer.
     IMGUI_CHECKVERSION();
@@ -116,9 +136,20 @@ bool EditorApp::CreateEditor() {
     RegisterBuiltinPanels(m_panels, m_log);
     m_shell = std::make_unique<EditorShell>(*m_context, m_panels);
     m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }});
+    if (bridge) {
+        OpenProject(*bridge);
+    } else {
+        LoadDemoScene();
+    }
     m_shell->LoadLayout();
     CreateBrandTexture();
-    if (platform::QueryParameter("selftest") == "1") {
+    if (const std::string check = platform::QueryParameter("selftest"); check == "project-save" || check == "project-load") {
+        m_projectCheck = check == "project-save" ? ProjectCheck::Save : ProjectCheck::Load;
+        if (!m_project) {
+            VT_LOG_ERROR("editor selftest: {} needs the editor page of a project", check);
+            m_projectCheck = ProjectCheck::None;
+        }
+    } else if (check == "1") {
         m_selfTest = std::make_unique<EditorSelfTest>();
         VT_LOG_INFO("editor selftest: starting");
     }
@@ -158,6 +189,178 @@ void EditorApp::LoadDemoScene() {
     m_context->ReplaceScene([this](World& world) { m_demo.BuildEntities(world, m_catalog); });
     m_context->SetStatus("Demo scene loaded");
     RequestRedraw();
+}
+
+// ---- Server project --------------------------------------------------------------------------------------
+
+void EditorApp::OpenProject(const BridgeInfo& info) {
+    m_project = std::make_unique<ProjectSession>(m_projectHost, info.projectName, info.manualLimit);
+    m_autosaveSeconds = std::max(30u, info.autosaveSeconds);
+    m_projectAssets = std::make_unique<ProjectAssets>(*m_resources, m_gpu.Device(), *m_uploader, m_catalog, kProjectRoot);
+    m_context->SetProject(m_project.get());
+    m_context->SetProjectRoot(kProjectRoot);
+    ProjectUiActions actions;
+    actions.save = [this](SaveKind kind, std::string label, std::string replaceId) {
+        SaveProject(kind, std::move(label), std::move(replaceId));
+    };
+    actions.dirty = [this] { return ProjectDirty(); };
+    m_projectUi = std::make_unique<ProjectUi>(*m_context, *m_project, std::move(actions));
+    m_shell->SetProjectUi(m_projectUi.get());
+    VT_LOG_INFO("project: {}", info.projectName);
+    LoadProject();
+}
+
+void EditorApp::LoadProject() {
+    const ProjectAssetsResult assets = m_projectAssets->LoadAll(*m_world);
+    (void)assets;
+    if (!LoadProjectScene()) {
+        // A new project starts from the demo scene; the first save writes it into the project.
+        LoadDemoScene();
+        m_context->SetStatus("New project: starter scene loaded");
+        m_savedRevision = ~0ull; // unsaved until the first save
+    } else {
+        MarkProjectSaved();
+    }
+    m_context->ProjectFilesChanged();
+    m_nextAutosave = m_now + m_autosaveSeconds;
+}
+
+bool EditorApp::LoadProjectScene() {
+    NativeFileReader files;
+    const std::string path = std::string(kProjectRoot) + "/" + kProjectScene;
+    const std::optional<std::string> text = files.ReadText(path);
+    if (!text) {
+        return false;
+    }
+    JsonValue json;
+    std::string error;
+    if (!ParseJson(*text, json, error)) {
+        VT_LOG_ERROR("project: {}: {}", kProjectScene, error);
+        return false;
+    }
+    SceneLoadResult loaded;
+    m_context->ReplaceScene([&](World& world) { loaded = LoadScene(world, json, m_catalog); });
+    if (!loaded.ok) {
+        VT_LOG_ERROR("project: {}: {}", kProjectScene, loaded.error);
+        return false;
+    }
+    for (const std::string& warning : loaded.warnings) {
+        VT_LOG_WARN("project: {}: {}", kProjectScene, warning);
+    }
+    VT_LOG_INFO("project: scene loaded ({} entities)", loaded.entities.size());
+    m_context->SetStatus("Project loaded");
+    RequestRedraw();
+    return true;
+}
+
+bool EditorApp::ProjectDirty() const {
+    return m_context->Undo().Revision() != m_savedRevision || m_fileChanges != m_fileChangesSaved;
+}
+
+void EditorApp::MarkProjectSaved() {
+    m_savedRevision = m_context->Undo().Revision();
+    m_fileChangesSaved = m_fileChanges;
+}
+
+void EditorApp::SaveProject(SaveKind kind, std::string label, std::string replaceId) {
+    if (!m_project || m_project->Saving()) {
+        return;
+    }
+    if (m_context->Mode() != EditorMode::Edit) {
+        if (kind == SaveKind::Manual) {
+            m_context->SetStatus("Stop Play mode to save");
+        }
+        return; // saving the play state would store the simulation, not the edited scene
+    }
+    namespace fs = std::filesystem;
+    const std::string path = std::string(kProjectRoot) + "/" + kProjectScene;
+    std::error_code error;
+    fs::create_directories(fs::path(path).parent_path(), error);
+    JsonWriteOptions options;
+    options.indent = 2;
+    NativeFileWriter writer;
+    if (!writer.WriteText(path, WriteJson(SaveScene(*m_world, m_catalog), options))) {
+        VT_LOG_ERROR("project: cannot write {}", path);
+        m_context->SetStatus("Save failed: the scene could not be written");
+        return;
+    }
+    m_savingRevision = m_context->Undo().Revision();
+    m_fileChangesSaving = m_fileChanges;
+    m_project->FilesWritten({kProjectScene});
+    m_project->Save(kind, std::move(label), std::move(replaceId));
+    m_nextAutosave = m_now + m_autosaveSeconds;
+    m_context->ProjectFilesChanged();
+    RequestRedraw();
+}
+
+void EditorApp::ApplyChangedFiles(const std::vector<std::string>& paths) {
+    ++m_fileChanges;
+    m_context->ProjectFilesChanged();
+    bool sceneChanged = false;
+    for (const std::string& path : paths) {
+        sceneChanged = sceneChanged || path == kProjectScene;
+    }
+    const ProjectAssetsResult assets = m_projectAssets->Update(*m_world, paths);
+    if (assets.remapped) {
+        // Undo entries hold the old GPU ids of the replaced model.
+        m_context->Undo().Clear();
+        m_context->SetStatus("Model reloaded (undo history cleared)");
+    } else if (!assets.loaded.empty()) {
+        m_context->SetStatus("Imported " + assets.loaded.front() + (assets.loaded.size() > 1 ? " and more" : ""));
+    }
+    if (sceneChanged) {
+        if (m_context->Undo().Revision() == m_savedRevision) {
+            LoadProjectScene(); // edited outside (folder or code editor) and nothing to lose here
+            MarkProjectSaved();
+            ++m_fileChanges; // still differs from the server's save
+        } else {
+            VT_LOG_WARN("project: {} changed outside the editor while the scene has unsaved edits; saving keeps the "
+                        "editor's version", kProjectScene);
+        }
+    }
+}
+
+void EditorApp::ProcessProjectEvents() {
+    if (!m_project) {
+        return;
+    }
+    const std::vector<JsonValue> events = m_projectHost.TakeEvents();
+    for (const JsonValue& event : events) {
+        const ProjectEffects effects = m_project->Apply(event);
+        if (effects.saved) {
+            if (m_projectCheck == ProjectCheck::Saving) {
+                VT_LOG_INFO("editor selftest: project saved ({} entities)", m_world->EntityCount());
+                m_projectCheck = ProjectCheck::None;
+            }
+            m_savedRevision = m_savingRevision;
+            m_fileChangesSaved = m_fileChangesSaving;
+            m_context->SetStatus(m_project->LastSavedKind() == SaveKind::Manual ? "Saved" : "Autosaved");
+        }
+        if (effects.reloadProject) {
+            m_projectAssets->ReleaseAll();
+            m_context->Undo().Clear();
+            LoadProject();
+            m_context->SetStatus("Save restored");
+        }
+        if (!effects.changedFiles.empty()) {
+            ApplyChangedFiles(effects.changedFiles);
+        }
+        if (effects.autosaveNow && ProjectDirty()) {
+            SaveProject(SaveKind::Autosave, {}, {});
+        }
+    }
+    if (!events.empty()) {
+        RequestRedraw();
+        KeepRedrawing();
+    }
+    // Autosave: every few minutes while there are changes (not in Play mode).
+    if (m_now >= m_nextAutosave) {
+        m_nextAutosave = m_now + m_autosaveSeconds;
+        if (ProjectDirty() && !m_project->Saving() && m_context->Mode() == EditorMode::Edit) {
+            SaveProject(SaveKind::Autosave, {}, {});
+        }
+    }
+    m_project->SetDirty(ProjectDirty());
 }
 
 void EditorApp::NewScene() {
@@ -212,9 +415,12 @@ bool EditorApp::Frame(const FrameInfo& frame) {
         return false;
     }
 
+    // Project events and autosave run even when no frame is drawn.
+    m_now = frame.timeSeconds;
+    ProcessProjectEvents();
+
     // Lazy redraw: build a frame only when something may have changed.
     const bool continuous = m_shell->WantsContinuousRedraw() || m_viewport->Busy() || m_selfTest != nullptr;
-    m_now = frame.timeSeconds;
     if (!continuous && m_redrawFrames == 0 && m_now >= m_redrawUntil) {
         m_resources->CollectGarbage();
         return true;
@@ -286,6 +492,23 @@ bool EditorApp::Frame(const FrameInfo& frame) {
                     m_panels.Entries().size(), m_renderer->RenderableCount());
         vt_editor_ready();
     }
+    if (m_loggedReady && m_projectCheck == ProjectCheck::Save) {
+        // An undoable edit, then a manual save through the whole chain (scene file, bridge, server).
+        m_context->CreateEmpty("Persisted check", kNullEntity, glm::vec3(1.0f, 2.0f, 3.0f));
+        SaveProject(SaveKind::Manual, "selftest", {});
+        m_projectCheck = ProjectCheck::Saving;
+    } else if (m_loggedReady && m_projectCheck == ProjectCheck::Load) {
+        bool found = false;
+        m_world->Select<const Name, const LocalTransform>().Each([&](const Name& name, const LocalTransform& transform) {
+            found = found || (name.value.View() == "Persisted check" && transform.position == glm::vec3(1.0f, 2.0f, 3.0f));
+        });
+        if (found && !ProjectDirty()) {
+            VT_LOG_INFO("editor selftest: project restored ({} entities)", m_world->EntityCount());
+        } else {
+            VT_LOG_ERROR("editor selftest: the saved entity is missing after reload (found {}, dirty {})", found, ProjectDirty());
+        }
+        m_projectCheck = ProjectCheck::None;
+    }
     return true;
 }
 
@@ -316,6 +539,12 @@ void EditorApp::Shutdown() {
         m_imguiReady = false;
     }
     m_selfTest.reset();
+    m_projectUi.reset();
+    if (m_projectAssets) {
+        m_projectAssets->ReleaseAll();
+        m_projectAssets.reset();
+    }
+    m_project.reset();
     m_context.reset();
     m_viewport.reset();
     m_brandView = nullptr;
@@ -339,3 +568,10 @@ void EditorApp::Shutdown() {
 }
 
 } // namespace vt::editor
+
+#if VT_PLATFORM_WEB
+// Called by the project bridge (server/client/editor/bridge.ts) on visibilitychange/beforeunload.
+extern "C" EMSCRIPTEN_KEEPALIVE int vt_editor_autosave_now() {
+    return vt::editor::g_editorApp != nullptr && vt::editor::g_editorApp->AutosaveNow() ? 1 : 0;
+}
+#endif

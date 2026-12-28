@@ -1,0 +1,397 @@
+#include "core/ProjectUi.h"
+
+#include <cstdio>
+
+#include <imgui.h>
+
+#include "core/EditorTheme.h"
+
+namespace vt::editor {
+
+namespace {
+
+std::string SizeText(u64 bytes) {
+    char text[32];
+    if (bytes < 1024 * 1024) {
+        std::snprintf(text, sizeof(text), "%.1f KB", static_cast<double>(bytes) / 1024.0);
+    } else {
+        std::snprintf(text, sizeof(text), "%.1f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
+    }
+    return text;
+}
+
+const char* KindText(const std::string& kind) {
+    if (kind == "autosave") return "Autosave";
+    if (kind == "system") return "System";
+    return "Version";
+}
+
+// A modal's standard size and position: centred on the main viewport.
+void CenterNextModal(f32 width) {
+    const f32 s = EditorTheme::Scale();
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(width * s, 0.0f), ImGuiCond_Appearing);
+}
+
+} // namespace
+
+ProjectUi::ProjectUi(EditorContext& context, ProjectSession& session, ProjectUiActions actions)
+    : m_context(context), m_session(session), m_actions(std::move(actions)) {}
+
+void ProjectUi::OpenSaves() {
+    m_openSaves = true;
+    m_session.RefreshSaves();
+}
+
+void ProjectUi::HandleShortcuts() {
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, ImGuiInputFlags_RouteGlobal)) {
+        m_actions.save(SaveKind::Manual, {}, {});
+    }
+}
+
+void ProjectUi::DrawFileMenuItems() {
+    const bool editing = m_context.Mode() == EditorMode::Edit;
+    const bool saving = m_session.Saving();
+    if (ImGui::MenuItem("Save", "Ctrl+S", false, editing && !saving)) {
+        m_actions.save(SaveKind::Manual, {}, {});
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) && !editing) {
+        ImGui::SetTooltip("Stop Play mode to save.");
+    }
+    if (ImGui::MenuItem("Save version...", nullptr, false, editing && !saving)) {
+        m_label[0] = '\0';
+        m_openSaveVersion = true;
+    }
+    if (ImGui::MenuItem("Saves...")) {
+        OpenSaves();
+    }
+    ImGui::Separator();
+    if (ImGui::MenuItem("Import files...")) {
+        m_session.ImportFiles();
+    }
+    switch (m_session.Workspace()) {
+    case WorkspaceState::Connected:
+        if (ImGui::MenuItem("Disconnect local folder")) {
+            m_session.DisconnectWorkspace();
+        }
+        break;
+    case WorkspaceState::NeedsPermission:
+        if (ImGui::MenuItem("Reconnect local folder")) {
+            m_session.ReconnectWorkspace();
+        }
+        break;
+    case WorkspaceState::Unsupported:
+        ImGui::MenuItem("Open local folder...", nullptr, false, false);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("Needs the File System Access API (Chrome, Edge or another Chromium browser).");
+        }
+        break;
+    default:
+        if (ImGui::MenuItem("Open local folder...")) {
+            m_openWorkspace = true;
+        }
+        break;
+    }
+    if (ImGui::MenuItem("Export project (.zip)")) {
+        m_session.ExportZip();
+    }
+    ImGui::Separator();
+    if (ImGui::MenuItem("Back to projects")) {
+        if (m_actions.dirty && m_actions.dirty()) {
+            m_openLeave = true;
+        } else {
+            m_session.LeaveToProjects();
+        }
+    }
+}
+
+void ProjectUi::DrawPopups() {
+    DrawSaveVersionPopup();
+    DrawSavesPopup();
+    DrawSaveLimitPopup();
+    DrawWorkspacePopups();
+    DrawConfirmPopups();
+}
+
+void ProjectUi::DrawSaveVersionPopup() {
+    if (m_openSaveVersion) {
+        ImGui::OpenPopup("Save version");
+        m_openSaveVersion = false;
+    }
+    CenterNextModal(420.0f);
+    if (ImGui::BeginPopupModal("Save version", nullptr, ImGuiWindowFlags_NoResize)) {
+        ImGui::TextWrapped("A version is a named snapshot of the whole project. %u of %u versions are used.",
+                           m_session.ManualCount(), m_session.ManualLimit());
+        ImGui::Spacing();
+        if (ImGui::IsWindowAppearing()) {
+            ImGui::SetKeyboardFocusHere();
+        }
+        ImGui::SetNextItemWidth(-1.0f);
+        const bool enter = ImGui::InputTextWithHint("##label", "Name (optional), e.g. Before lighting pass", m_label,
+                                                    sizeof(m_label), ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::Spacing();
+        if (EditorTheme::PrimaryButton("Save") || enter) {
+            m_actions.save(SaveKind::Manual, m_label, {});
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+}
+
+void ProjectUi::DrawSavesPopup() {
+    if (m_openSaves) {
+        ImGui::OpenPopup("Saves");
+        m_openSaves = false;
+    }
+    CenterNextModal(620.0f);
+    bool open = true;
+    if (ImGui::BeginPopupModal("Saves", &open)) {
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextMuted);
+        ImGui::TextWrapped("The autosave slot is overwritten every few minutes; versions are kept until you delete "
+                           "them (%u of %u used). Restoring replaces the editor's project with the save.",
+                           m_session.ManualCount(), m_session.ManualLimit());
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+        if (!m_session.SavesLoaded()) {
+            ImGui::TextUnformatted("Loading...");
+        } else if (m_session.Saves().empty()) {
+            ImGui::TextUnformatted("No saves yet.");
+        } else if (ImGui::BeginTable("saves", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
+            ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthFixed);
+            ImGui::TableSetupColumn("Name");
+            ImGui::TableSetupColumn("Saved", ImGuiTableColumnFlags_WidthFixed);
+            ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed);
+            ImGui::TableSetupColumn("##actions", ImGuiTableColumnFlags_WidthFixed);
+            ImGui::TableHeadersRow();
+            for (const SaveEntry& save : m_session.Saves()) {
+                ImGui::PushID(save.id.c_str());
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::PushStyleColor(ImGuiCol_Text, save.kind == "manual" ? Palette::BeamHover : Palette::TextMuted);
+                ImGui::TextUnformatted(KindText(save.kind));
+                ImGui::PopStyleColor();
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(save.label.empty() ? "-" : save.label.c_str());
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(save.createdText.c_str());
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(SizeText(save.sizeBytes).c_str());
+                ImGui::TableNextColumn();
+                if (ImGui::SmallButton("Restore")) {
+                    if (m_actions.dirty && m_actions.dirty()) {
+                        m_restoreId = save.id;
+                        m_openRestore = true;
+                    } else {
+                        m_session.Restore(save.id);
+                    }
+                    ImGui::CloseCurrentPopup();
+                }
+                if (save.kind == "manual") {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Delete")) {
+                        m_session.DeleteSave(save.id);
+                    }
+                }
+                ImGui::PopID();
+            }
+            ImGui::EndTable();
+        }
+        ImGui::Spacing();
+        if (ImGui::Button("Close")) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+}
+
+void ProjectUi::DrawSaveLimitPopup() {
+    if (m_session.SaveLimitHit()) {
+        ImGui::OpenPopup("Version limit reached");
+        m_session.ClearSaveLimitHit();
+    }
+    CenterNextModal(460.0f);
+    if (ImGui::BeginPopupModal("Version limit reached", nullptr, ImGuiWindowFlags_NoResize)) {
+        ImGui::TextWrapped("The project already has %u versions. Overwrite the oldest one, choose one to delete, or "
+                           "export the project as a .zip first.", m_session.ManualLimit());
+        ImGui::Spacing();
+        const SaveEntry* oldest = m_session.OldestManual();
+        ImGui::BeginDisabled(oldest == nullptr);
+        if (EditorTheme::PrimaryButton("Overwrite oldest") && oldest != nullptr) {
+            m_actions.save(SaveKind::Manual, m_session.PendingLabel(), oldest->id);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Choose one to delete")) {
+            ImGui::CloseCurrentPopup();
+            OpenSaves();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Export project")) {
+            m_session.ExportZip();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!m_session.SavesLoaded() && ImGui::IsPopupOpen("Version limit reached")) {
+        m_session.RefreshSaves(); // the oldest version is needed for "Overwrite oldest"
+    }
+}
+
+void ProjectUi::DrawWorkspacePopups() {
+    if (m_openWorkspace) {
+        ImGui::OpenPopup("Open local folder");
+        m_openWorkspace = false;
+    }
+    CenterNextModal(500.0f);
+    if (ImGui::BeginPopupModal("Open local folder", nullptr, ImGuiWindowFlags_NoResize)) {
+        ImGui::TextWrapped("Mirror this project to a folder on your computer and edit its files (code, shaders, "
+                           "assets) in your own IDE. Changes in the folder show up in the editor, and the editor "
+                           "writes its changes back.");
+        ImGui::Spacing();
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextMuted);
+        ImGui::TextWrapped("The browser asks which folder to share and whether the editor may change it. Pick an "
+                           "empty folder or one that holds this project. Hidden files and folders (.git) are ignored.");
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+        if (EditorTheme::PrimaryButton("Choose folder")) {
+            m_session.OpenWorkspace(); // the click's user activation lets the page open the folder picker
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    if (m_session.Workspace() == WorkspaceState::Conflict && !ImGui::IsPopupOpen("Folder differs from the project")) {
+        ImGui::OpenPopup("Folder differs from the project");
+    }
+    CenterNextModal(520.0f);
+    if (ImGui::BeginPopupModal("Folder differs from the project", nullptr, ImGuiWindowFlags_NoResize)) {
+        ImGui::TextWrapped("These files differ between the folder '%s' and the project. Which version should both "
+                           "sides keep? Files that exist on one side only are copied to the other either way.",
+                           m_session.WorkspaceName().c_str());
+        ImGui::Spacing();
+        ImGui::BeginChild("conflicts", ImVec2(0, 160.0f * EditorTheme::Scale()), ImGuiChildFlags_Borders);
+        ImGui::PushFont(EditorTheme::Fonts().mono, FontSize::Small);
+        for (const std::string& file : m_session.WorkspaceConflicts()) {
+            ImGui::TextUnformatted(file.c_str());
+        }
+        ImGui::PopFont();
+        ImGui::EndChild();
+        ImGui::Spacing();
+        if (EditorTheme::PrimaryButton("Use the folder's files")) {
+            m_session.ResolveWorkspace(true);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Use the project's files")) {
+            m_session.ResolveWorkspace(false);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) {
+            m_session.DisconnectWorkspace();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+}
+
+void ProjectUi::DrawConfirmPopups() {
+    if (m_openRestore) {
+        ImGui::OpenPopup("Discard changes?##restore");
+        m_openRestore = false;
+    }
+    CenterNextModal(420.0f);
+    if (ImGui::BeginPopupModal("Discard changes?##restore", nullptr, ImGuiWindowFlags_NoResize)) {
+        ImGui::TextWrapped("The project has unsaved changes. Restoring the save discards them.");
+        ImGui::Spacing();
+        if (EditorTheme::PrimaryButton("Restore")) {
+            m_session.Restore(m_restoreId);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (m_openLeave) {
+        ImGui::OpenPopup("Unsaved changes##leave");
+        m_openLeave = false;
+    }
+    CenterNextModal(420.0f);
+    if (ImGui::BeginPopupModal("Unsaved changes##leave", nullptr, ImGuiWindowFlags_NoResize)) {
+        ImGui::TextWrapped("Save the project before leaving the editor?");
+        ImGui::Spacing();
+        if (EditorTheme::PrimaryButton("Save and leave")) {
+            m_actions.save(SaveKind::Autosave, {}, {});
+            m_session.LeaveToProjects(); // the page waits for the running save before it navigates
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Leave without saving")) {
+            m_session.SetDirty(false);
+            m_session.LeaveToProjects();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+}
+
+void ProjectUi::DrawStatus() {
+    const f32 s = EditorTheme::Scale();
+    ImGui::SameLine(0.0f, 18.0f * s);
+    if (m_session.Saving()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::BeamHover);
+        ImGui::TextUnformatted(m_session.SavingKind() == SaveKind::Manual ? "Saving..." : "Autosaving...");
+        ImGui::PopStyleColor();
+    } else if (!m_session.LastError().empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::Err);
+        ImGui::TextUnformatted("Save failed");
+        ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", m_session.LastError().c_str());
+        }
+    } else if (m_actions.dirty && m_actions.dirty()) {
+        ImGui::TextUnformatted("Unsaved changes");
+    } else if (!m_session.LastSavedAt().empty()) {
+        ImGui::Text("Saved %s", m_session.LastSavedAt().c_str());
+    }
+    for (const UploadEntry& upload : m_session.Uploads()) {
+        if (upload.state != UploadEntry::State::Running) {
+            continue;
+        }
+        ImGui::SameLine(0.0f, 18.0f * s);
+        const int percent = upload.total > 0 ? static_cast<int>(upload.loaded * 100 / upload.total) : 0;
+        ImGui::Text("Uploading %s %d%%", upload.name.c_str(), percent);
+        break; // one at a time in the bar
+    }
+    if (m_session.Workspace() == WorkspaceState::Connected) {
+        ImGui::SameLine(0.0f, 18.0f * s);
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::AccentSky);
+        ImGui::Text("Folder: %s", m_session.WorkspaceName().c_str());
+        ImGui::PopStyleColor();
+    } else if (m_session.Workspace() == WorkspaceState::NeedsPermission) {
+        ImGui::SameLine(0.0f, 18.0f * s);
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::Warn);
+        ImGui::Text("Folder '%s' disconnected (File > Reconnect)", m_session.WorkspaceName().c_str());
+        ImGui::PopStyleColor();
+    }
+}
+
+} // namespace vt::editor

@@ -15,6 +15,7 @@
 #include "core/EditorEvents.h"
 #include "core/EditorTypes.h"
 #include "core/EntityCommands.h"
+#include "core/ProjectSession.h"
 #include "core/Selection.h"
 #include "core/UndoStack.h"
 #include "core/ViewportServices.h"
@@ -101,6 +102,15 @@ public:
     // ---- Services from the application (may be null in tests) ----
     IViewportRenderer* Viewport() { return m_viewport; }
     void SetViewport(IViewportRenderer* viewport) { m_viewport = viewport; }
+    // The server project (null when the editor runs on its own).
+    ProjectSession* Project() { return m_project; }
+    void SetProject(ProjectSession* project) { m_project = project; }
+    // Root of the project's working copy in the file system (empty without a project) and a counter that
+    // changes whenever its files change (panels re-list them).
+    const std::string& ProjectRoot() const { return m_projectRoot; }
+    void SetProjectRoot(std::string root) { m_projectRoot = std::move(root); ++m_projectFilesRevision; }
+    u64 ProjectFilesRevision() const { return m_projectFilesRevision; }
+    void ProjectFilesChanged() { ++m_projectFilesRevision; }
 
     // A status message shown in the status bar for a few seconds.
     void SetStatus(std::string message) { m_status = std::move(message); m_statusAge = 0.0f; }
@@ -133,6 +143,9 @@ private:
     bool m_showGrid = true;
     bool m_showLightIcons = true;
     IViewportRenderer* m_viewport = nullptr;
+    ProjectSession* m_project = nullptr;
+    std::string m_projectRoot;
+    u64 m_projectFilesRevision = 0;
     std::string m_status;
     f32 m_statusAge = 0.0f;
 };

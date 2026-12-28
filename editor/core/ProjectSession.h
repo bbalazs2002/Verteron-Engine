@@ -1,0 +1,142 @@
+#pragma once
+
+// The editor's side of a server project (Architecture 12.2–12.5). The project's files live in the working
+// copy (/project in the Emscripten file system), which the page's bridge (server/client/editor) fills from
+// the latest save and uploads on save. This class speaks the bridge protocol: requests go out as JSON
+// through IProjectHost, events come back through Apply(). It holds only state (saves, uploads, workspace);
+// the application does the scene work the events ask for (ProjectEffects).
+//
+// Requests: save {kind, label, replace?}, list_saves, restore {id}, delete_save {id}, export_zip,
+// import_files, workspace_open, workspace_reconnect, workspace_disconnect, workspace_resolve {use},
+// open_code {path}, files_written {paths}, dirty {value}, leave.
+// Events: saved, save_failed, saves, restored, upload, files_changed, workspace, autosave_now, message.
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "core/Base.h"
+#include "core/serialization/Json.h"
+
+namespace vt::editor {
+
+class IProjectHost {
+public:
+    virtual ~IProjectHost() = default;
+    virtual void Send(const JsonValue& request) = 0;
+};
+
+enum class SaveKind : u8 { Autosave, Manual };
+
+struct SaveEntry {
+    std::string id;
+    std::string kind; // "autosave", "manual", "system"
+    std::string label;
+    std::string createdAt;   // ISO 8601 UTC (sorts chronologically)
+    std::string createdText; // local time for display (formatted by the page)
+    u64 sizeBytes = 0;
+};
+
+struct UploadEntry {
+    enum class State : u8 { Running, Done, Failed };
+    std::string name;
+    u64 loaded = 0;
+    u64 total = 0;
+    State state = State::Running;
+    std::string error;
+};
+
+enum class WorkspaceState : u8 {
+    None,            // no local folder
+    Connected,       // files are mirrored both ways
+    NeedsPermission, // a folder was used before; the browser needs a click to grant access again
+    Conflict,        // the folder and the project differ: the user picks a side
+    Unsupported,     // no File System Access API (non-Chromium browser)
+};
+
+// What the application has to do after an event.
+struct ProjectEffects {
+    bool reloadProject = false;            // the working copy was replaced (restore): reload assets and scene
+    std::vector<std::string> changedFiles; // project paths changed outside the scene file
+    bool autosaveNow = false;              // the page is being hidden or closed
+    bool saved = false;                    // a save finished (see LastSavedKind)
+};
+
+class ProjectSession {
+public:
+    ProjectSession(IProjectHost& host, std::string projectName, u32 manualLimit);
+    VT_NON_COPYABLE(ProjectSession);
+
+    const std::string& Name() const { return m_name; }
+
+    // ---- Requests ----
+    // Uploads the working copy as a save (the application writes the scene file first). `replaceId` deletes
+    // that manual save first (the "overwrite oldest" answer to the save limit).
+    void Save(SaveKind kind, std::string label = {}, std::string replaceId = {});
+    void RefreshSaves();
+    void Restore(const std::string& saveId);
+    void DeleteSave(const std::string& saveId);
+    void ExportZip();
+    void ImportFiles();
+    void OpenWorkspace();
+    void ReconnectWorkspace();
+    void DisconnectWorkspace();
+    void ResolveWorkspace(bool useFolder);
+    void OpenCode(const std::string& path);
+    void FilesWritten(const std::vector<std::string>& paths);
+    void SetDirty(bool dirty); // sent only when it changes (the page warns before closing with changes)
+    void LeaveToProjects();
+
+    // ---- Events ----
+    ProjectEffects Apply(const JsonValue& event);
+
+    // ---- State ----
+    bool Saving() const { return m_saving.has_value(); }
+    std::optional<SaveKind> SavingKind() const { return m_saving; }
+    SaveKind LastSavedKind() const { return m_lastSavedKind; }
+    const std::string& LastSavedAt() const { return m_lastSavedAt; } // display time of the last save, empty if none
+    const std::string& LastError() const { return m_lastError; }
+    // Set when a manual save hit the limit; the UI shows the choice dialog and clears it.
+    bool SaveLimitHit() const { return m_saveLimitHit; }
+    void ClearSaveLimitHit() { m_saveLimitHit = false; }
+    const std::string& PendingLabel() const { return m_pendingLabel; }
+    const std::vector<SaveEntry>& Saves() const { return m_saves; }
+    bool SavesLoaded() const { return m_savesLoaded; }
+    u32 ManualLimit() const { return m_manualLimit; }
+    u32 ManualCount() const;
+    // The oldest manual save (the one "overwrite oldest" replaces), if any.
+    const SaveEntry* OldestManual() const;
+    const std::vector<UploadEntry>& Uploads() const { return m_uploads; }
+    void ClearFinishedUploads();
+    WorkspaceState Workspace() const { return m_workspace; }
+    const std::string& WorkspaceName() const { return m_workspaceName; }
+    const std::vector<std::string>& WorkspaceConflicts() const { return m_conflicts; }
+    bool Dirty() const { return m_dirty; }
+
+private:
+    void Send(JsonValue request);
+    static SaveEntry ParseSave(const JsonValue& json);
+
+    IProjectHost& m_host;
+    std::string m_name;
+    u32 m_manualLimit;
+    std::optional<SaveKind> m_saving;
+    SaveKind m_lastSavedKind = SaveKind::Autosave;
+    std::string m_lastSavedAt;
+    std::string m_lastError;
+    std::string m_pendingLabel;
+    bool m_saveLimitHit = false;
+    std::vector<SaveEntry> m_saves;
+    bool m_savesLoaded = false;
+    std::vector<UploadEntry> m_uploads;
+    WorkspaceState m_workspace = WorkspaceState::None;
+    std::string m_workspaceName;
+    std::vector<std::string> m_conflicts;
+    bool m_dirty = false;
+};
+
+// The working copy's root in the file system and the scene file inside it.
+inline constexpr const char* kProjectRoot = "/project";
+inline constexpr const char* kProjectScene = "scenes/main.vtscene";
+
+} // namespace vt::editor

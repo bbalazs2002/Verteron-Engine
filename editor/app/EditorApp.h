@@ -9,13 +9,17 @@
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "app/ProjectAssets.h"
 #include "app/ViewportRenderer.h"
+#include "app/WebProjectHost.h"
 #include "asset/AssetCatalog.h"
 #include "core/EditorContext.h"
 #include "core/EditorShell.h"
 #include "core/ImGuiPlatform.h"
 #include "core/LogCapture.h"
 #include "core/PanelRegistry.h"
+#include "core/ProjectSession.h"
+#include "core/ProjectUi.h"
 #include "demo/DemoScene.h"
 #include "ecs/ComponentRegistry.h"
 #include "ecs/World.h"
@@ -51,6 +55,24 @@ private:
     void CreateBrandTexture();
     void LoadDemoScene();
     void NewScene();
+
+    // ---- Server project (Architecture 12.2-12.5) ----
+    void OpenProject(const BridgeInfo& info);
+    // Loads the project's models and its scene (the demo scene for a new project).
+    void LoadProject();
+    bool LoadProjectScene();
+    void ProcessProjectEvents();
+    void SaveProject(SaveKind kind, std::string label, std::string replaceId);
+    void ApplyChangedFiles(const std::vector<std::string>& paths);
+    bool ProjectDirty() const;
+    void MarkProjectSaved();
+
+public:
+    // Starts an autosave now if there are changes (the page calls it when the tab is hidden or closed, when
+    // no frames run). Returns true if a save started.
+    bool AutosaveNow();
+
+private:
     void RequestRedraw(u32 frames = 3) { m_redrawFrames = std::max(m_redrawFrames, frames); }
     // After input the UI keeps redrawing for a short while: ImGui animates with time (modal background
     // fade, tooltip delay, blinking), which would otherwise stall until the next input.
@@ -80,6 +102,20 @@ private:
     std::unique_ptr<EditorShell> m_shell;
     ImGuiPlatform m_platform;
     std::unique_ptr<EditorSelfTest> m_selfTest;
+    WebProjectHost m_projectHost;
+    std::unique_ptr<ProjectSession> m_project;
+    std::unique_ptr<ProjectUi> m_projectUi;
+    std::unique_ptr<ProjectAssets> m_projectAssets;
+    u64 m_savedRevision = 0;      // undo revision at the last save (or load)
+    u64 m_savingRevision = 0;     // undo revision the running save captured
+    u64 m_fileChanges = 0;        // working-copy changes outside the scene (uploads, folder, code editor)
+    u64 m_fileChangesSaved = 0;
+    u64 m_fileChangesSaving = 0;
+    f64 m_nextAutosave = 0.0;
+    u32 m_autosaveSeconds = 120;
+    // CI check of the save/load chain (?selftest=project-save, then ?selftest=project-load in a new page).
+    enum class ProjectCheck : u8 { None, Save, Saving, Load };
+    ProjectCheck m_projectCheck = ProjectCheck::None;
     wgpu::Texture m_brandTexture;
     wgpu::TextureView m_brandView;
 

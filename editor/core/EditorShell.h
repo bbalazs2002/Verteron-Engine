@@ -11,6 +11,7 @@
 
 #include "core/EditorContext.h"
 #include "core/PanelRegistry.h"
+#include "core/ProjectUi.h"
 
 namespace vt::editor {
 
@@ -27,6 +28,8 @@ public:
 
     void SetActions(EditorActions actions) { m_actions = std::move(actions); }
     void SetBrandTexture(ImTextureID texture) { m_brand = texture; }
+    // The project UI (saves, local folder), when the editor runs inside a server project.
+    void SetProjectUi(ProjectUi* ui) { m_projectUi = ui; }
     void SetDeviceStatus(std::string status, bool ok) {
         m_deviceStatus = std::move(status);
         m_deviceOk = ok;
@@ -61,6 +64,7 @@ private:
     EditorContext& m_context;
     PanelRegistry& m_panels;
     EditorActions m_actions;
+    ProjectUi* m_projectUi = nullptr;
     ImTextureID m_brand{};
     ImVec2 m_normalFramePadding{4.0f, 3.0f};
     std::string m_deviceStatus = "Starting";
