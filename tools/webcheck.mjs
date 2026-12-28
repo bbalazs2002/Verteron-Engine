@@ -4,7 +4,7 @@
 // GPU or a display (CI, servers).
 //
 // Usage: node tools/webcheck.mjs --chrome <path> --url <url> [--wait-for <text>[||<text>...]] [--timeout 20000]
-//                                [--screenshot out.png] [--settle 1500] [--size 800x500]
+//                                [--screenshot out.png] [--settle 1500] [--size 800x500] [--cookie name=value]
 // Exit code: 0 if the wait-for text appeared and no uncaught exception or console error (console.error or
 // an engine "[error]" log line) occurred, 1 otherwise.
 
@@ -78,6 +78,11 @@ const { result: { sessionId } } = await send('Target.attachToTarget', { targetId
 await send('Runtime.enable', {}, sessionId);
 await send('Page.enable', {}, sessionId);
 await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
+if (args.cookie) {
+  // A signed-in session for pages behind a login (the app service's editor page).
+  const split = args.cookie.indexOf('=');
+  await send('Network.setCookie', { name: args.cookie.slice(0, split), value: args.cookie.slice(split + 1), url: args.url }, sessionId);
+}
 
 // Every `||`-separated text must appear (in any order).
 const pendingTexts = new Set(args.waitFor ? args.waitFor.split('||') : []);

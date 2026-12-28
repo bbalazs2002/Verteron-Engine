@@ -1,0 +1,23 @@
+# Run by the Installer (https://github.com/bbalazs2002/Installer): it sets APP_VERSION, PORT and
+# DB_NETWORK in shared/compose.env and links .env.production next to this file. No build here: the image
+# comes with the release.
+services:
+  app:
+    image: verteron:${APP_VERSION}
+    env_file: .env.production
+    environment:
+      PORT: "${PORT}"
+      VERTERON_VERSION: "${APP_VERSION}"
+    ports:
+      - "127.0.0.1:${PORT}:${PORT}"
+    volumes:
+      - blobs:/data/blobs
+    networks: [db]
+    restart: unless-stopped
+    stop_grace_period: 20s
+volumes:
+  blobs:
+networks:
+  db:
+    external: true
+    name: "${DB_NETWORK}"

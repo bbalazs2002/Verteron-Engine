@@ -38,6 +38,39 @@ jobs:
       - name: Test
         run: ctest --preset native-asan
 
+  server:
+    name: Server (Node.js, PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: verteron_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Type check (browser code)
+        run: npx tsc -p client/tsconfig.json
+      - name: Build
+        run: npm run build
+      - name: Test (memory and PostgreSQL stores)
+        run: npm test
+        env:
+          VERTERON_TEST_DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/verteron_test
+
   web:
     name: Web (Emscripten, WebGPU)
     runs-on: ubuntu-22.04
@@ -89,6 +122,29 @@ jobs:
           # A clean start for the screenshot (default layout, demo scene).
           node tools/webcheck.mjs --chrome "$CHROME" --url http://127.0.0.1:8081/ \
             --wait-for "editor: ready" --screenshot editor.png --timeout 180000 --settle 5000 --size 1600x900
+      - name: Project check (app service + editor - save, reload, restore)
+        run: |
+          CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
+          (cd server && npm ci --no-audit --no-fund && npm run build)
+          mkdir -p "$RUNNER_TEMP/blobs"
+          VERTERON_EDITOR_DIR="$PWD/build/web-release/editor" VERTERON_BLOB_DIR="$RUNNER_TEMP/blobs" \
+            VERTERON_COOKIE_SECURE=false HOST=127.0.0.1 PORT=8082 node server/dist/src/main.js > server.log 2>&1 &
+          sleep 2
+          eval "$(node server/scripts/e2e-session.mjs http://127.0.0.1:8082)"
+          # An edit and a manual save through the bridge, then a new page that must load it back.
+          node tools/webcheck.mjs --chrome "$CHROME" --url "$EDITOR_URL?selftest=project-save" --cookie "$COOKIE" \
+            --wait-for "editor selftest: project saved" --timeout 180000 --settle 1000 --size 1600x900
+          node tools/webcheck.mjs --chrome "$CHROME" --url "$EDITOR_URL?selftest=project-load" --cookie "$COOKIE" \
+            --wait-for "editor selftest: project restored" --screenshot editor-project.png --timeout 180000 \
+            --settle 3000 --size 1600x900
+      - name: Docker image (build, start, health check)
+        run: |
+          docker build -f server/Dockerfile -t verteron:ci --build-arg VERSION=0.0.0-ci .
+          docker run -d --name verteron-ci -p 127.0.0.1:8083:2580 verteron:ci
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8083/healthz > /dev/null && break; sleep 1; done
+          curl -fs http://127.0.0.1:8083/healthz | grep '"version":"0.0.0-ci"'
+          curl -fs -o /dev/null http://127.0.0.1:8083/editor-app/index.wasm
+          docker logs verteron-ci
       - name: Upload runtime and screenshot
         if: always()
         uses: actions/upload-artifact@v7
@@ -107,3 +163,4 @@ jobs:
             build/web-release/editor/index.*
             build/web-release/editor/brand/
             editor*.png
+            server.log

@@ -45,6 +45,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M0 — skeleton (CMake, CI, platform, WebGPU, main loop, triangle) | done (verified in Chromium and Firefox) |
 | M1 — core (memory, jobs, ECS, reflection, CommandQueue, assets OBJ/MTL, module loader prototype) | done |
 | M2 — GPU scene and renderer | done (2026-12-28, verified by the CI render check) |
+| M3 — Editor | done (2026-12-28, CI self-test) |
+| M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
 
 ### M1 checklist
 
@@ -215,6 +217,32 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - [x] Web editor `build/web-release/editor` with loading screen; CI runs the scripted self-test
       (`?selftest=1`, includes GPU picking) and uploads `editor.png` (artifact `verteron-editor-web`)
 
+### M4 checklist — Server and persistence
+
+- [x] Engine: `SceneSerializer` (JSON `verteron.scene` v1, reflection-driven, file-local entity ids,
+      asset refs by stable catalog names through `AssetNameResolver`); `AssetCatalog` implements it.
+      Platform: keys and paste go to HTML text fields (Monaco, dialogs) instead of the canvas.
+- [x] Editor: `ProjectSession` (requests/events of the bridge, save list, uploads, workspace state),
+      `ProjectUi` (File menu, Ctrl+S, Save version, Saves, version limit dialog, local folder dialogs,
+      leave/discard prompts, status bar), Content Browser "Files", `ProjectAssets` (OBJ import from
+      `/project/assets`, rename-safe remapping on reimport), `WebProjectHost` (EM_JS bridge), autosave
+      timer (2 min, only when dirty and in Edit mode) and `vt_editor_autosave_now` for the hidden tab.
+- [x] Server `server/`: Fastify 5 + EJS pages (landing, login, register, projects, account), email +
+      password provider behind `AuthProvider`, sessions + CSRF, migrations, Postgres and in-memory
+      stores (same contract tests), content-addressed blob store with proof of possession, saves
+      (1 autosave, N manual, 1 system), chunked resumable uploads, quota, GC, `/healthz`.
+- [x] Browser client (`server/client`, esbuild): the bridge, working copy in MEMFS, sync (missing blobs
+      only), ZIP export, local folder (File System Access, IndexedDB handle, conflict choice, mirroring,
+      `FileSystemObserver` or polling), Monaco overlay (C++/WGSL only, lazy), import button + dropzone.
+- [x] `BASE_PATH` support (links, redirects, cookie path, editor assets).
+- [x] Deployment: `server/Dockerfile` (built editor included), `deploy/deploy.json` (schemaVersion 2,
+      validated with the Installer's parser), `deploy/docker-compose.deploy.yml` (named volume `blobs`).
+- [x] CI: server job (type checks, build, tests on memory + PostgreSQL 17); the web job starts the app
+      service and runs `?selftest=project-save`, then `?selftest=project-load` in a new page (edit →
+      save through bridge and server → reload → restored), and builds and health-checks the image.
+- [ ] Manual browser check (needs a real browser with a GPU): local folder flow, Monaco, dropzone,
+      ZIP export, hidden-tab autosave. Release + first deploy belong to M6.
+
 ### M0 checklist
 
 - [x] Repository skeleton, `.gitignore`, `.editorconfig`, `.clang-format`, CMake presets (native/web)
@@ -343,13 +371,20 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   shows them inactive). `powerPreference` is no longer passed on Windows, where Chrome ignores it and
   warns (crbug.com/369219127).
 
+### 2026-12-28 — Session 3
+
+- M4 implemented in one batch (engine/editor, server, client, deployment, CI). Store contract tests ran
+  locally against a throwaway `postgres:17-alpine` container (tmpfs, removed afterwards), all 20 tests pass;
+  the server was smoke-tested over HTTP with the built editor (headers, MIME types, injected bootstrap).
+- Decisions: blobs are content-addressed, so a hash alone must never grant access (proof of possession
+  via `blob_grants`); manifests are blobs too; the editor works without the bridge (standalone demo).
+
 ## Next steps
 
 1. Browser check procedure: `python3 tools/serve.py build/web-release/runtime --port 8080` on the server; on
    the workstation `ssh -p 917 -l <user> -i <key> -N -L 8080:127.0.0.1:8080 <server>` (password login is
    disabled), then open http://127.0.0.1:8080/. Automate later with headless Chromium.
-2. M4 — Server and persistence (Architecture 20): Fastify + EJS app, accounts, projects, saves (autosave
-   + 5 manual), the editor page served by the app; deployment through the Installer.
-3. Editor follow-ups: OBJ import from the user's disk into the Content Browser, scene save/load (with M4),
-   Profiler/WGSL Preview/Upload Manager panels.
+2. M4 manual browser check (see the checklist), then M5 — game code (SDK, compiler service, module loader).
+3. Editor follow-ups: Profiler/WGSL Preview/Upload Manager panels; dropzone target areas drawn by ImGui
+   (today an HTML overlay); upload pause/cancel UI.
 4. Module loader follow-ups belong to M5 (see the M1 checklist).

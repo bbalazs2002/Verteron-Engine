@@ -912,6 +912,9 @@ registry.Register<ContentBrowserPanel>();
 - Változásfigyelés: `FileSystemObserver` az elsődleges, polling a tartalék.
 - A munkamappa szerkezete, az ütközéskezelés és a saját írások felismerése az 1. tervezet szerint, a 12.4 fejezet
   mentési modelljéhez igazítva.
+- Megvalósítás (M4): a mappa-handle IndexedDB-ben marad, újratöltés után **Reconnect** kér engedélyt.
+  Első csatlakozáskor ütközés esetén választani kell (a projekt vagy a mappa tartalma nyerjen); utána
+  kétirányú tükrözés: a saját írásokat a tartalom-hash ismeri fel, így nem keletkezik visszhang.
 
 ### 12.3 Monaco
 
@@ -920,6 +923,9 @@ registry.Register<ContentBrowserPanel>();
 - **Minimalista:** szerkesztőmag és C++, illetve WGSL szintaxisszínezés; semmi más (nincs kódkiegészítés,
   nyelvi worker, minitérkép).
 - Ha a fájlhoz munkamappa is tartozik, a Monaco a munkamappába ír, így a natív IDE is látja a változást.
+- Megvalósítás (M4): `monaco-editor` 0.58 ESM-ből esbuilddal csak az `editor.api` + C++ és WGSL színezés
+  (≈ 3 MB, `/static/js/monaco/`), egy szerkesztő-workerrel; a szerkesztőben a fájl dupla kattintással
+  nyílik (Content Browser → Files), Ctrl+S ment, Esc bezár.
 
 ### 12.4 Mentések és autosave
 
@@ -1118,19 +1124,45 @@ erDiagram
 | `GET` | `/`, `/login`, `/register`, `/projects`, `/account` | EJS oldalak |
 | `GET` | `/editor/{projectId}` | a szerkesztő betöltése |
 | `POST` | `/api/auth/{provider}/begin`, `/complete`; `/api/auth/logout` | hitelesítés |
-| `GET`, `POST`, `DELETE` | `/api/projects[/{id}]` | projektek |
+| `GET` | `/api/me`, `/api/limits` | a bejelentkezett felhasználó, kvóta és korlátok |
+| `GET`, `POST`, `DELETE` | `/api/projects[/{id}]` | projektek (más projektje: 404) |
 | `GET` | `/api/projects/{id}/saves` | mentések listája |
 | `PUT` | `/api/projects/{id}/saves/autosave` | autosave felülírása |
-| `POST` | `/api/projects/{id}/saves` | manuális mentés (409, ha elérte a korlátot) |
+| `POST` | `/api/projects/{id}/saves` | manuális mentés (`replace`: törlendő mentés; 409 `save_limit`, 409 `missing_blobs`) |
+| `GET` | `/api/projects/{id}/saves/{saveId}/manifest` | a mentés manifesztje |
 | `DELETE` | `/api/projects/{id}/saves/{saveId}` | mentés törlése |
-| `POST` | `/api/blobs/missing` | mely hash-ek hiányoznak |
-| `GET` | `/api/blobs/{hash}` | blob letöltése (immutable cache) |
-| `POST` | `/api/uploads` → `PUT /api/uploads/{id}/chunks/{n}` → `POST /api/uploads/{id}/complete` | darabolt, folytatható feltöltés |
+| `POST` | `/api/projects/{id}/blobs/missing` | mely hash-ek hiányoznak (a nem igazolt blob is hiányzónak számít) |
+| `PUT` | `/api/projects/{id}/blobs/{hash}` | kis blob (≤ 8 MiB) feltöltése egyben, hash-ellenőrzéssel |
+| `GET` | `/api/projects/{id}/blobs/{hash}` | blob letöltése (immutable cache; csak ha a projekt egy mentése hivatkozik rá) |
+| `POST` | `/api/projects/{id}/uploads` → `PUT /api/uploads/{id}/chunks/{n}` → `POST /api/uploads/{id}/complete` (`GET` állapot, `DELETE` megszakítás) | darabolt (4 MiB), folytatható feltöltés, sorrendben |
 | `POST` | `/api/projects/{id}/builds` | fordítás kérése |
 | `GET` | `/api/builds/{id}`, `/api/builds/{id}/events` (SSE) | állapot |
 | `GET` | `/api/engine/versions` | támogatott motorverziók |
 | `GET` | `/healthz` | Installer egészség-ellenőrzés |
 | belső | `/internal/compiler/next`, `/internal/compiler/{buildId}/result` | csak a belső hálózatról, megosztott titokkal |
+
+---
+
+### 13.6 Megvalósítás (M4)
+
+- `server/`: Node 24 + TypeScript, Fastify 5, EJS, `pg`; jelszó-hash: Node beépített `argon2id`-ja
+  (m = 19 MiB, t = 2, p = 1). Migrációk: `server/migrations/` (`migrations.txt` az Installernek); a szerver
+  induláskor alkalmazza őket (advisory lock, fájlonként egy tranzakció).
+- Tárolás: blobok a kötetben, `objects/ab/cd/<sha256>`; írás ideiglenes fájlba, hash-elés közben, majd
+  átnevezés. A szemétgyűjtés (15 percenként) és a regisztrálás egy zár alatt fut, így frissen feltöltött
+  blob nem tűnhet el a mentés előtt.
+- A szerkesztő oldala: a szerver a buildelt `index.html`-t olvassa be, az útvonalakat a `/editor-app/`
+  alá írja át, és a motor szkriptje elé beilleszti a projekt adatait (`window.verteronProject`) és a hidat
+  (`/static/js/editor-bridge.js`). A szerkesztő önállóan (híd nélkül) a demójelenettel indul.
+- **Híd (C++ ↔ JS):** a munkapéldány a MEMFS `/project` mappája (a `preRun` tölti fel a legutóbbi mentésből);
+  a C++ kéréseket küld (`save`, `restore`, `import_files`, `workspace_*`, `open_code`, `export_zip`, …), és
+  minden képkockában átveszi az eseményeket (`saved`, `saves`, `upload`, `files_changed`, `workspace`, …).
+  A rejtett lapon nincs képkocka, ezért a JS a `Module._vt_editor_autosave_now()` exportot hívja.
+- Jelenetfájl: `scenes/main.vtscene` (JSON, `verteron.scene` v1; entitásonként a komponensek reflexióval,
+  az asset-hivatkozások a katalógus stabil neveivel). A projekt OBJ-jei (`assets/**.obj`) automatikusan
+  importálódnak; újraimportáláskor a hivatkozások név szerint frissülnek.
+- `BASE_PATH` (pl. `/verteron/`): az Apache levágja, az alkalmazás ezzel készíti a linkeket, az átirányításokat,
+  a süti útvonalát és a szerkesztő asset-címeit.
 
 ---
 
@@ -1153,8 +1185,10 @@ erDiagram
 |---|---|
 | Rosszindulatú C++ fordításkor | 3 réteg: sanitizer (`#embed`, `.incbin`, `asm`, abszolút és `..` útvonalak, `EM_JS`/`EM_ASM`, `thread_local`), korlátozott fordítóbeállítások, homokozó konténer (nincs hálózat, csak olvasható fájlrendszer, `cap_drop: ALL`, `no-new-privileges`, mem/CPU/pids korlát) |
 | Rosszindulatú WASM futásidőben | import-ellenőrzés (csak a motor API-ja), a böngésző homokozója; egy projekt kódja csak a tulajdonosa szerkesztőjében fut |
-| API | munkamenet-süti (`HttpOnly`, `Secure`, `SameSite=Strict`), CSRF-token, rate limiting, jogosultság-ellenőrzés |
-| Feltöltések | méret- és kvótakorlát, hash-ellenőrzés, típusellenőrzés importáláskor |
+| API | munkamenet-süti (`HttpOnly`, `Secure`, `SameSite=Strict`; az adatbázisban csak a token SHA-256-ja), CSRF-token (a munkamenet-token HMAC-je, `x-csrf-token` fejléc vagy `_csrf` mező), idegen `Origin` → 403, rate limiting a bejelentkezésen és a regisztráción, jogosultság-ellenőrzés (más projektje 404) |
+| Feltöltések | méret- és kvótakorlát, hash-ellenőrzés írás közben, típusellenőrzés importáláskor |
+| Blobok kitalálása (tartalom-címzés) | **birtoklás igazolása:** egy hash-re csak akkor lehet mentésben hivatkozni, ha a felhasználó 24 órán belül feltöltötte (`blob_grants`) vagy a saját mentései már hivatkoznak rá; a `missing` a nem igazolt blobot hiányzónak mondja, így a létezése nem derül ki; letölteni csak a projekt mentéseiben szereplő blobot lehet |
+| Oldalak | COOP/COEP/CORP minden válaszon, szigorú CSP (a szerkesztő oldalai kivételével), `nosniff`, nyílt átirányítás ellen csak az alkalmazás saját útvonalai |
 | Helyi fájlrendszer | csak a felhasználó által, gombnyomásra kiválasztott mappa |
 | Belső fordító-végpont | csak a belső hálózatról, megosztott titokkal |
 

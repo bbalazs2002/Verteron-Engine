@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 2,
+  "name": "verteron",
+  "displayName": "Verteron Engine",
+  "images": [{ "name": "verteron", "asset": "image.tar.gz" }],
+  "mainService": "app",
+  "compose": { "file": "docker-compose.deploy.yml", "projectName": "verteron" },
+  "port": { "default": 2580, "env": "PORT" },
+  "health": { "path": "/healthz", "timeoutSeconds": 120, "versionField": "version" },
+  "database": {
+    "required": true,
+    "engine": "postgres",
+    "description": "Accounts, sessions, projects and the list of saves. The project files themselves live in the blobs volume.",
+    "urlEnv": "DATABASE_URL",
+    "urlTemplate": "postgresql://{user}:{password}@{host}:{port}/{database}",
+    "defaultDatabase": "verteron",
+    "defaultUser": "verteron"
+  },
+  "migrations": { "listAsset": "migrations.txt" },
+  "env": [
+    { "name": "NODE_ENV", "fixed": "production" },
+    {
+      "name": "BASE_PATH",
+      "description": "Public path of the app behind Apache (Apache strips it; the app builds its links with it)",
+      "default": "/verteron/",
+      "validate": "^/([A-Za-z0-9._~-]+/)*$",
+      "group": "basic"
+    },
+    {
+      "name": "VERTERON_REGISTRATION",
+      "description": "open: anyone can create an account; closed: no new accounts",
+      "default": "open",
+      "validate": "^(open|closed)$",
+      "group": "basic"
+    },
+    {
+      "name": "VERTERON_STORAGE_QUOTA_MB",
+      "description": "Storage quota of a new account in MB (saves and uploads)",
+      "default": "1024",
+      "validate": "^[1-9][0-9]{0,6}$",
+      "group": "advanced"
+    },
+    {
+      "name": "VERTERON_MANUAL_SAVES",
+      "description": "Manual saves (versions) kept per project",
+      "default": "5",
+      "validate": "^[1-9][0-9]?$",
+      "group": "advanced"
+    }
+  ],
+  "volumes": [
+    { "name": "blobs", "description": "Project files and saves (content-addressed)", "mountPath": "/data/blobs" }
+  ],
+  "proxy": {
+    "note": "Into the Apache VirtualHost :443 block (the installer does not change it). The app sets the cross-origin isolation headers the editor's threads need; do not strip them.",
+    "snippet": "ProxyPass \"{basePath}\" \"http://127.0.0.1:{port}/\"\nProxyPassReverse \"{basePath}\" \"http://127.0.0.1:{port}/\"\nProxyPreserveHost On\nRequestHeader set X-Forwarded-Proto \"https\"\n# Large assets are uploaded in 4 MiB chunks; the default LimitRequestBody is enough.\n# If mod_cache is loaded, keep the API out of it:\n# CacheDisable {basePath}api"
+  },
+  "postInstall": [
+    "Apache: add the block above to the :443 VirtualHost, then apache2ctl configtest && systemctl reload apache2.",
+    "Check: <server>{basePath}healthz answers status ok and the installed version.",
+    "Open <server>{basePath}, create the first account, then set VERTERON_REGISTRATION=closed if the server is private."
+  ],
+  "keep": 3
+}
