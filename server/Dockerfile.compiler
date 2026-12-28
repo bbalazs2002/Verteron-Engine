@@ -26,6 +26,7 @@ COPY sdk/include /opt/verteron/sdk/include
 COPY sdk/module-imports.txt sdk/module-flags.json /opt/verteron/sdk/
 COPY sdk/templates /opt/verteron/sdk/templates
 COPY --from=build /src/server/dist/src/compiler /opt/verteron/compiler
+COPY --from=build /src/server/dist/src/export /opt/verteron/export
 RUN set -eux; \
     em=/emsdk/upstream/emscripten; \
     # A fresh Emscripten cache holding only what a game module build needs: the system headers and the
@@ -71,6 +72,7 @@ COPY sdk/include /opt/verteron/sdk/include
 COPY sdk/module-imports.txt sdk/module-flags.json /opt/verteron/sdk/
 COPY sdk/templates /opt/verteron/sdk/templates
 COPY --from=build /src/server/dist/src/compiler /opt/verteron/compiler
+COPY --from=build /src/server/dist/src/export /opt/verteron/export
 # Check the subset: build the starter game the way the service does, with the cache frozen, so anything the
 # build needs and the subset lacks fails here. (As root, this also stores Python's bytecode for the driver.)
 RUN set -eux; \
