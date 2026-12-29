@@ -49,6 +49,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
 | M5 — Game code (SDK, hot reload, compiler service) | implemented (2026-12-28); the in-browser build flow needs a manual check (see below) |
 | M6 — Export and deployment | released in v0.1.0 (player, game export, `HOSTING.md`, `vt export`, game view); next: first deployment |
+| M7 — Advanced GPU: curves and surfaces (Geommod) | planned ([CurvesAndSurfaces.md](CurvesAndSurfaces.md), phases G1–G5) |
 
 ### M1 checklist
 

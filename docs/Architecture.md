@@ -698,6 +698,8 @@ Tervezési következmények:
   (a Geommod GLSL moduljainak portja: `engine/shaders/geometry/`).
 - Felhasználás: utak, pályák, kamera-útvonalak, procedurális geometria; a felületek a CBT-vel adaptívan
   tesszelálódnak.
+- Részletes terv: [CurvesAndSurfaces.md](CurvesAndSurfaces.md) (asset-formátum, GPU-folyamat, szerkesztő,
+  fázisok G1–G5).
 
 ---
 
