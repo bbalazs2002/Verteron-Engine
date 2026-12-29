@@ -21,6 +21,8 @@ add_executable(tests_core
     scene/CameraViewTests.cpp
     asset/GamePackageTests.cpp
     geometry/MeshPackingTests.cpp
+    geometry/CurveTests.cpp
+    geometry/SurfaceTests.cpp
     render/DrawBatchesTests.cpp
     render/ShadingDataTests.cpp
     render/ShadowAtlasTests.cpp

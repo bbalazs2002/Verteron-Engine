@@ -15,6 +15,12 @@ add_library(vt_core STATIC
     geometry/MeshTopology.cpp
     geometry/MeshPacking.cpp
     geometry/PrimitiveShapes.cpp
+    geometry/curves/CurveTypes.cpp
+    geometry/curves/Nurbs.cpp
+    geometry/curves/CurveOps.cpp
+    geometry/curves/Interpolation.cpp
+    geometry/curves/ArcLength.cpp
+    geometry/curves/CurveFile.cpp
     asset/FileReader.cpp
     asset/ObjImporter.cpp
     asset/ImageDecoder.cpp

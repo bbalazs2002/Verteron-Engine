@@ -1,6 +1,6 @@
 # Görbék és felületek (Geommod) — terv
 
-> Állapot: **terv** (2026-12-29). Az M7 első része; a CBT-tesszeláció és a SolidMesh-szerkesztés külön terv.
+> Állapot: **megvalósítás alatt** (2026-12-29; a döntések a [11. fejezet](#11-kockázatok-és-nyitott-kérdések) végén). Az M7 első része; a CBT-tesszeláció és a SolidMesh-szerkesztés külön terv.
 > Kapcsolódó fejezetek: [Architecture 8.2](Architecture.md#82-görbék-és-felületek-a-geommod-alapján),
 > [6.3 (CBT)](Architecture.md#63-adaptív-tesszeláció-concurrent-binary-tree-cbt).
 > Referencia: `reference/Geommod_Beadendo_2` (a továbbiakban: *Geommod*).
@@ -55,8 +55,9 @@ teszt készül):
   rosszul kondicionált (Runge-jelenség, túllövés; a referencia saját `getOvershootTestGrid` tesztje ezt
   mutatja). A port double-ben számol, 12×12 pontnál nagyobb rácsot elutasít, és a szerkesztő a
   B-spline-felület interpolációját ajánlja alapértelmezésként.
-- **Bernstein-kiértékelés:** a `binomialCoeff · ipow` alak nagy fokszámnál pontatlan. A GPU de Casteljau
-  vagy rekurzív Bernstein-számítást használ (fokszám ≤ 15), a CPU double-ben számol.
+- **Bernstein-kiértékelés:** a `binomialCoeff · ipow` alak nagy fokszámnál pontatlan. A Bézier a
+  kiértékelésben egy `[0…0, 1…1]` csomóvektorú B-spline, így a GPU és a CPU is a stabil Cox–de Boor
+  (A2.2) utat használja; a CPU double-ben számol.
 - **Felületnormális:** a `normalize(cross(T_v, T_u))` elfajuló pontban (összeeső kontrollpontok, pólus)
   NaN-t ad. A port ilyenkor a szomszédos rácspontok különbségéből számol tartaléknormálist.
 
@@ -72,7 +73,7 @@ teszt készül):
 | D6 | **CPU-oldali referencia-kiértékelő double-ben** (`engine/geometry/curves/`) | tesztek, interpoláció, ívhossz-tábla, játéklogika (`PathFollower`), a GPU-eredmény ellenőrzése |
 | D7 | **Befoglaló gömb a kontrollpoligonból** (konvex burok tulajdonság, NURBS-nél pozitív súlyokkal) | konzervatív a cullinghoz, és nem kell GPU-visszaolvasás |
 | D8 | **A görbe képernyőtérben vastagított vonal** (szegmensenként egy instanced quad); a „testes” görbe a kihúzott háló | a WebGPU vonalprimitívje 1 pixeles; a vastagság pixelben megadható |
-| D9 | Fokszám-korlát: **görbe ≤ 10, felület irányonként ≤ 10**; rács ≤ 256×256 felületenként; görbe ≤ 4096 minta | fix méretű WGSL-tömbök (a Geommod `BSPLINE_MAX_DEGREE = 10`), korlátos memória |
+| D9 | Fokszám-korlát: **15** (görbe és felület irányonként, Bézier és B-spline egyaránt); rács ≤ 256×256 felületenként; görbe ≤ 4096 minta | fix méretű WGSL-tömbök (16 elem), korlátos memória; a 12×12-es Bézier-interpoláció (fokszám 11) is belefér |
 
 ## 4. Adatmodell
 
@@ -199,7 +200,7 @@ public:
 
 - A `CurveSweep`, a `PathFollower` és a `CurveRenderer` beépített motorkomponens, a játékkód az SDK-n át
   olvashatja és írhatja őket (ahogy a `vt::Camera`-t), például a `PathFollower.speed`-et.
-- **Görbelekérdezés játékkódból** (G5, opcionális): új host-függvények (modul-ABI 4; az ABI csak bővül):
+- **Görbelekérdezés játékkódból** (G5): új host-függvények (modul-ABI 4; az ABI csak bővül):
   `vt::CurvePoint(curve, distance)`, `vt::CurveTangent(...)`, `vt::CurveLength(curve)` és
   `vt::CurveClosest(curve, point)`, a CPU-referencián át. A modulok nem kapnak közvetlen
   memóriahozzáférést az assethez.
@@ -210,14 +211,14 @@ public:
 
 | Fázis | Tartalom | Kész, ha |
 |---|---|---|
-| **G1 — Matematikai mag (CPU)** | `engine/geometry/curves/`: típusok, csomóvektorok, kiértékelés és deriváltak (Bézier, B-spline, NURBS, felületek), de Casteljau-vágás, fokszámemelés, Boehm-beszúrás, interpoláció (görbe: A9.1; felület: Bézier és B-spline), ívhossz-tábla, legközelebbi pont; az asset-fájlok olvasása és írása | natív és webes unit tesztek: ismert értékek (a kör NURBS-szel pontosan kör), a referencia tesztrácsai, az interpoláció reziduuma, a vágás és a beszúrás alakmegőrzése, hibás fájlok elutasítása |
+| **G1 — Matematikai mag (CPU)** | `engine/geometry/curves/`: típusok, csomóvektorok, kiértékelés és deriváltak (Bézier, B-spline, NURBS, felületek), de Casteljau-vágás, fokszámemelés és -csökkentés, Boehm-beszúrás, interpoláció (görbe: A9.1; felület: Bézier és B-spline), ívhossz-tábla, legközelebbi pont; az asset-fájlok olvasása és írása | natív és webes unit tesztek: ismert értékek (a kör NURBS-szel pontosan kör), a referencia tesztrácsai, az interpoláció reziduuma, a vágás és a beszúrás alakmegőrzése, hibás fájlok elutasítása |
 | **G2 — GPU-kiértékelés és megjelenítés** | WGSL-modulok, `GeometryEvaluator`, `AddProceduralMesh`, `ProjectGeometry`, `AssetKind::Curve`, `CurveRenderer` vonalpass; a felület `MeshRenderer`-rel rajzolódik | GPU-önteszt: a compute-eredmény visszaolvasva egyezik a CPU-referenciával; CI-képernyőkép a demó jelenetről (felület árnyékkal, görbe vonallal); a lejátszó egy exportált görbét és felületet mutat |
 | **G3 — Szerkesztő** | létrehozás menüből, kontrollpontok overlay-je és mozgatása, Details panel, műveletek, visszavonás, hot reload | szerkesztőtesztek (parancsok, visszavonás, fájl oda-vissza), CI-képernyőkép kijelölt görbéről a kontrollpontokkal |
-| **G4 — Procedurális használat** | `CurveSweep` (forgatásminimalizáló keretek, Wang és mtsai. 2008, „double reflection”), `PathFollower` ívhossz szerint; opcionálisan Bézier-fokszámcsökkentés | a cső vagy út zárt görbén is folytonos (nincs csavarodás az illesztésnél); a `PathFollower` állandó sebességet tart (a szomszédos képkockák lépéseinek eltérése < 1%) |
-| **G5 — Játékkód (opcionális)** | ABI 4 görbe-host-függvények, SDK 0.3.0, a kezdőprojekt egy görbén mozgó kockával | az SDK smoke-teszt és a CI-játékexport a görbén mozgó entitást mutatja |
+| **G4 — Procedurális használat** | `CurveSweep` (forgatásminimalizáló keretek, Wang és mtsai. 2008, „double reflection”), `PathFollower` ívhossz szerint | a cső vagy út zárt görbén is folytonos (nincs csavarodás az illesztésnél); a `PathFollower` állandó sebességet tart (a szomszédos képkockák lépéseinek eltérése < 1%) |
+| **G5 — Játékkód** | ABI 4 görbe-host-függvények, SDK 0.3.0, a kezdőprojekt egy görbén mozgó kockával | az SDK smoke-teszt és a CI-játékexport a görbén mozgó entitást mutatja |
 
 Becslés: G1 és G2 a nagyobb rész (a mag és a GPU-út), a G3 nagyjából akkora, mint a kettő együtt, a G4 és a
-G5 kisebb. Fázisonként egy commit-köteg, amely zöld CI-vel zárul. A fordítás helyben `-j1`, a
+G5 kisebb. A fokszámcsökkentés a G1-ben készül (a többi Bézier-művelettel). Fázisonként egy commit-köteg, amely zöld CI-vel zárul. A fordítás helyben `-j1`, a
 böngészős ellenőrzés a CI-ban fut (erőforrás-szabály).
 
 ## 10. Tesztelés
@@ -240,6 +241,6 @@ böngészős ellenőrzés a CI-ban fut (erőforrás-szabály).
 | K2 | A felület rácsfelbontása messziről pazarló, közelről kevés (a CBT előtt) | asset-szintű `resolution` és kézi LOD; a valódi megoldás a CBT |
 | K3 | A kontrollpontok kijelölése sok pontnál (például 64×64-es felület) zsúfolt | csak a kijelölt entitás pontjai látszanak; sor- és oszlopkijelölés; később doboz-kijelölés |
 | K4 | A NURBS negatív vagy nulla súllyal elveszti a konvex burok tulajdonságot | a súly > 0 kötelező; az olvasó és a Details panel elutasítja |
-| Q1 | Kell-e már a G2-ben a játékban látható vonal (`visibleInGame`), vagy elég a szerkesztőben? | javaslat: legyen meg, olcsó, és pályák jelöléséhez hasznos |
-| Q2 | A G5 (görbelekérdezés játékkódból, ABI 4) most kell, vagy az M8 (játékfunkciók) idején? | javaslat: a G4 után döntsünk; a `PathFollower` a leggyakoribb igényt lefedi |
-| Q3 | A Bézier-fokszámcsökkentés (a Geommodban nincs megvalósítva) kell-e? | javaslat: opcionális a G4-ben, a többi művelet után |
+| Q1 | Kell-e már a G2-ben a játékban látható vonal (`visibleInGame`)? | **eldöntve:** igen, a G2-ben |
+| Q2 | A G5 (görbelekérdezés játékkódból, ABI 4) most kell, vagy az M8 idején? | **eldöntve:** most, a G5 nem opcionális |
+| Q3 | Kell-e Bézier-fokszámcsökkentés? | **eldöntve:** igen, egyelőre egyszerű képlettel (Forrest: a két végről számolt inverz fokszámemelés, középen illesztve; pontos, ha a görbe korábban emelt volt), később pontosabb (legkisebb négyzetes) módszerre cserélhető |
