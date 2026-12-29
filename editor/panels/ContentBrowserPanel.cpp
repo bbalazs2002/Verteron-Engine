@@ -6,6 +6,7 @@
 
 #include <imgui.h>
 
+#include "core/DemoProject.h"
 #include "core/EditorTheme.h"
 
 namespace vt::editor {
@@ -62,15 +63,11 @@ void ContentBrowserPanel::OnGui(EditorContext& context) {
     AssetCatalog& catalog = context.Catalog();
     // Sections on the left, cards on the right.
     ImGui::BeginChild("sections", ImVec2(150.0f * s, 0), ImGuiChildFlags_None);
-    const bool project = !context.ProjectRoot().empty();
-    if (project) {
-        ListFiles(context);
-    } else if (m_section == 3) {
-        m_section = 0;
-    }
+    // Without a project the Files section lists a sample project, read-only (DemoProject.h).
+    ListFiles(context);
     const char* sections[] = {"Models", "Shapes", "Materials", "Files"};
     const usize counts[] = {catalog.Models().size(), catalog.Prototypes().size(), catalog.Materials().size(), m_files.size()};
-    for (int i = 0; i < (project ? 4 : 3); ++i) {
+    for (int i = 0; i < 4; ++i) {
         char label[48];
         std::snprintf(label, sizeof(label), "%s  (%zu)", sections[i], counts[i]);
         if (ImGui::Selectable(label, m_section == i)) {
@@ -158,18 +155,6 @@ void ContentBrowserPanel::OnGui(EditorContext& context) {
 
 namespace {
 
-bool IsTextFile(const std::string& path) {
-    static const char* const kExtensions[] = {".wgsl", ".cpp", ".cc", ".h", ".hpp", ".c", ".txt", ".md", ".json",
-                                              ".mtl", ".vtscene", ".glsl", ".ini", ".csv"};
-    for (const char* extension : kExtensions) {
-        const usize length = std::char_traits<char>::length(extension);
-        if (path.size() > length && path.compare(path.size() - length, length, extension) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool EndsWith(const std::string& text, std::string_view suffix) {
     return text.size() >= suffix.size() && text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0;
 }
@@ -182,6 +167,12 @@ void ContentBrowserPanel::ListFiles(const EditorContext& context) {
     }
     m_filesRevision = context.ProjectFilesRevision();
     m_files.clear();
+    if (context.ProjectRoot().empty()) {
+        for (const DemoFile& file : DemoProjectFiles()) {
+            m_files.push_back({std::string(file.path), file.size});
+        }
+        return;
+    }
     namespace fs = std::filesystem;
     const fs::path root(context.ProjectRoot());
     std::error_code error;
@@ -202,15 +193,23 @@ void ContentBrowserPanel::DrawFiles(EditorContext& context) {
     ProjectSession* project = context.Project();
     ImGui::SetNextItemWidth(220.0f * s);
     ImGui::InputTextWithHint("##filter", "Filter files", m_filter, sizeof(m_filter));
-    if (project != nullptr) {
-        ImGui::SameLine();
-        if (ImGui::Button("Import files...")) {
-            project->ImportFiles();
-        }
-        ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextDim);
-        ImGui::TextUnformatted("or drop files onto the editor");
-        ImGui::PopStyleColor();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(project == nullptr);
+    if (ImGui::Button("Import files...") && project != nullptr) {
+        project->ImportFiles();
+    }
+    ImGui::EndDisabled();
+    if (project == nullptr && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("%s", kProjectOnlyHint);
+    }
+    ImGui::SameLine();
+    ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextDim);
+    ImGui::TextUnformatted("or drop files onto the editor");
+    ImGui::PopStyleColor();
+    if (project == nullptr) {
+        EditorTheme::Notice("DEMO", "A sample project's files. In a server project this lists the project: text "
+                                    "files open in the code editor, OBJ files add their model, and uploads and a "
+                                    "local folder add files. Double click a text file for a read-only preview.");
     }
     if (m_files.empty()) {
         ImGui::TextDisabled("The project has no files yet. Save once to write the scene, or import assets.");
@@ -234,15 +233,17 @@ void ContentBrowserPanel::DrawFiles(EditorContext& context) {
         ImGui::TableNextColumn();
         ImGui::Selectable(file.path.c_str(), false, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick);
         const bool open = ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
-        const bool text = IsTextFile(file.path);
+        const bool text = IsTextPath(file.path);
         if (ImGui::IsItemHovered()) {
-            const char* tip = EndsWith(file.path, ".obj") ? "Double click: add the model to the scene"
-                              : text                      ? "Double click: open in the code editor"
-                                                          : file.path.c_str();
+            const char* tip = project == nullptr ? (text ? "Double click: read-only preview in the Code Editor panel"
+                                                         : kProjectOnlyHint)
+                              : EndsWith(file.path, ".obj") ? "Double click: add the model to the scene"
+                              : text                        ? "Double click: open in the code editor"
+                                                            : file.path.c_str();
             ImGui::SetTooltip("%s", tip);
         }
         if (open) {
-            if (EndsWith(file.path, ".obj")) {
+            if (!context.ProjectRoot().empty() && EndsWith(file.path, ".obj")) {
                 const std::string source = context.ProjectRoot() + "/" + file.path;
                 for (const AssetCatalog::Model& model : context.Catalog().Models()) {
                     if (model.source == source) {
@@ -252,6 +253,8 @@ void ContentBrowserPanel::DrawFiles(EditorContext& context) {
                 }
             } else if (text && project != nullptr) {
                 project->OpenCode(file.path);
+            } else if (text) {
+                context.Events().Post(PreviewFileEvent{file.path});
             }
         }
         ImGui::TableNextColumn();

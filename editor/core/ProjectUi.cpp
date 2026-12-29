@@ -4,6 +4,7 @@
 
 #include <imgui.h>
 
+#include "core/DemoProject.h"
 #include "core/EditorTheme.h"
 
 namespace vt::editor {
@@ -121,6 +122,35 @@ void ProjectUi::DrawFileMenuItems() {
             m_openLeave = true;
         } else {
             m_session.LeaveToProjects();
+        }
+    }
+}
+
+void ProjectUi::DrawUnavailableFileMenuItems() {
+    struct Item {
+        const char* label;
+        const char* shortcut;
+    };
+    static constexpr Item kGroups[][4] = {
+        {{"Save", "Ctrl+S"}, {"Save version...", nullptr}, {"Saves...", nullptr}, {nullptr, nullptr}},
+        {{"Build game code", "Ctrl+B"}, {"Build on save", nullptr}, {nullptr, nullptr}, {nullptr, nullptr}},
+        {{"Import files...", nullptr}, {"Open local folder...", nullptr}, {"Export project (.zip)", nullptr},
+         {"Export game (.zip)", nullptr}},
+    };
+    bool first = true;
+    for (const auto& group : kGroups) {
+        if (!first) {
+            ImGui::Separator();
+        }
+        first = false;
+        for (const Item& item : group) {
+            if (item.label == nullptr) {
+                break;
+            }
+            ImGui::MenuItem(item.label, item.shortcut, false, false);
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("%s", kProjectOnlyHint);
+            }
         }
     }
 }

@@ -31,6 +31,8 @@ public:
     VT_NON_COPYABLE(ProjectUi);
 
     void DrawFileMenuItems();
+    // The same items, disabled with an explanation, for the demo (no project).
+    static void DrawUnavailableFileMenuItems();
     void DrawPopups();
     void DrawStatus();
     void DrawBuildStatus();

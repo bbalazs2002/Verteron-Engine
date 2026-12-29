@@ -8,6 +8,7 @@
 #include <imgui_internal.h>
 #include <ImGuizmo.h>
 
+#include "core/DemoProject.h"
 #include "core/EditorContext.h"
 #include "core/GeometryEditor.h"
 #include "core/EditorSelfTest.h"
@@ -19,6 +20,7 @@
 #include "core/GameCodeController.h"
 #include "core/InterfaceScale.h"
 #include "panels/BuiltinPanels.h"
+#include "panels/CodeEditorPanel.h"
 #include "platform/PlatformServices.h"
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
@@ -252,6 +254,36 @@ public:
     u32 w = 0, h = 0, picks = 0;
 };
 
+TEST(DemoProject, SampleFilesAreSortedAndTextFilesHaveText) {
+    const std::span<const DemoFile> files = DemoProjectFiles();
+    ASSERT_FALSE(files.empty());
+    for (usize i = 1; i < files.size(); ++i) {
+        EXPECT_LT(files[i - 1].path, files[i].path);
+    }
+    for (const DemoFile& file : files) {
+        EXPECT_EQ(IsTextPath(file.path), !file.text.empty()) << file.path;
+        if (!file.text.empty()) {
+            EXPECT_EQ(file.size, file.text.size()) << file.path;
+        }
+    }
+    const DemoFile* game = FindDemoFile("src/game.cpp");
+    ASSERT_NE(game, nullptr);
+    EXPECT_NE(game->text.find("VT_COMPONENT(Rider"), std::string_view::npos); // the starter code itself
+    EXPECT_EQ(FindDemoFile("src/missing.cpp"), nullptr);
+    EXPECT_TRUE(IsTextPath("assets/curves/a.vtcurve"));
+    EXPECT_FALSE(IsTextPath("assets/models/column.obj"));
+    EXPECT_EQ(DemoUploads().size(), 3u);
+}
+
+TEST_F(EditorFixture, CodeEditorOpensPreviewedFilesOnce) {
+    CodeEditorPanel panel;
+    EXPECT_EQ(panel.ActiveFile(), "src/game.cpp");
+    panel.OnEvent(context, PreviewFileEvent{"src/wave.h"});
+    panel.OnEvent(context, PreviewFileEvent{"src/wave.h"});
+    EXPECT_EQ(panel.OpenFiles().size(), 2u);
+    EXPECT_EQ(panel.ActiveFile(), "src/wave.h");
+}
+
 TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     auto log = std::make_shared<LogBuffer>();
     log->Append(LogLevel::Info, "hello");
@@ -270,13 +302,16 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     context.SetViewport(&viewport);
     PanelRegistry panels;
     RegisterBuiltinPanels(panels, log);
-    EXPECT_EQ(panels.Entries().size(), 7u);
-    ASSERT_NE(panels.Find("settings"), nullptr);
-    panels.Find("settings")->open = true; // closed by default; drawn here too
+    EXPECT_EQ(panels.Entries().size(), 9u);
+    for (const char* id : {"settings", "code", "uploads"}) { // closed by default; drawn here too
+        ASSERT_NE(panels.Find(id), nullptr) << id;
+        panels.Find(id)->open = true;
+    }
     {
         EditorShell shell(context, panels);
         shell.LoadLayout();
         context.GetSelection().Set(Find("Planet 1"));
+        context.Events().Post(PreviewFileEvent{"scenes/main.vtscene"}); // a second Code Editor tab
         for (int frame = 0; frame < 4; ++frame) {
             ImGui_ImplNullRender_NewFrame();
             ImGui_ImplNullPlatform_NewFrame();

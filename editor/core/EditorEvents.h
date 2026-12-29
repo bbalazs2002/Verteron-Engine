@@ -3,6 +3,7 @@
 // Editor-wide events (Architecture 12.1): panels do not know each other and communicate through these.
 // Posted events are delivered to every panel at the start of the next editor frame.
 
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -15,8 +16,10 @@ struct SceneReplacedEvent {};                // a new scene was loaded (referenc
 struct ModeChangedEvent { EditorMode mode; };
 struct FocusEntityEvent { Entity entity; };  // frame this entity in the viewport
 struct RenameEntityEvent { Entity entity; }; // start renaming in the Outliner
+struct PreviewFileEvent { std::string path; }; // demo mode: show a sample project file in the Code Editor panel
 
-using EditorEvent = std::variant<SceneReplacedEvent, ModeChangedEvent, FocusEntityEvent, RenameEntityEvent>;
+using EditorEvent =
+    std::variant<SceneReplacedEvent, ModeChangedEvent, FocusEntityEvent, RenameEntityEvent, PreviewFileEvent>;
 
 class EventQueue {
 public:

@@ -17,6 +17,7 @@
 #include "core/Format.h"
 #include "core/Log.h"
 #include "panels/BuiltinPanels.h"
+#include "panels/UploadsPanel.h"
 #include "platform/PlatformServices.h"
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
@@ -163,6 +164,11 @@ bool EditorApp::CreateEditor() {
     } else if (check == "1") {
         m_selfTest = std::make_unique<EditorSelfTest>();
         VT_LOG_INFO("editor selftest: starting");
+    } else if (check == "demo-panels" && !m_project) {
+        // For the CI screenshot: the project features as the demo shows them (Code Editor, Uploads).
+        m_shell->OpenPanel(UploadsPanel::kId);
+        m_context->Events().Post(PreviewFileEvent{"src/game.cpp"});
+        VT_LOG_INFO("editor selftest: demo panels opened");
     }
     return true;
 }

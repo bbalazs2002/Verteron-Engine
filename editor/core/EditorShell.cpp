@@ -6,6 +6,7 @@
 #include <imgui_internal.h>
 #include <ImGuizmo.h>
 
+#include "panels/CodeEditorPanel.h"
 #include "panels/SettingsPanel.h"
 #include "core/EditorTheme.h"
 #include "platform/PlatformServices.h"
@@ -119,6 +120,8 @@ void EditorShell::DispatchEvents() {
         }
         if (std::holds_alternative<SceneReplacedEvent>(event)) {
             m_context.MarkSceneChanged();
+        } else if (std::holds_alternative<PreviewFileEvent>(event)) {
+            OpenPanel(CodeEditorPanel::kId);
         }
     }
 }
@@ -370,12 +373,7 @@ void EditorShell::DrawMenus() {
         if (m_projectUi != nullptr) {
             m_projectUi->DrawFileMenuItems();
         } else {
-            ImGui::BeginDisabled();
-            ImGui::MenuItem("Save", "Ctrl+S");
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                ImGui::SetTooltip("Open the editor from a project (Projects page) to save.");
-            }
+            ProjectUi::DrawUnavailableFileMenuItems();
         }
         EndBarMenu();
     }

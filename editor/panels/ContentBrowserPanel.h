@@ -3,7 +3,8 @@
 // The assets of the project: models (imported OBJ), shapes (primitive prototypes) and materials, as cards.
 // Double click (or the Add button) creates an instance under the selected entity's parent level; models and
 // shapes can also be dragged into the Outliner or the Viewport. Inside a server project the Files section
-// lists the working copy: text files open in the code editor, OBJ files add their model.
+// lists the working copy: text files open in the code editor, OBJ files add their model. In the demo it lists
+// a sample project (DemoProject.h): text files open read-only in the Code Editor panel.
 
 #include <string>
 #include <vector>

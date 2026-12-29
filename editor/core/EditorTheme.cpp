@@ -184,6 +184,31 @@ void EditorTheme::SectionTitle(const char* text) {
     ImGui::PopFont();
 }
 
+void EditorTheme::Notice(const char* tag, const char* text) {
+    const f32 s = g_scale;
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, Palette::BeamSoft);
+    ImGui::PushStyleColor(ImGuiCol_Border, Palette::BorderBeam);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * s, 5.0f * s));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 4.0f * s);
+    const ImGuiChildFlags flags = ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding;
+    if (ImGui::BeginChild(ImGui::GetID(text), ImVec2(0.0f, 0.0f), flags, ImGuiWindowFlags_NoScrollbar)) {
+        ImGui::PushFont(g_fonts.mono, FontSize::Micro);
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::Beam);
+        ImGui::TextUnformatted(tag);
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+        ImGui::SameLine(0.0f, 8.0f * s);
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextMuted);
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(text);
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(2);
+}
+
 void EditorTheme::TypeTag(const char* text, bool gpu) {
     ImGui::PushFont(g_fonts.mono, FontSize::Micro);
     const f32 width = ImGui::CalcTextSize(text).x;

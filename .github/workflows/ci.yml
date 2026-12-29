@@ -132,6 +132,10 @@ jobs:
           node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8081/?selftest=1" \
             --wait-for "editor: ready||editor selftest: passed" --screenshot editor-curve.png --timeout 180000 \
             --settle 1500 --size 1600x900
+          # The project features as the demo shows them (Code Editor preview, Uploads, disabled controls).
+          node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8081/?selftest=demo-panels" \
+            --wait-for "editor selftest: demo panels opened" --screenshot editor-demo-panels.png --timeout 180000 \
+            --settle 3000 --size 1600x900
           # A clean start for the screenshot (default layout, demo scene).
           node tools/webcheck.mjs --chrome "$CHROME" --url http://127.0.0.1:8081/ \
             --wait-for "editor: ready" --screenshot editor.png --timeout 180000 --settle 5000 --size 1600x900

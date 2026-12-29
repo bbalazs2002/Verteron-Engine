@@ -68,6 +68,8 @@ public:
     static bool PrimaryButton(const char* label, ImVec2 size = ImVec2(0, 0));
     // Toggle-style tool button (active: beam-soft background and beam border).
     static bool ToolButton(const char* label, bool active, ImVec2 size = ImVec2(0, 0));
+    // A full-width notice strip: a tag ("DEMO") and a wrapped, muted text (features shown but unavailable).
+    static void Notice(const char* tag, const char* text);
 };
 
 } // namespace vt::editor

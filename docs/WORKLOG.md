@@ -85,6 +85,13 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       export shows it).
 - [x] Release `v0.2.0` (with `sdk-v0.3.0`).
 - [ ] 0.2.n: review the existing features end to end and fix what is found, before new work.
+- [x] Demo mode shows the project features, disabled and with an explanation:
+  - the File menu's project items (save, versions, build, import, local folder, export);
+  - Content Browser > Files with a sample project (`DemoProject`);
+  - a *Code Editor* panel (read-only preview with syntax colouring; in a project it points to the Monaco
+    overlay);
+  - an *Uploads* panel (drop zone, sample uploads; in a project the real uploads, Import, Clear finished).
+  - CI screenshot `editor-demo-panels.png` (`?selftest=demo-panels`).
 - [ ] Later (to be discussed, CurvesAndSurfaces 12): more parametrizations (control polygon, Foley–Nielson,
       arc-length approximating, manual knot intervals, parameter domain [a, b]) for curves and surfaces;
       experimental representations (T-splines, Newton form, PH curves, …); the SolidMesh closed-surface
@@ -563,5 +570,5 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
    the workstation `ssh -p 917 -l <user> -i <key> -N -L 8080:127.0.0.1:8080 <server>` (password login is
    disabled), then open http://127.0.0.1:8080/. Automate later with headless Chromium.
 2. M4 and M5 manual browser checks (see the checklists), then M6 — export and runtime packaging.
-3. Editor follow-ups: Profiler/WGSL Preview/Upload Manager panels; dropzone target areas drawn by ImGui
-   (today an HTML overlay); upload pause/cancel UI.
+3. Editor follow-ups: Profiler/WGSL Preview panels; dropzone target areas drawn by ImGui (today an HTML
+   overlay; the Uploads panel only shows the hint); upload pause/cancel in the Uploads panel.
