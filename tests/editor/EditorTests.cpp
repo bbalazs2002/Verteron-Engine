@@ -303,7 +303,7 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     PanelRegistry panels;
     RegisterBuiltinPanels(panels, log);
     EXPECT_EQ(panels.Entries().size(), 9u);
-    for (const char* id : {"settings", "code", "uploads"}) { // closed by default; drawn here too
+    for (const char* id : {"settings", "uploads"}) { // closed by default; drawn here too
         ASSERT_NE(panels.Find(id), nullptr) << id;
         panels.Find(id)->open = true;
     }
@@ -324,11 +324,9 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
         // The default layout docked the viewport and the viewport panel sized the renderer.
         EXPECT_GT(viewport.Width(), 100u);
         EXPECT_GT(viewport.Height(), 100u);
-        // Previewing a file (Content Browser > Files in the demo) opens a second Code Editor tab and brings the
-        // panel to the front of its dock.
-        const ImGuiWindow* code = ImGui::FindWindowByName("Code Editor###code");
-        ASSERT_NE(code, nullptr);
-        EXPECT_FALSE(code->DockTabIsVisible); // the Viewport's tab is in front
+        // Previewing a file (Content Browser > Files in the demo) opens the closed Code Editor panel with a
+        // second tab and brings it to the front of its dock (a new window, next to the Viewport).
+        EXPECT_EQ(ImGui::FindWindowByName("Code Editor###code"), nullptr);
         context.Events().Post(PreviewFileEvent{"scenes/main.vtscene"});
         for (int frame = 0; frame < 4; ++frame) {
             ImGui_ImplNullRender_NewFrame();
@@ -337,7 +335,10 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
             shell.Draw();
             ImGui::Render();
         }
+        const ImGuiWindow* code = ImGui::FindWindowByName("Code Editor###code");
+        ASSERT_NE(code, nullptr);
         EXPECT_TRUE(code->DockTabIsVisible);
+        EXPECT_FALSE(shell.WantsContinuousRedraw()); // the focus request is done
     }
     panels.Clear();
     context.SetViewport(nullptr);

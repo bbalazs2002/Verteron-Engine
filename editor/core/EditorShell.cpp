@@ -102,7 +102,7 @@ void EditorShell::SaveLayoutIfNeeded() {
 }
 
 bool EditorShell::WantsContinuousRedraw() const {
-    if (m_context.Mode() == EditorMode::Play) {
+    if (m_context.Mode() == EditorMode::Play || m_focusFrames > 0) {
         return true;
     }
     for (const PanelRegistry::Entry& entry : m_panels.Entries()) {
@@ -194,14 +194,15 @@ void EditorShell::DrawPanels() {
         if (noPadding) {
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
         }
-        // A panel opened from code gets the focus (its tab selected) once its window exists; a window that
-        // appears for the first time is docked during Begin, so this is retried for a few frames.
+        // A panel opened from code gets the focus (its tab in front). A window that appears for the first time
+        // is docked during Begin and other new windows may take the focus, so this is retried (with redraws,
+        // see WantsContinuousRedraw) until its tab shows.
         const bool focus = m_focusFrames > 0 && entry.info.id == m_focusPanel;
         if (focus) {
             ImGui::SetNextWindowFocus();
         }
         const bool visible = ImGui::Begin(WindowName(entry.info).c_str(), &entry.open, entry.panel->WindowFlags());
-        if (focus && ((visible && ImGui::IsWindowFocused()) || --m_focusFrames == 0)) {
+        if (focus && (visible || --m_focusFrames == 0)) {
             m_focusFrames = 0;
         }
         if (noPadding) {
@@ -221,7 +222,7 @@ void EditorShell::OpenPanel(std::string_view id) {
     if (PanelRegistry::Entry* entry = m_panels.Find(id)) {
         entry->open = true;
         m_focusPanel = entry->info.id;
-        m_focusFrames = 3;
+        m_focusFrames = 10;
         ImGui::MarkIniSettingsDirty();
     }
 }
