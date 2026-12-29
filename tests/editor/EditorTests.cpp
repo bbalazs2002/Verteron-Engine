@@ -981,11 +981,13 @@ TEST_F(EditorFixture, MaximizeAndFullScreen) {
     EXPECT_TRUE(shell.MaximizedPanel().empty());
     EXPECT_FALSE(shell.WantsContinuousRedraw());
 
+#ifndef __EMSCRIPTEN__ // under Node.js there is no document to make full screen
     EXPECT_FALSE(platform::IsFullscreen());
     platform::SetFullscreen(true);
     ui.Frame(1); // the top bar shows the leave-full-screen icon
     EXPECT_TRUE(platform::IsFullscreen());
     platform::SetFullscreen(false);
+#endif
 }
 
 TEST_F(GeometryFixture, CreatesCurvesAndSurfacesWithEntities) {
