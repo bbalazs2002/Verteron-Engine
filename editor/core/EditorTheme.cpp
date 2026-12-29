@@ -1,5 +1,7 @@
 #include "core/EditorTheme.h"
 
+#include "core/IconsVerteron.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -13,7 +15,8 @@ namespace {
 EditorFonts g_fonts;
 f32 g_scale = 1.0f;
 
-ImFont* LoadFont(ImFontAtlas& atlas, const std::string& path, f32 size) {
+// `merge`: adds the glyphs to the font loaded just before (the icon font into each UI font).
+ImFont* LoadFont(ImFontAtlas& atlas, const std::string& path, f32 size, bool merge = false) {
     NativeFileReader files;
     const std::optional<std::string> bytes = files.ReadText(path);
     if (!bytes || bytes->empty()) {
@@ -27,6 +30,12 @@ ImFont* LoadFont(ImFontAtlas& atlas, const std::string& path, f32 size) {
     config.FontDataOwnedByAtlas = true;
     config.OversampleH = 2;
     config.OversampleV = 1;
+    if (merge) {
+        // Icons sit on the text's centre line and keep a fixed advance, so labels with icons line up.
+        config.MergeMode = true;
+        config.GlyphOffset = ImVec2(0.0f, size * 0.12f);
+        config.GlyphMinAdvanceX = size * 1.15f;
+    }
     std::strncpy(config.Name, path.substr(path.find_last_of('/') + 1).c_str(), sizeof(config.Name) - 1);
     return atlas.AddFontFromMemoryTTF(data, static_cast<int>(bytes->size()), size, &config);
 }
@@ -146,9 +155,20 @@ void EditorTheme::Apply(f32 dpiScale) {
 EditorFonts EditorTheme::LoadFonts(const std::string& directory, f32 dpiScale) {
     (void)dpiScale; // fonts are rasterized on demand at the scaled size (ImGui dynamic fonts)
     ImFontAtlas& atlas = *ImGui::GetIO().Fonts;
+    // Each UI font gets the icons (IconsVerteron.h) merged in.
+    const std::string icons = directory + "/" + ICON_VT_FONT_FILE;
     g_fonts.ui = LoadFont(atlas, directory + "/Inter-Regular.ttf", FontSize::Ui);
+    if (g_fonts.ui != nullptr) {
+        LoadFont(atlas, icons, FontSize::Ui, true);
+    }
     g_fonts.uiBold = LoadFont(atlas, directory + "/Inter-SemiBold.ttf", FontSize::Ui);
+    if (g_fonts.uiBold != nullptr) {
+        LoadFont(atlas, icons, FontSize::Ui, true);
+    }
     g_fonts.mono = LoadFont(atlas, directory + "/JetBrainsMono-Regular.ttf", FontSize::Mono);
+    if (g_fonts.mono != nullptr) {
+        LoadFont(atlas, icons, FontSize::Mono, true);
+    }
     if (g_fonts.ui == nullptr) {
         g_fonts.ui = atlas.AddFontDefault();
     }
@@ -209,12 +229,12 @@ void EditorTheme::Notice(const char* tag, const char* text) {
     ImGui::PopStyleColor(2);
 }
 
-void EditorTheme::TypeTag(const char* text, bool gpu) {
+void EditorTheme::TypeTag(const char* text, bool gpu, f32 rightInset) {
     ImGui::PushFont(g_fonts.mono, FontSize::Micro);
     const f32 width = ImGui::CalcTextSize(text).x;
     ImGui::SameLine();
     const ImVec2 cursor = ImGui::GetCursorScreenPos();
-    const f32 right = cursor.x + ImGui::GetContentRegionAvail().x;
+    const f32 right = cursor.x + ImGui::GetContentRegionAvail().x - rightInset;
     ImGui::SetCursorScreenPos(ImVec2(std::max(cursor.x, right - width - 4.0f * g_scale), cursor.y));
     ImGui::PushStyleColor(ImGuiCol_Text, gpu ? Palette::ParticleHover : Palette::Beam);
     ImGui::TextUnformatted(text);
@@ -249,6 +269,16 @@ bool EditorTheme::ToolButton(const char* label, bool active, ImVec2 size) {
     ImGui::PopStyleVar();
     if (active) {
         ImGui::PopStyleColor(4);
+    }
+    return pressed;
+}
+
+bool EditorTheme::IconButton(const char* label, const char* tooltip, bool active, bool primary) {
+    // Square: as wide as it is tall (the icon's fixed advance plus the frame padding).
+    const f32 side = ImGui::GetFrameHeight();
+    const bool pressed = primary ? PrimaryButton(label, ImVec2(side * 1.25f, side)) : ToolButton(label, active, ImVec2(side, side));
+    if (tooltip != nullptr && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort)) {
+        ImGui::SetTooltip("%s", tooltip);
     }
     return pressed;
 }

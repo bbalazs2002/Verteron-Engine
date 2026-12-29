@@ -9,6 +9,7 @@
 #include <imgui.h>
 
 #include "core/EditorTheme.h"
+#include "core/IconsVerteron.h"
 #include "scene/SceneComponents.h"
 
 namespace vt::editor {
@@ -116,12 +117,32 @@ void DetailsPanel::OnGui(EditorContext& context) {
     }
     ImGui::PopStyleColor();
     ImGui::PopFont();
+    // Hiding (the Visibility component, edited here instead of as a card).
+    bool hiddenInGame = context.HiddenInGame(entity);
+    if (ImGui::Checkbox("Hidden in game", &hiddenInGame)) {
+        context.SetHiddenInGame(entity, hiddenInGame);
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+        ImGui::SetTooltip("Not drawn in the game (Play mode and exported games), but it still exists: transforms, "
+                          "game code and later collisions use it, e.g. an invisible wall. The editor shows it while "
+                          "editing.");
+    }
+    if (context.HiddenInEditor(entity)) {
+        ImGui::SameLine(0.0f, 14.0f * EditorTheme::Scale());
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::Beam);
+        ImGui::TextUnformatted(ICON_VT_HIDDEN " hidden in the editor");
+        ImGui::PopStyleColor();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+            ImGui::SetTooltip("The Outliner's eye hides it while editing; click the eye there to show it.");
+        }
+    }
     ImGui::Spacing();
 
     const ComponentMask mask = world.ComponentsOf(entity);
     const ComponentId nameId = world.Registry().Register<Name>();
+    const ComponentId visibilityId = world.Registry().Register<Visibility>();
     for (u32 id = 0; id < kMaxComponents; ++id) {
-        if (mask.test(id) && id != nameId) { // the name is edited in the header
+        if (mask.test(id) && id != nameId && id != visibilityId) { // edited in the header
             DrawComponent(context, entity, static_cast<ComponentId>(id));
             if (!world.IsAlive(entity)) {
                 return;
@@ -392,6 +413,9 @@ void DetailsPanel::DrawAddComponent(EditorContext& context, Entity entity) {
                 continue;
             }
             const ComponentInfo& info = registry.Info(static_cast<ComponentId>(id));
+            if (info.name == "vt::Visibility") {
+                continue; // edited in the header
+            }
             const std::string title = ComponentTitle(info.name);
             if (ImGui::MenuItem(title.c_str())) {
                 std::vector<u8> bytes(info.size);

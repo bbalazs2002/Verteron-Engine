@@ -15,6 +15,7 @@
 
 #include "core/Base.h"
 #include "ecs/World.h"
+#include "scene/SceneComponents.h"
 
 namespace vt {
 
@@ -53,6 +54,11 @@ struct SceneSyncStats {
 class SceneSync {
 public:
     explicit SceneSync(World& world);
+
+    // Which Visibility flag hides nodes (they keep their slot, without a mesh). Changing it re-reads every
+    // node at the next Sync().
+    void SetVisibilityView(VisibilityView view);
+    VisibilityView GetVisibilityView() const { return m_view; }
 
     // Reads the world's changes. Afterwards the accessors describe the new state and ChangedSlots() lists
     // the slots whose records must be uploaded.
@@ -103,6 +109,8 @@ private:
     u32 m_stamp = 0;
     u32 m_syncedVersion = 0;
     bool m_firstSync = true;
+    bool m_readAll = false; // the visibility view changed: re-read every node
+    VisibilityView m_view = VisibilityView::Game;
     bool m_hierarchyChanged = false;
     bool m_renderablesChanged = false;
 };

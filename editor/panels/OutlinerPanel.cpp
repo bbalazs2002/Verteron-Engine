@@ -7,6 +7,7 @@
 #include <imgui.h>
 
 #include "core/EditorTheme.h"
+#include "core/IconsVerteron.h"
 #include "scene/SceneComponents.h"
 
 namespace vt::editor {
@@ -117,13 +118,38 @@ void OutlinerPanel::OnGui(EditorContext& context) {
     }
 }
 
+void OutlinerPanel::DrawEye(EditorContext& context, Entity entity, bool hidden, f32 rowTop, f32 size) {
+    // At the row's right edge: open eye (dim) or closed eye (beam). Hides in the editor only, with the
+    // children; the game still shows it (Details > Hidden in game hides it there).
+    ImGui::SameLine();
+    const ImVec2 cursor = ImGui::GetCursorScreenPos();
+    const f32 right = cursor.x + ImGui::GetContentRegionAvail().x;
+    ImGui::SetCursorScreenPos(ImVec2(right - size, rowTop));
+    ImGui::PushStyleColor(ImGuiCol_Button, Palette::Rgb(0, 0));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Palette::Elevated);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, Palette::Elevated);
+    ImGui::PushStyleColor(ImGuiCol_Border, Palette::Rgb(0, 0));
+    ImGui::PushStyleColor(ImGuiCol_Text, hidden ? Palette::Beam : Palette::TextDim);
+    ImGui::BeginDisabled(context.Mode() != EditorMode::Edit);
+    if (ImGui::Button(hidden ? ICON_VT_HIDDEN "##eye" : ICON_VT_VISIBLE "##eye", ImVec2(size, size))) {
+        context.SetHiddenInEditor(entity, !hidden);
+    }
+    ImGui::EndDisabled();
+    ImGui::PopStyleColor(5);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort)) {
+        ImGui::SetTooltip(hidden ? "Hidden in the editor (with its children): click to show. The game still shows it."
+                                 : "Hide in the editor (with its children); the game still shows it.");
+    }
+}
+
 void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filtering) {
     World& world = context.GetWorld();
     const std::vector<Entity> children = context.Hierarchy().ChildrenOf(entity);
     const bool selected = context.GetSelection().Contains(entity);
 
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick |
-                               ImGuiTreeNodeFlags_SpanFullWidth | ImGuiTreeNodeFlags_FramePadding;
+                               ImGuiTreeNodeFlags_SpanFullWidth | ImGuiTreeNodeFlags_FramePadding |
+                               ImGuiTreeNodeFlags_AllowOverlap; // the eye button sits on the row
     if (children.empty()) {
         flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
     }
@@ -145,6 +171,7 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
 
     ImGui::PushID(static_cast<int>(entity.index));
     const std::string name = DisplayName(world, entity);
+    const bool hiddenInEditor = context.HiddenInEditor(entity);
     bool open = false;
     if (m_renaming == entity) {
         // Inline rename field in place of the label.
@@ -164,7 +191,15 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
             m_renaming = kNullEntity;
         }
     } else {
+        // Hidden in the editor: a dimmed name (and the closed eye at the right).
+        if (hiddenInEditor) {
+            ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextDim);
+        }
         open = ImGui::TreeNodeEx("##node", flags, "%s", name.c_str());
+        if (hiddenInEditor) {
+            ImGui::PopStyleColor();
+        }
+        const f32 rowTop = ImGui::GetItemRectMin().y;
         if (selected) {
             // Beam outline of the selected row (VisualDesign 3: Header colour + outline at 55 %).
             ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -184,10 +219,12 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
         if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && children.empty()) {
             BeginRename(context, entity);
         }
+        const f32 eye = ImGui::GetFrameHeight();
         bool gpu = false;
         if (const char* tag = TagOf(world, entity, gpu)) {
-            EditorTheme::TypeTag(tag, gpu);
+            EditorTheme::TypeTag(tag, gpu, eye);
         }
+        DrawEye(context, entity, hiddenInEditor, rowTop, eye);
     }
     if (m_scrollTo == entity) {
         ImGui::SetScrollHereY(0.5f);

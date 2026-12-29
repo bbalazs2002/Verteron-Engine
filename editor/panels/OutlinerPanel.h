@@ -17,6 +17,7 @@ public:
     void OnEvent(EditorContext& context, const EditorEvent& event) override;
 
 private:
+    void DrawEye(EditorContext& context, Entity entity, bool hidden, f32 rowTop, f32 size);
     void DrawNode(EditorContext& context, Entity entity, bool filtering);
     void DrawContextMenu(EditorContext& context, Entity entity);
     bool MatchesFilter(EditorContext& context, Entity entity) const;

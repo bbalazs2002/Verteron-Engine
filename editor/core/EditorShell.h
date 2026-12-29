@@ -45,6 +45,9 @@ public:
     void ResetLayout() { m_resetLayout = true; }
     // Opens a panel by id (e.g. from a menu) and focuses it.
     void OpenPanel(std::string_view id);
+    // Maximize: the panel fills the whole work area (above the other panels) until restored. Empty: none.
+    void ToggleMaximized(std::string_view id);
+    const std::string& MaximizedPanel() const { return m_maximized; }
 
     // True if the next frame must be drawn even without input (Play mode, live panels).
     bool WantsContinuousRedraw() const;
@@ -53,6 +56,7 @@ public:
 
 private:
     void DispatchEvents();
+    void DrawMaximized(PanelRegistry::Entry& entry);
     void HandleShortcuts();
     void DrawTopBar();
     void DrawMenus();
@@ -82,6 +86,9 @@ private:
         int frames = 0;
     };
     std::vector<FocusRequest> m_focusRequests;
+    std::string m_maximized;      // id of the maximized panel
+    bool m_focusMaximized = false; // give it the focus once, when maximized
+    std::string m_focusedPanel;   // id of the panel that had the keyboard focus last frame (Shift+Space)
 };
 
 } // namespace vt::editor

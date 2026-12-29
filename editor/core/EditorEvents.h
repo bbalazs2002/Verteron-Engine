@@ -18,9 +18,10 @@ struct FocusEntityEvent { Entity entity; };  // frame this entity in the viewpor
 struct RenameEntityEvent { Entity entity; }; // start renaming in the Outliner
 struct PreviewFileEvent { std::string path; }; // show a file in the Code Editor panel (demo text, file details)
 struct BrowseFolderEvent { std::string folder; }; // show this folder in Content Browser > Files
+struct MaximizePanelEvent { std::string panel; };  // maximize this panel (its id), or restore it if it is
 
 using EditorEvent = std::variant<SceneReplacedEvent, ModeChangedEvent, FocusEntityEvent, RenameEntityEvent,
-                                 PreviewFileEvent, BrowseFolderEvent>;
+                                 PreviewFileEvent, BrowseFolderEvent, MaximizePanelEvent>;
 
 class EventQueue {
 public:

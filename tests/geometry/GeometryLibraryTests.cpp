@@ -168,6 +168,15 @@ TEST(CurveDraws, CollectsRenderersWithWorldMatrices) {
     EXPECT_EQ(draws[0].curve, 3u);
     EXPECT_FLOAT_EQ(draws[0].world[3][0], 10.0f);
     EXPECT_FLOAT_EQ(draws[0].world[3][1], 2.0f);
+
+    // Hidden: the editor view skips curves hidden in the editor, the game view those hidden in the game.
+    world.Add(child, Visibility{false, true});
+    world.Add(editorOnly, Visibility{true, false});
+    CollectCurveDraws(world, true, draws, VisibilityView::Game);
+    EXPECT_TRUE(draws.empty());
+    CollectCurveDraws(world, false, draws, VisibilityView::Editor);
+    ASSERT_EQ(draws.size(), 1u);
+    EXPECT_EQ(draws[0].curve, 3u);
 }
 
 // The GPU evaluators (engine/shaders/geometry/nurbs.wgsl) compute first derivatives from the basis of one

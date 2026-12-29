@@ -90,4 +90,16 @@ std::string QueryParameter(std::string_view) {
     return {};
 }
 
+namespace {
+bool g_fullscreen = false;
+}
+
+bool IsFullscreen() {
+    return g_fullscreen;
+}
+
+void SetFullscreen(bool on) {
+    g_fullscreen = on;
+}
+
 } // namespace vt::platform

@@ -63,11 +63,15 @@ public:
     // Section title (uppercase, bold, beam-hover), as the property cards in the mockup.
     static void SectionTitle(const char* text);
     // Right-aligned type tag on the current line (MESH, LIGHT, COMPUTE ...). `gpu` uses the particle colour.
-    static void TypeTag(const char* text, bool gpu);
+    // `rightInset`: space kept free at the right edge (e.g. for a button after the tag).
+    static void TypeTag(const char* text, bool gpu, f32 rightInset = 0.0f);
     // Primary (beam) button.
     static bool PrimaryButton(const char* label, ImVec2 size = ImVec2(0, 0));
     // Toggle-style tool button (active: beam-soft background and beam border).
     static bool ToolButton(const char* label, bool active, ImVec2 size = ImVec2(0, 0));
+    // A square button showing an icon (IconsVerteron.h; give the label a "##id" when the icon repeats) with a
+    // tooltip that names the action and its shortcut. `primary`: the beam style (Play).
+    static bool IconButton(const char* label, const char* tooltip, bool active = false, bool primary = false);
     // A full-width notice strip: a tag ("DEMO") and a wrapped, muted text (features shown but unavailable).
     static void Notice(const char* tag, const char* text);
 };

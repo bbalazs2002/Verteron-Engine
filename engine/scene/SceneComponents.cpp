@@ -15,6 +15,7 @@ void RegisterSceneComponents(ComponentRegistry& registry) {
     registry.Register<CurveRenderer>();
     registry.Register<CurveSweep>();
     registry.Register<PathFollower>();
+    registry.Register<Visibility>();
 }
 
 } // namespace vt

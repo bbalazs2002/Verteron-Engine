@@ -9,6 +9,7 @@
 #include "panels/CodeEditorPanel.h"
 #include "panels/SettingsPanel.h"
 #include "core/EditorTheme.h"
+#include "core/IconsVerteron.h"
 #include "platform/PlatformServices.h"
 
 namespace vt::editor {
@@ -124,6 +125,8 @@ void EditorShell::DispatchEvents() {
             OpenPanel(CodeEditorPanel::kId);
         } else if (std::holds_alternative<BrowseFolderEvent>(event)) {
             OpenPanel("content");
+        } else if (const auto* maximize = std::get_if<MaximizePanelEvent>(&event)) {
+            ToggleMaximized(maximize->panel);
         }
     }
 }
@@ -187,9 +190,57 @@ void EditorShell::BuildDefaultLayout(ImGuiID dockspace) {
     ImGui::DockBuilderFinish(dockspace);
 }
 
+void EditorShell::ToggleMaximized(std::string_view id) {
+    if (m_maximized == id || id.empty()) {
+        m_maximized.clear();
+    } else if (PanelRegistry::Entry* entry = m_panels.Find(id)) {
+        entry->open = true;
+        m_maximized = std::string(id);
+        m_focusMaximized = true;
+    }
+}
+
+void EditorShell::DrawMaximized(PanelRegistry::Entry& entry) {
+    // Over the work area (between the top bar and the status bar), above the docked panels.
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos);
+    ImGui::SetNextWindowSize(viewport->WorkSize);
+    if (m_focusMaximized) {
+        ImGui::SetNextWindowFocus();
+        m_focusMaximized = false;
+    }
+    const int flags = entry.panel->WindowFlags() | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse |
+                      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings;
+    const bool noPadding = entry.panel->NoPadding();
+    if (noPadding) {
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    }
+    bool open = true;
+    const std::string name = std::string(entry.info.title) + "  " ICON_VT_RESTORE " Shift+Space###maximized_" + std::string(entry.info.id);
+    const bool visible = ImGui::Begin(name.c_str(), &open, flags);
+    if (noPadding) {
+        ImGui::PopStyleVar();
+    }
+    if (visible) {
+        entry.panel->OnGui(m_context);
+    }
+    if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
+        m_focusedPanel = std::string(entry.info.id);
+    }
+    ImGui::End();
+    if (!open) {
+        m_maximized.clear(); // the close button restores
+    }
+}
+
 void EditorShell::DrawPanels() {
+    PanelRegistry::Entry* maximized = nullptr;
     for (PanelRegistry::Entry& entry : m_panels.Entries()) {
         if (!entry.open) {
+            continue;
+        }
+        if (entry.info.id == m_maximized) {
+            maximized = &entry; // drawn on top, after the others (its docked tab stays empty meanwhile)
             continue;
         }
         const bool noPadding = entry.panel->NoPadding();
@@ -223,10 +274,18 @@ void EditorShell::DrawPanels() {
         if (visible) {
             entry.panel->OnGui(m_context);
         }
+        if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
+            m_focusedPanel = std::string(entry.info.id);
+        }
         ImGui::End();
         if (!entry.open) {
             ImGui::MarkIniSettingsDirty();
         }
+    }
+    if (maximized != nullptr) {
+        DrawMaximized(*maximized);
+    } else {
+        m_maximized.clear(); // closed meanwhile
     }
 }
 
@@ -241,6 +300,14 @@ void EditorShell::OpenPanel(std::string_view id) {
 
 void EditorShell::HandleShortcuts() {
     const ImGuiInputFlags global = ImGuiInputFlags_RouteGlobal;
+    // Shift+Space: maximize the focused panel or restore (not while typing: it would be a space).
+    if (!ImGui::GetIO().WantTextInput && ImGui::Shortcut(ImGuiMod_Shift | ImGuiKey_Space, global)) {
+        ToggleMaximized(m_maximized.empty() ? std::string_view(m_focusedPanel) : std::string_view(m_maximized));
+    }
+    // Shift+F11: the page's full screen (F11 alone is the browser's own full screen).
+    if (ImGui::Shortcut(ImGuiMod_Shift | ImGuiKey_F11, global)) {
+        platform::SetFullscreen(!platform::IsFullscreen());
+    }
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, global)) {
         m_context.UndoLast();
     }
@@ -316,49 +383,56 @@ void EditorShell::DrawTopBar() {
             DrawMenus();
             ImGui::PopStyleVar(); // regular padding for the buttons
 
-            // Center: Play / Pause / Stop.
+            // Center: Play / Pause / Stop (icons; the tooltips name them).
             const EditorMode mode = m_context.Mode();
-            const f32 buttonWidth = 64.0f * s;
-            const f32 total = buttonWidth * 3.0f + ImGui::GetStyle().ItemSpacing.x * 2.0f;
+            const f32 side = ImGui::GetFrameHeight();
+            const f32 total = side * 1.25f + side + ImGui::GetStyle().ItemSpacing.x;
             ImGui::SameLine();
             ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), (ImGui::GetWindowWidth() - total) * 0.5f));
             const f32 y = (ImGui::GetWindowHeight() - ImGui::GetFrameHeight()) * 0.5f;
             ImGui::SetCursorPosY(y);
             if (mode == EditorMode::Play) {
-                if (EditorTheme::ToolButton("Pause", false, ImVec2(buttonWidth, 0))) {
+                if (EditorTheme::IconButton(ICON_VT_PAUSE "##pause", "Pause", false, true)) {
                     m_context.Pause();
                 }
-            } else if (EditorTheme::PrimaryButton(mode == EditorMode::Paused ? "Resume" : "Play", ImVec2(buttonWidth, 0))) {
+            } else if (EditorTheme::IconButton(ICON_VT_PLAY "##play", mode == EditorMode::Paused ? "Resume (Ctrl+P)" : "Play (Ctrl+P)",
+                                               false, true)) {
                 m_context.Play();
             }
             ImGui::SameLine();
             ImGui::SetCursorPosY(y);
             ImGui::BeginDisabled(mode == EditorMode::Edit);
-            if (EditorTheme::ToolButton("Stop", false, ImVec2(buttonWidth, 0))) {
+            if (EditorTheme::IconButton(ICON_VT_STOP "##stop", "Stop (Ctrl+P)")) {
                 m_context.Stop();
             }
             ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                ImGui::SetTooltip("Play / Stop: Ctrl+P");
-            }
 
-            // Right: undo/redo.
-            const f32 undoWidth = 54.0f * s;
+            // Right: undo / redo, full screen.
+            const f32 spacing = ImGui::GetStyle().ItemSpacing.x;
             ImGui::SameLine();
-            ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() - undoWidth * 2.0f - 20.0f * s));
+            ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() - side * 3.0f - spacing * 2.0f - 14.0f * s));
             ImGui::SetCursorPosY(y);
             ImGui::BeginDisabled(!m_context.Undo().CanUndo() || mode != EditorMode::Edit);
-            if (EditorTheme::ToolButton("Undo", false, ImVec2(undoWidth, 0))) {
+            const std::string undoTip = m_context.Undo().CanUndo() ? "Undo " + std::string(m_context.Undo().UndoName()) + " (Ctrl+Z)" : "Undo (Ctrl+Z)";
+            if (EditorTheme::IconButton(ICON_VT_UNDO "##undo", undoTip.c_str())) {
                 m_context.UndoLast();
             }
             ImGui::EndDisabled();
             ImGui::SameLine();
             ImGui::SetCursorPosY(y);
             ImGui::BeginDisabled(!m_context.Undo().CanRedo() || mode != EditorMode::Edit);
-            if (EditorTheme::ToolButton("Redo", false, ImVec2(undoWidth, 0))) {
+            const std::string redoTip = m_context.Undo().CanRedo() ? "Redo " + std::string(m_context.Undo().RedoName()) + " (Ctrl+Y)" : "Redo (Ctrl+Y)";
+            if (EditorTheme::IconButton(ICON_VT_REDO "##redo", redoTip.c_str())) {
                 m_context.RedoLast();
             }
             ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::SetCursorPosY(y);
+            const bool fullscreen = platform::IsFullscreen();
+            if (EditorTheme::IconButton(fullscreen ? ICON_VT_FULLSCREEN_EXIT "##fullscreen" : ICON_VT_FULLSCREEN "##fullscreen",
+                                        fullscreen ? "Leave full screen (F11 / Esc)" : "Full screen (Shift+F11)")) {
+                platform::SetFullscreen(!fullscreen);
+            }
             ImGui::EndMenuBar();
         } else {
             ImGui::PopStyleVar();
@@ -510,6 +584,22 @@ void EditorShell::DrawMenus() {
                 entry.open = !entry.open;
                 ImGui::MarkIniSettingsDirty();
             }
+        }
+        ImGui::Separator();
+        if (!m_maximized.empty()) {
+            if (ImGui::MenuItem("Restore panel", "Shift+Space")) {
+                ToggleMaximized(m_maximized);
+            }
+        } else {
+            const PanelRegistry::Entry* focused = m_panels.Find(m_focusedPanel);
+            const std::string label = focused != nullptr ? "Maximize " + std::string(focused->info.title) : std::string("Maximize panel");
+            if (ImGui::MenuItem(label.c_str(), "Shift+Space", false, focused != nullptr)) {
+                ToggleMaximized(m_focusedPanel);
+            }
+        }
+        const bool fullscreen = platform::IsFullscreen();
+        if (ImGui::MenuItem("Full screen", "Shift+F11", fullscreen)) {
+            platform::SetFullscreen(!fullscreen);
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Reset layout")) {

@@ -34,6 +34,67 @@ void EditorContext::SetProjectRoot(std::string root) {
     ++m_projectFilesRevision;
 }
 
+namespace {
+
+// The command that gives `entity` this Visibility (removing the component when nothing is hidden).
+std::unique_ptr<IUndoableCommand> MakeSetVisibility(World& world, Entity entity, Visibility visibility, std::string name) {
+    if (!visibility.hiddenInEditor && !visibility.hiddenInGame) {
+        return MakeRemoveComponent<Visibility>(world, entity, std::move(name));
+    }
+    return MakeSetComponent(world, entity, visibility, false, std::move(name));
+}
+
+} // namespace
+
+void EditorContext::SetHiddenInEditor(Entity entity, bool hidden) {
+    if (!m_world.IsAlive(entity)) {
+        return;
+    }
+    auto composite = std::make_unique<CompositeCommand>(hidden ? "Hide in editor" : "Show in editor");
+    std::vector<Entity> pending{entity};
+    const SceneHierarchy& hierarchy = Hierarchy();
+    while (!pending.empty()) {
+        const Entity e = pending.back();
+        pending.pop_back();
+        Visibility visibility;
+        if (const Visibility* current = m_world.GetConst<Visibility>(e)) {
+            visibility = *current;
+        }
+        if (visibility.hiddenInEditor != hidden) {
+            visibility.hiddenInEditor = hidden;
+            composite->Add(MakeSetVisibility(m_world, e, visibility, ""));
+        }
+        const std::vector<Entity>& children = hierarchy.ChildrenOf(e);
+        pending.insert(pending.end(), children.begin(), children.end());
+    }
+    if (!composite->Empty()) {
+        Execute(std::move(composite));
+    }
+}
+
+void EditorContext::SetHiddenInGame(Entity entity, bool hidden) {
+    if (!m_world.IsAlive(entity)) {
+        return;
+    }
+    Visibility visibility;
+    if (const Visibility* current = m_world.GetConst<Visibility>(entity)) {
+        visibility = *current;
+    }
+    if (visibility.hiddenInGame == hidden) {
+        return;
+    }
+    visibility.hiddenInGame = hidden;
+    Execute(MakeSetVisibility(m_world, entity, visibility, hidden ? "Hide in game" : "Show in game"));
+}
+
+bool EditorContext::HiddenInEditor(Entity entity) const {
+    return IsHidden(m_world.GetConst<Visibility>(entity), VisibilityView::Editor);
+}
+
+bool EditorContext::HiddenInGame(Entity entity) const {
+    return IsHidden(m_world.GetConst<Visibility>(entity), VisibilityView::Game);
+}
+
 void EditorContext::FilesChanged(const FileChangeSet& changes) {
     ++m_projectFilesRevision;
     if (m_fileChangeHandler && !changes.Empty()) {

@@ -34,6 +34,10 @@ std::optional<std::string> LoadSetting(std::string_view key);
 void SaveSetting(std::string_view key, std::string_view value);
 // A query parameter of the page URL (?name=value), empty if absent.
 std::string QueryParameter(std::string_view name);
+// Full screen for the whole page (web: the Fullscreen API on the document, so page overlays stay visible;
+// entering needs a recent user gesture, Esc leaves). Native headless: a flag only.
+bool IsFullscreen();
+void SetFullscreen(bool on);
 
 } // namespace platform
 } // namespace vt

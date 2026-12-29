@@ -34,6 +34,22 @@ struct CurveRenderer {
 };
 static_assert(sizeof(CurveRenderer) == 24 && alignof(CurveRenderer) == 4, "game code sees vt::CurveRenderer with this layout (sdk.h)");
 
+// Hides the node from drawing; it still exists for transforms, game code and (later) collisions. The
+// editor's Edit mode skips `hiddenInEditor` nodes (the Outliner's eye); the game (Play mode, exported games)
+// skips `hiddenInGame` nodes, e.g. an invisible wall. Each flag applies to this node only (the editor sets the
+// eye on a whole subtree).
+struct Visibility {
+    bool hiddenInEditor = false;
+    bool hiddenInGame = false;
+};
+
+// Which flag of Visibility applies: the editor's view while editing, or the game's.
+enum class VisibilityView : u8 { Editor, Game };
+
+inline bool IsHidden(const Visibility* visibility, VisibilityView view) {
+    return visibility != nullptr && (view == VisibilityView::Editor ? visibility->hiddenInEditor : visibility->hiddenInGame);
+}
+
 // A profile swept along a curve (geometry/curves/CurveSweep.h): the engine builds the mesh (rings = the
 // curve's sample count) and keeps the node's MeshRenderer pointing at it with `material`.
 struct CurveSweep {
@@ -129,6 +145,7 @@ VT_COMPONENT(vt::Light, 2, VT_FIELD(type, vt::EnumNames("Directional\0Point\0Spo
              VT_FIELD(outerConeDegrees, vt::Range(0.0f, 89.0f)), VT_FIELD(castShadows),
              VT_FIELD(shadowBias, vt::Range(0.0f, 10.0f)));
 VT_COMPONENT(vt::Name, 1, VT_FIELD(value));
+VT_COMPONENT(vt::Visibility, 1, VT_FIELD(hiddenInEditor), VT_FIELD(hiddenInGame));
 VT_COMPONENT(vt::Spin, 1, VT_FIELD(axis), VT_FIELD(radiansPerSecond, vt::Range(-20.0f, 20.0f)));
 VT_COMPONENT(vt::Camera, 1, VT_FIELD(fovDegrees, vt::Range(5.0f, 150.0f)), VT_FIELD(nearPlane, vt::Range(0.001f, 100.0f)),
              VT_FIELD(farPlane, vt::Range(0.01f, 100000.0f)), VT_FIELD(active));

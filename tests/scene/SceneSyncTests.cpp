@@ -142,6 +142,35 @@ TEST_F(SceneSyncTest, BreaksParentCycles) {
     EXPECT_EQ(sync.Transforms()[sync.SlotOf(c)].depth, sync.Transforms()[sync.SlotOf(b)].depth + 1);
 }
 
+TEST_F(SceneSyncTest, HiddenNodesDrawNothingInTheirView) {
+    const Entity a = Node({0, 0, 0}, kNullEntity, true);
+    const Entity b = Node({1, 0, 0}, kNullEntity, true);
+    world.Add(a, Visibility{true, false}); // hidden in the editor only
+    sync.SetVisibilityView(VisibilityView::Editor);
+    sync.Sync();
+    EXPECT_EQ(sync.Renders()[sync.SlotOf(a)].mesh, kNoMesh);
+    EXPECT_EQ(sync.Renders()[sync.SlotOf(b)].mesh, 3u);
+
+    // Play: the game view shows it again.
+    NextFrame();
+    sync.SetVisibilityView(VisibilityView::Game);
+    sync.Sync();
+    EXPECT_EQ(sync.Renders()[sync.SlotOf(a)].mesh, 3u);
+
+    // Hidden in the game, changed in place.
+    NextFrame();
+    world.Get<Visibility>(a)->hiddenInGame = true;
+    sync.Sync();
+    EXPECT_EQ(sync.Renders()[sync.SlotOf(a)].mesh, kNoMesh);
+
+    // Removing the component shows it.
+    NextFrame();
+    world.Remove<Visibility>(a);
+    sync.Sync();
+    EXPECT_EQ(sync.Renders()[sync.SlotOf(a)].mesh, 3u);
+    EXPECT_EQ(sync.Renders()[sync.SlotOf(b)].mesh, 3u);
+}
+
 TEST_F(SceneSyncTest, ManyNodesStayConsistent) {
     std::vector<Entity> nodes;
     for (int i = 0; i < 3000; ++i) {

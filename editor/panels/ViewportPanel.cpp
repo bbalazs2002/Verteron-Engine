@@ -8,11 +8,19 @@
 #include <ImGuizmo.h>
 
 #include "core/EditorTheme.h"
+#include "core/IconsVerteron.h"
 #include "scene/SceneComponents.h"
 
 namespace vt::editor {
 
 namespace {
+
+// Hidden from drawing in the current mode (Visibility): Edit mode follows the Outliner's eye, Play the game.
+bool HiddenNow(EditorContext& context, Entity e) {
+    const VisibilityView view = context.Mode() == EditorMode::Edit ? VisibilityView::Editor : VisibilityView::Game;
+    return IsHidden(context.GetWorld().GetConst<Visibility>(e), view);
+}
+
 
 // A HUD pill: a small overlay window in a corner of the viewport (surface @ 88 %, beam-tinted border).
 bool BeginPill(const char* id, ImVec2 position, ImVec2 pivot) {
@@ -192,6 +200,9 @@ Entity ViewportPanel::SceneIconAt(EditorContext& context, ImVec2 mouse) const {
     f32 bestDistance = radius * radius;
     World& world = context.GetWorld();
     auto consider = [&](Entity e) {
+        if (HiddenNow(context, e)) {
+            return;
+        }
         const std::optional<ImVec2> p = Project(glm::vec3(WorldMatrix(world, e)[3]));
         if (!p) {
             return;
@@ -520,6 +531,9 @@ void ViewportPanel::DrawSceneIcons(EditorContext& context) {
     draw->PushClipRect(m_origin, ImVec2(m_origin.x + m_size.x, m_origin.y + m_size.y), true);
     const f32 s = EditorTheme::Scale();
     world.Select<const Light>().EachWithEntity([&](Entity e, const Light& light) {
+        if (HiddenNow(context, e)) {
+            return;
+        }
         const glm::mat4 matrix = WorldMatrix(world, e);
         const std::optional<ImVec2> p = Project(glm::vec3(matrix[3]));
         if (!p) {
@@ -544,7 +558,7 @@ void ViewportPanel::DrawSceneIcons(EditorContext& context) {
     });
     // Cameras: a small view frustum along the node's -Z axis (not the one the viewport looks through).
     world.Select<const Camera>().EachWithEntity([&](Entity e, const Camera& camera) {
-        if (IsViewedCamera(context, e)) {
+        if (IsViewedCamera(context, e) || HiddenNow(context, e)) {
             return;
         }
         const glm::mat4 matrix = WorldMatrix(world, e);
@@ -591,29 +605,29 @@ void ViewportPanel::DrawHud(EditorContext& context) {
     // Top left: tools and gizmo space.
     if (BeginPill("##hud_tools", ImVec2(m_origin.x + margin, m_origin.y + margin), ImVec2(0, 0))) {
         struct ToolEntry {
-            const char* label;
-            const char* hint;
+            const char* icon;
+            const char* tooltip;
             GizmoTool tool;
         };
-        static const ToolEntry kTools[] = {{"Select", "1", GizmoTool::Select},
-                                           {"Move", "2", GizmoTool::Move},
-                                           {"Rotate", "3", GizmoTool::Rotate},
-                                           {"Scale", "4", GizmoTool::Scale}};
+        static const ToolEntry kTools[] = {{ICON_VT_SELECT "##select", "Select (1)", GizmoTool::Select},
+                                           {ICON_VT_MOVE "##move", "Move (2)", GizmoTool::Move},
+                                           {ICON_VT_ROTATE "##rotate", "Rotate (3)", GizmoTool::Rotate},
+                                           {ICON_VT_SCALE "##scale", "Scale (4)", GizmoTool::Scale}};
         for (const ToolEntry& entry : kTools) {
-            if (EditorTheme::ToolButton(entry.label, context.Tool() == entry.tool)) {
+            if (EditorTheme::IconButton(entry.icon, entry.tooltip, context.Tool() == entry.tool)) {
                 context.SetTool(entry.tool);
-            }
-            if (ImGui::IsItemHovered()) {
-                ImGui::SetTooltip("%s (%s)", entry.label, entry.hint);
             }
             ImGui::SameLine();
         }
         const bool local = context.Space() == GizmoSpace::Local;
-        if (EditorTheme::ToolButton(local ? "Local" : "World", false)) {
+        if (EditorTheme::IconButton(local ? ICON_VT_AXES "##space" : ICON_VT_WORLD "##space",
+                                    local ? "Gizmo space: local (click for world; Ctrl while dragging snaps)"
+                                          : "Gizmo space: world (click for local; Ctrl while dragging snaps)")) {
             context.SetSpace(local ? GizmoSpace::World : GizmoSpace::Local);
         }
-        if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Gizmo space (Ctrl while dragging snaps)");
+        ImGui::SameLine();
+        if (EditorTheme::IconButton(ICON_VT_MAXIMIZE "##maximize", "Maximize the viewport (Shift+Space)")) {
+            context.Events().Post(MaximizePanelEvent{"viewport"});
         }
     }
     EndPill();
@@ -634,23 +648,21 @@ void ViewportPanel::DrawHud(EditorContext& context) {
         }
         ImGui::SameLine();
         bool grid = context.ShowGrid();
-        if (EditorTheme::ToolButton("Grid", grid)) {
+        if (EditorTheme::IconButton(ICON_VT_GRID "##grid", "Grid", grid)) {
             context.SetShowGrid(!grid);
         }
         ImGui::SameLine();
         bool icons = context.ShowLightIcons();
-        if (EditorTheme::ToolButton("Icons", icons)) {
+        if (EditorTheme::IconButton(ICON_VT_LIGHT "##icons", "Icons of lights and cameras", icons)) {
             context.SetShowLightIcons(!icons);
         }
         ImGui::SameLine();
         bool game = context.GameView();
-        if (EditorTheme::ToolButton("Game camera", game)) {
+        if (EditorTheme::IconButton(ICON_VT_CAMERA "##game", context.GameCamera() || context.Mode() == EditorMode::Edit
+                                        ? "Game camera: in Play mode, look through the scene's active camera (what the exported game shows)."
+                                        : "Game camera: the scene has no active camera, Play mode uses the editor camera.",
+                                    game)) {
             context.SetGameView(!game);
-        }
-        if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip(context.GameCamera() || context.Mode() == EditorMode::Edit
-                                  ? "In Play mode, look through the scene's active camera (what the exported game shows)."
-                                  : "The scene has no active camera: Play mode uses the editor camera.");
         }
     }
     EndPill();

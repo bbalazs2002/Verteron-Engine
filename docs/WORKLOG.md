@@ -104,12 +104,19 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   - pan and dolly follow the camera speed (Shift + wheel);
   - files that are not text (`build/game.wasm`, images, models) open as a description in the Code Editor panel;
   - View > Icons (was "Light icons").
-- [ ] Planned (user proposals, 2026-12-29):
-  - full-screen mode for the editor (Fullscreen API) and maximize for single panels (mainly the code editor);
-  - hide in the Outliner (editor only, not saved into the game) and *Hidden in game* in the Details panel (a
-    component the renderer and later the collision detection respect);
-  - icons instead of button labels (own icon font; Lucide subset `VerteronIcons.ttf` supplied, Tabler
-    preferred by the user: choose, then subset with the same `ICON_VT_*` names).
+- [x] User proposals (2026-12-29):
+  - full screen: the top bar's button, View > Full screen, Shift+F11 (Fullscreen API on the page;
+    `platform::SetFullscreen`);
+  - maximize a panel over the whole work area: Shift+Space on the focused panel, Window > Maximize, the
+    maximize buttons of the Viewport and the Code Editor (`MaximizePanelEvent`); the same again, or the
+    window's close button, restores;
+  - hiding (`Visibility` component): the Outliner's eye hides an entity and its children in the editor
+    only (one undo step), Details > *Hidden in game* hides it in Play mode and exported games; the
+    renderer (`SceneSync::SetVisibilityView`), curve draws and viewport icons respect it; lights still
+    light the scene; collisions will keep using hidden entities (an invisible wall);
+  - icons instead of button labels: Tabler Icons subset `VerteronIcons.ttf` (`tools/icons/build_icons.py`,
+    `ICON_VT_*` in `IconsVerteron.h`) on the top bar, the viewport HUD, the Outliner, the file manager, the
+    Code Editor and the Uploads panel, each with a tooltip.
 - [ ] Manual browser check of the local folder (File > Open local folder, Chromium) with a native IDE: the
   feature exists since M4 (two-way mirroring, `vt build` / CMake for the IDE) but was never tried by hand.
 - [ ] Later (to be discussed, CurvesAndSurfaces 12): more parametrizations (control polygon, Foley–Nielson,

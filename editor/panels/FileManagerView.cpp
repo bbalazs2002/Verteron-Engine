@@ -10,6 +10,7 @@
 
 #include "core/DemoProject.h"
 #include "core/EditorTheme.h"
+#include "core/IconsVerteron.h"
 
 namespace vt::editor {
 
@@ -60,20 +61,12 @@ bool Contains(std::string_view text, const char* filter) {
            }) != text.end();
 }
 
-// A small glyph in front of a name: a folder tab or a page.
+// The icon in front of a name: a folder or a file.
 void Glyph(bool folder) {
-    const f32 s = EditorTheme::Scale();
-    const ImVec2 p = ImGui::GetCursorScreenPos();
-    const f32 h = ImGui::GetTextLineHeight();
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    if (folder) {
-        draw->AddRectFilled(ImVec2(p.x, p.y + h * 0.22f), ImVec2(p.x + 6.0f * s, p.y + h * 0.36f), Palette::Beam, 1.5f * s);
-        draw->AddRectFilled(ImVec2(p.x, p.y + h * 0.32f), ImVec2(p.x + 13.0f * s, p.y + h * 0.86f), Palette::Beam, 2.0f * s);
-    } else {
-        draw->AddRect(ImVec2(p.x + 1.5f * s, p.y + h * 0.14f), ImVec2(p.x + 11.0f * s, p.y + h * 0.9f), Palette::TextMuted, 1.5f * s, 1.2f * s);
-    }
-    ImGui::Dummy(ImVec2(16.0f * s, h));
-    ImGui::SameLine(0.0f, 2.0f * s);
+    ImGui::PushStyleColor(ImGuiCol_Text, folder ? Palette::Beam : Palette::TextMuted);
+    ImGui::TextUnformatted(folder ? ICON_VT_FOLDER : ICON_VT_FILE);
+    ImGui::PopStyleColor();
+    ImGui::SameLine(0.0f, 4.0f * EditorTheme::Scale());
 }
 
 void ProjectOnlyTooltip(bool available) {
@@ -186,7 +179,7 @@ void FileManagerView::DrawToolbar(EditorContext& context) {
     const f32 s = EditorTheme::Scale();
     const bool project = context.Project() != nullptr;
     ImGui::BeginDisabled(m_folder.empty());
-    if (ImGui::Button("Up")) {
+    if (EditorTheme::IconButton(ICON_VT_UP "##up", "Up to the parent folder")) {
         Navigate(ParentFolder(m_folder));
     }
     ImGui::EndDisabled();
@@ -216,11 +209,11 @@ void FileManagerView::DrawToolbar(EditorContext& context) {
         rest = slash == std::string_view::npos ? std::string_view{} : rest.substr(slash + 1);
     }
     // Right side: actions and the filter.
-    const f32 right = 120.0f * s + 230.0f * s + 140.0f * s;
+    const f32 right = ImGui::GetFrameHeight() * 2.0f + ImGui::GetStyle().ItemSpacing.x * 2.0f + 200.0f * s;
     const f32 pathEnd = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x; // end of the path bar (window x)
     const f32 contentRight = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
     ImGui::SameLine(std::max(pathEnd + 12.0f * s, contentRight - right));
-    if (ImGui::Button("New folder")) {
+    if (EditorTheme::IconButton(ICON_VT_FOLDER_NEW "##newfolder", "New folder")) {
         FileChangeSet changes;
         std::string error;
         if (const auto folder = context.Files().NewFolder(m_folder, changes, error)) {
@@ -231,11 +224,12 @@ void FileManagerView::DrawToolbar(EditorContext& context) {
     }
     ImGui::SameLine();
     ImGui::BeginDisabled(!project);
-    if (ImGui::Button("Import files...") && project) {
+    if (EditorTheme::IconButton(ICON_VT_UPLOAD "##import", project ? "Import files (or drop files onto the editor)"
+                                                                   : "Import files\nAvailable inside a server project: open the editor from the Projects page.") &&
+        project) {
         context.Project()->ImportFiles();
     }
     ImGui::EndDisabled();
-    ProjectOnlyTooltip(project);
     ImGui::SameLine();
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::InputTextWithHint("##filter", "Filter", m_filter, sizeof(m_filter));
@@ -285,16 +279,16 @@ void FileManagerView::DrawItemMenu(EditorContext& context, const FileNode& node)
         Open(context, node);
     }
     ImGui::Separator();
-    if (ImGui::MenuItem("Rename...")) {
+    if (ImGui::MenuItem(ICON_VT_RENAME "  Rename...")) {
         StartRename(node.path);
     }
-    if (ImGui::MenuItem("Cut")) {
+    if (ImGui::MenuItem(ICON_VT_CUT "  Cut")) {
         m_clipboard = Clipboard{node.path, true};
     }
-    if (ImGui::MenuItem("Copy")) {
+    if (ImGui::MenuItem(ICON_VT_COPY "  Copy")) {
         m_clipboard = Clipboard{node.path, false};
     }
-    if (node.folder && ImGui::MenuItem("Paste into", nullptr, false, m_clipboard.has_value())) {
+    if (node.folder && ImGui::MenuItem(ICON_VT_PASTE "  Paste into", nullptr, false, m_clipboard.has_value())) {
         Paste(context, node.path);
     }
     if (ImGui::MenuItem("Duplicate")) {
@@ -311,7 +305,7 @@ void FileManagerView::DrawItemMenu(EditorContext& context, const FileNode& node)
     }
     ImGui::Separator();
     ImGui::PushStyleColor(ImGuiCol_Text, Palette::Err);
-    if (ImGui::MenuItem("Delete...")) {
+    if (ImGui::MenuItem(ICON_VT_DELETE "  Delete...")) {
         m_deletePath = node.path;
         m_openDelete = true;
     }
@@ -381,7 +375,7 @@ void FileManagerView::DrawList(EditorContext& context) {
     }
     // Right click beside the items: actions on the current folder.
     if (ImGui::BeginPopupContextWindow("##folder", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
-        if (ImGui::MenuItem("New folder")) {
+        if (ImGui::MenuItem(ICON_VT_FOLDER_NEW "  New folder")) {
             FileChangeSet changes;
             std::string error;
             if (const auto folder = context.Files().NewFolder(m_folder, changes, error)) {
@@ -390,11 +384,11 @@ void FileManagerView::DrawList(EditorContext& context) {
             }
             Finish(context, changes, error, "New folder");
         }
-        if (ImGui::MenuItem("Paste", nullptr, false, m_clipboard.has_value())) {
+        if (ImGui::MenuItem(ICON_VT_PASTE "  Paste", nullptr, false, m_clipboard.has_value())) {
             Paste(context, m_folder);
         }
         const bool project = context.Project() != nullptr;
-        if (ImGui::MenuItem("Import files...", nullptr, false, project) && project) {
+        if (ImGui::MenuItem(ICON_VT_UPLOAD "  Import files...", nullptr, false, project) && project) {
             context.Project()->ImportFiles();
         }
         ProjectOnlyTooltip(project);

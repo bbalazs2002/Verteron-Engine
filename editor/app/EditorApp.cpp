@@ -567,6 +567,9 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     m_gameCode->Tick(frame.deltaSeconds);
     m_context->Tick(frame.deltaSeconds);
     m_sweeps->Update(*m_world, m_geometry); // sweep meshes follow their curves and settings
+    // Edit mode hides what the Outliner's eye hides; Play and Pause show the scene as the game does.
+    const VisibilityView view = m_context->Mode() == EditorMode::Edit ? VisibilityView::Editor : VisibilityView::Game;
+    m_sync->SetVisibilityView(view);
     const SceneSyncStats stats = m_sync->Sync();
     const bool lightsChanged = m_lights->Sync(*m_sync);
     const bool sceneChanged = stats.changedSlots > 0 || stats.hierarchyChanged;
@@ -609,7 +612,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     const bool geometryChanged = m_geometry.Revision() != m_geometryRevision;
     m_geometryRevision = m_geometry.Revision();
     std::vector<CurveDraw> curveDraws;
-    CollectCurveDraws(*m_world, m_context->GameViewActive(), curveDraws);
+    CollectCurveDraws(*m_world, m_context->GameViewActive(), curveDraws, view);
     const bool curvesChanged = curveDraws != m_curveDraws;
     if (curvesChanged) {
         m_curveDraws = std::move(curveDraws);

@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <cstdio>
 #include <span>
+#include <string>
 
 #include <imgui.h>
 
 #include "core/DemoProject.h"
 #include "core/EditorTheme.h"
+#include "core/IconsVerteron.h"
 
 namespace vt::editor {
 
@@ -120,17 +122,15 @@ void UploadsPanel::OnGui(EditorContext& context) {
     ProjectSession* project = context.Project();
     const bool available = project != nullptr;
     ImGui::BeginDisabled(!available);
-    if (ImGui::Button("Import files...") && project != nullptr) {
+    const std::string suffix = available ? std::string() : std::string("\n") + kProjectOnlyHint;
+    if (EditorTheme::IconButton(ICON_VT_UPLOAD "##import", ("Import files" + suffix).c_str()) && project != nullptr) {
         project->ImportFiles();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Clear finished") && project != nullptr) {
+    if (EditorTheme::IconButton(ICON_VT_CHECK "##clear", ("Clear finished uploads" + suffix).c_str()) && project != nullptr) {
         project->ClearFinishedUploads();
     }
     ImGui::EndDisabled();
-    if (!available && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        ImGui::SetTooltip("%s", kProjectOnlyHint);
-    }
     if (!available) {
         EditorTheme::Notice("DEMO", "Sample uploads. In a server project files go up in chunks, continue after a "
                                     "lost connection and count against the project's storage quota.");

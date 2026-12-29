@@ -88,6 +88,12 @@ public:
     void DuplicateSelection();
     void Reparent(Entity entity, Entity parent);
     void Rename(Entity entity, const std::string& name);
+    // Hiding (Visibility), undoable. In the editor: the entity and its descendants (the Outliner's eye). In
+    // the game: the entity only (Details panel). The component is removed when neither flag is set.
+    void SetHiddenInEditor(Entity entity, bool hidden);
+    void SetHiddenInGame(Entity entity, bool hidden);
+    bool HiddenInEditor(Entity entity) const;
+    bool HiddenInGame(Entity entity) const;
     // Frames the primary selection in the viewport.
     void FocusSelection();
     // World-space bounding sphere estimate of an entity (unit mesh bounds scaled), for focusing.

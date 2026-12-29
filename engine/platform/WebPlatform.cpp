@@ -300,6 +300,16 @@ EM_JS(void, vt_storage_set, (const char* key, const char* value), {
     }
 });
 
+EM_JS(int, vt_is_fullscreen, (), { return globalThis.document && document.fullscreenElement ? 1 : 0; });
+EM_JS(void, vt_set_fullscreen, (int on), {
+    if (!globalThis.document) return;
+    if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function (e) { console.warn("full screen refused: " + e.message); });
+    } else if (!on && document.fullscreenElement) {
+        document.exitFullscreen().catch(function () {});
+    }
+});
+
 EM_JS(char*, vt_query_parameter, (const char* name), {
     const value = new URLSearchParams(window.location.search).get(UTF8ToString(name));
     return stringToNewUTF8(value === null ? "" : value);
@@ -361,6 +371,14 @@ void SaveSetting(std::string_view key, std::string_view value) {
 
 std::string QueryParameter(std::string_view name) {
     return TakeJsString(vt_query_parameter(std::string(name).c_str()));
+}
+
+bool IsFullscreen() {
+    return vt_is_fullscreen() != 0;
+}
+
+void SetFullscreen(bool on) {
+    vt_set_fullscreen(on ? 1 : 0);
 }
 
 } // namespace vt::platform

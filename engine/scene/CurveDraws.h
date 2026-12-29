@@ -5,6 +5,8 @@
 
 #include <vector>
 
+#include "scene/SceneComponents.h"
+
 #include <glm/glm.hpp>
 
 #include "ecs/World.h"
@@ -22,6 +24,7 @@ struct CurveDraw {
 };
 
 // `inGame`: only the renderers with visibleInGame (the player, the editor's game view).
-void CollectCurveDraws(World& world, bool inGame, std::vector<CurveDraw>& out);
+// `view`: nodes hidden in that view (Visibility) are skipped.
+void CollectCurveDraws(World& world, bool inGame, std::vector<CurveDraw>& out, VisibilityView view = VisibilityView::Game);
 
 } // namespace vt

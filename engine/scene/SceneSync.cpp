@@ -28,6 +28,13 @@ u32 SceneSync::AcquireSlot() {
     return slot;
 }
 
+void SceneSync::SetVisibilityView(VisibilityView view) {
+    if (view != m_view) {
+        m_view = view;
+        m_readAll = true;
+    }
+}
+
 void SceneSync::ReleaseSlot(u32 slot) {
     m_slotEntity[slot] = kNullEntity;
     // A free slot is uploaded as a transform-only root so that stale data never draws.
@@ -53,7 +60,8 @@ SceneSyncStats SceneSync::Sync() {
     bool hierarchyDirty = m_firstSync;
     bool renderDirty = m_firstSync;
     const u32 since = m_syncedVersion;
-    const bool all = m_firstSync;
+    const bool all = m_firstSync || m_readAll;
+    m_readAll = false;
 
     // Reads one node completely (transform, parent, renderer).
     auto readNode = [&](Entity entity, Node& node, const LocalTransform& local) {
@@ -76,6 +84,9 @@ SceneSyncStats SceneSync::Sync() {
         }
         GpuNodeRender& r = m_renders[node.slot];
         const MeshRenderer* renderer = m_world.GetConst<MeshRenderer>(entity);
+        if (IsHidden(m_world.GetConst<Visibility>(entity), m_view)) {
+            renderer = nullptr; // hidden: a transform-only node
+        }
         const u32 mesh = renderer != nullptr ? renderer->mesh : kNoMesh;
         if (mesh != r.mesh) { // presence or primitive changed: draw batches must be rebuilt
             renderDirty = true;
@@ -120,6 +131,15 @@ SceneSyncStats SceneSync::Sync() {
         m_world.Select<const LocalTransform, const MeshRenderer>().EachChunk(
             [&](const Entity* entities, u32 count, const std::array<u32, 2>& versions, const LocalTransform* locals,
                 const MeshRenderer*) {
+                if (versions[1] > since && versions[0] <= since) {
+                    for (u32 row = 0; row < count; ++row) {
+                        readNode(entities[row], m_nodes.at(entities[row]), locals[row]);
+                    }
+                }
+            });
+        m_world.Select<const LocalTransform, const Visibility>().EachChunk(
+            [&](const Entity* entities, u32 count, const std::array<u32, 2>& versions, const LocalTransform* locals,
+                const Visibility*) {
                 if (versions[1] > since && versions[0] <= since) {
                     for (u32 row = 0; row < count; ++row) {
                         readNode(entities[row], m_nodes.at(entities[row]), locals[row]);

@@ -10,6 +10,7 @@
 
 #include "core/DemoProject.h"
 #include "core/EditorTheme.h"
+#include "core/IconsVerteron.h"
 
 namespace vt::editor {
 
@@ -114,13 +115,11 @@ const char* DescriptionOf(std::string_view path) {
     return "A binary file: the editor has no viewer for it. It is saved and exported with the project.";
 }
 
-void DisabledButton(const char* label) {
+void DisabledIconButton(const char* icon, const char* action) {
     ImGui::BeginDisabled();
-    ImGui::Button(label);
+    const std::string tooltip = std::string(action) + "\n" + kProjectOnlyHint;
+    EditorTheme::IconButton(icon, tooltip.c_str());
     ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        ImGui::SetTooltip("%s", kProjectOnlyHint);
-    }
 }
 
 } // namespace
@@ -155,9 +154,13 @@ void CodeEditorPanel::OnGui(EditorContext& context) {
 }
 
 void CodeEditorPanel::DrawPreview(EditorContext& context) {
-    DisabledButton("Save  Ctrl+S");
+    DisabledIconButton(ICON_VT_SAVE "##save", "Save (Ctrl+S)");
     ImGui::SameLine();
-    DisabledButton("Build game code  Ctrl+B");
+    DisabledIconButton(ICON_VT_BUILD "##build", "Build game code (Ctrl+B)");
+    ImGui::SameLine();
+    if (EditorTheme::IconButton(ICON_VT_MAXIMIZE "##maximize", "Maximize the code editor (Shift+Space)")) {
+        context.Events().Post(MaximizePanelEvent{kId});
+    }
     ImGui::SameLine();
     ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextDim);
     ImGui::TextUnformatted("read-only preview");

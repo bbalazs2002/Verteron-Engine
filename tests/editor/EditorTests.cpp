@@ -914,6 +914,80 @@ TEST_F(EditorFixture, NoSelectionInPlayMode) {
     EXPECT_EQ(ui.viewport.picks, 1u) << "picking works again after Stop";
 }
 
+TEST_F(EditorFixture, HidingIsUndoableAndCoversTheChildren) {
+    const Entity parent = world.Create();
+    world.Add(parent, LocalTransform{});
+    const Entity child = world.Create();
+    world.Add(child, LocalTransform{});
+    world.Add(child, Parent{parent});
+    context.SetHiddenInEditor(parent, true);
+    EXPECT_TRUE(context.HiddenInEditor(parent));
+    EXPECT_TRUE(context.HiddenInEditor(child));
+    EXPECT_FALSE(context.HiddenInGame(child));
+    context.UndoLast(); // one step for the whole subtree
+    EXPECT_FALSE(context.HiddenInEditor(parent));
+    EXPECT_FALSE(context.HiddenInEditor(child));
+    EXPECT_FALSE(world.Has<Visibility>(child)) << "nothing hidden: no component";
+
+    context.SetHiddenInGame(child, true);
+    EXPECT_TRUE(context.HiddenInGame(child));
+    EXPECT_FALSE(context.HiddenInGame(parent)) << "the game flag is per entity";
+    context.SetHiddenInEditor(parent, true);
+    context.SetHiddenInEditor(parent, false);
+    EXPECT_TRUE(context.HiddenInGame(child)) << "showing in the editor keeps the game flag";
+    context.SetHiddenInGame(child, false);
+    EXPECT_FALSE(world.Has<Visibility>(child));
+}
+
+TEST_F(EditorFixture, OutlinerEyeHidesInTheEditor) {
+    HeadlessUi ui(context);
+    const Entity planet = Find("Planet 1");
+    ASSERT_TRUE(world.IsAlive(planet));
+    ui.Frame(4);
+    context.SetHiddenInEditor(planet, true);
+    ui.Frame(2); // draws the closed eye and the dimmed row without errors
+    EXPECT_TRUE(context.HiddenInEditor(planet));
+    context.Play();
+    ui.Frame(2);
+    EXPECT_EQ(context.Mode(), EditorMode::Play);
+    context.Stop();
+    EXPECT_TRUE(context.HiddenInEditor(planet)) << "Stop restores the edited scene, flags included";
+}
+
+TEST_F(EditorFixture, MaximizeAndFullScreen) {
+    HeadlessUi ui(context);
+    ui.Frame(4);
+    EditorShell& shell = *ui.shell;
+    shell.ToggleMaximized("viewport");
+    ui.Frame(3);
+    EXPECT_EQ(shell.MaximizedPanel(), "viewport");
+    ImGuiWindow* maximized = ImGui::FindWindowByName("###maximized_viewport");
+    ASSERT_NE(maximized, nullptr);
+    EXPECT_TRUE(maximized->Active);
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    EXPECT_FLOAT_EQ(maximized->Size.x, viewport->WorkSize.x);
+    EXPECT_FLOAT_EQ(maximized->Size.y, viewport->WorkSize.y);
+    // The event from a panel's button toggles it back.
+    context.Events().Post(MaximizePanelEvent{"viewport"});
+    ui.Frame(3);
+    EXPECT_TRUE(shell.MaximizedPanel().empty());
+    EXPECT_FALSE(ImGui::FindWindowByName("###maximized_viewport")->Active);
+    // Another panel (opened on the way).
+    context.Events().Post(MaximizePanelEvent{CodeEditorPanel::kId});
+    ui.Frame(3);
+    EXPECT_EQ(shell.MaximizedPanel(), CodeEditorPanel::kId);
+    shell.ToggleMaximized(CodeEditorPanel::kId);
+    ui.Frame(2);
+    EXPECT_TRUE(shell.MaximizedPanel().empty());
+    EXPECT_FALSE(shell.WantsContinuousRedraw());
+
+    EXPECT_FALSE(platform::IsFullscreen());
+    platform::SetFullscreen(true);
+    ui.Frame(1); // the top bar shows the leave-full-screen icon
+    EXPECT_TRUE(platform::IsFullscreen());
+    platform::SetFullscreen(false);
+}
+
 TEST_F(GeometryFixture, CreatesCurvesAndSurfacesWithEntities) {
     const Entity curveEntity = context.CreateCurve(CurvePreset::BSpline, kNullEntity, {1, 0, 0});
     ASSERT_TRUE(world.IsAlive(curveEntity));
