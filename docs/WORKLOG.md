@@ -48,7 +48,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M3 — Editor | done (2026-12-28, CI self-test) |
 | M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
 | M5 — Game code (SDK, hot reload, compiler service) | implemented (2026-12-28); the in-browser build flow needs a manual check (see below) |
-| M6 — Export and deployment | implemented except the release (player, game export, `HOSTING.md`, `vt export`, game view); next: v0.1.0 |
+| M6 — Export and deployment | released in v0.1.0 (player, game export, `HOSTING.md`, `vt export`, game view); next: first deployment |
 
 ### M1 checklist
 
@@ -298,7 +298,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       (`--out`, `--name`, `--player`; replaces only an earlier export) with the player in the package
       (`player/`, built in the SDK release workflow), `vt::Camera` for game code (layout checked on both
       sides); CI exports with `vt` and the smoke test checks `vt export`.
-- [ ] Release `v0.1.0` (with `sdk-v0.2.0`) and the first deployment.
+- [x] Release `v0.1.0` (with `sdk-v0.2.0`).
+- [ ] The first deployment through the Installer and a manual browser check of the export.
 - [ ] Manual browser check: edit `src/game.cpp` in Monaco or a local folder → automatic build → hot
       reload keeps the state; build errors in the Output Log.
 - Limitations (documented in Architecture 11.1/11.5): game code is freestanding C++20 plus the
@@ -509,6 +510,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - v0.0.2 (2026-12-28): M5 game code (second image `verteron-compiler`, `COMPILER_SECRET`).
 - v0.0.3 (2026-12-28): module ABI 3 (`ParallelEach`, per-thread instances), background compilation,
   slim images (compiler image toolchain subset).
+- v0.1.0 (2026-12-29): M6 export (player, `game.pak`, *Export game*, `HOSTING.md`, game view), with
+  SDK 0.2.0 (`vt export`).
 - SDK: push a tag `sdk-vX.Y.Z` (= `sdk/VERSION` = the `VT_SDK_VERSION_*` macros in `sdk.h`);
   `.github/workflows/sdk-release.yml` packages, smoke-tests and publishes `verteron-sdk-X.Y.Z.tar.gz`/`.zip`.
 

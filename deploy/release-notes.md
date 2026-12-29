@@ -2,6 +2,18 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.1.0: export (M6)
+
+- *File > Export game (.zip)* in the editor: a folder with the Verteron player, `game.pak` (scenes,
+  assets, the built game module), `HOSTING.md` (the two headers a web server must send, with nginx,
+  Apache, Caddy, Netlify and Cloudflare Pages examples) and `serve.py` for trying it locally. It runs on any static host.
+- Scenes get a `Camera` component; the active camera is the game's view. In Play mode the editor's
+  viewport looks through it (*Game camera*), and cameras show as pickable icons.
+- The [SDK 0.2.0](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.2.0) adds
+  `vt export` (the same folder from the command line), a starter scene in `vt new` and `vt::Camera`
+  for game code.
+- No new settings, volumes or migrations: updating from 0.0.3 needs no input.
+
 ## New in 0.0.3
 
 - Game modules run on every worker thread: `ParallelEach` queries (module ABI 3) spread a system's
