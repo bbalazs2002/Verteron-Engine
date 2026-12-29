@@ -49,7 +49,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
 | M5 — Game code (SDK, hot reload, compiler service) | implemented (2026-12-28); the in-browser build flow needs a manual check (see below) |
 | M6 — Export and deployment | released in v0.1.0 (player, game export, `HOSTING.md`, `vt export`, game view); next: first deployment |
-| M7 — Advanced GPU: curves and surfaces (Geommod) | G1–G5 done, release pending ([CurvesAndSurfaces.md](CurvesAndSurfaces.md)) |
+| M7 — Advanced GPU: curves and surfaces (Geommod) | G1–G5 released in v0.2.0 with SDK 0.3.0 ([CurvesAndSurfaces.md](CurvesAndSurfaces.md)); next: 0.2.n review and fix releases |
 
 ### M7 checklist — curves and surfaces ([CurvesAndSurfaces.md](CurvesAndSurfaces.md))
 
@@ -83,7 +83,12 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       `vt::CurveClosest`, `vt::LookRotation`, the three curve components); `vt new` writes
       `assets/curves/Path.vtcurve` and the starter `Rider` follows it (tested as a wasm fixture; the CI
       export shows it).
-- [ ] Release the SDK 0.3.0 (`sdk-v0.3.0`) and the next app version (needs the user's go-ahead).
+- [x] Release `v0.2.0` (with `sdk-v0.3.0`).
+- [ ] 0.2.n: review the existing features end to end and fix what is found, before new work.
+- [ ] Later (to be discussed, CurvesAndSurfaces 12): more parametrizations (control polygon, Foley–Nielson,
+      arc-length approximating, manual knot intervals, parameter domain [a, b]) for curves and surfaces;
+      experimental representations (T-splines, Newton form, PH curves, …); the SolidMesh closed-surface
+      constraint.
 
 ### M1 checklist
 
@@ -547,6 +552,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   slim images (compiler image toolchain subset).
 - v0.1.0 (2026-12-29): M6 export (player, `game.pak`, *Export game*, `HOSTING.md`, game view), with
   SDK 0.2.0 (`vt export`).
+- v0.2.0 (2026-12-29): M7 curves and surfaces (G1–G5: NURBS core, GPU evaluation, editing, sweeps,
+  path following), with SDK 0.3.0 (module ABI 4 curve queries). 0.2.n fix releases follow.
 - SDK: push a tag `sdk-vX.Y.Z` (= `sdk/VERSION` = the `VT_SDK_VERSION_*` macros in `sdk.h`);
   `.github/workflows/sdk-release.yml` packages, smoke-tests and publishes `verteron-sdk-X.Y.Z.tar.gz`/`.zip`.
 

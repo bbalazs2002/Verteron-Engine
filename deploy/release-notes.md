@@ -2,7 +2,7 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
-## Next (unreleased): curves and surfaces (M7)
+## New in 0.2.0: curves and surfaces (M7)
 
 - Curve and surface assets (`.vtcurve`, `.vtsurface` under `assets/`): Bezier, B-spline and NURBS
   curves and surfaces, evaluated on the GPU and drawn by the existing mesh path; curves as lines of
@@ -13,6 +13,9 @@ the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
   movement along a curve).
 - Game code: module ABI 4 curve queries in the SDK 0.3.0 (`vt::CurvePoint`, `vt::CurveTangent`,
   `vt::CurveLength`, `vt::CurveClosest`, `vt::FindCurve`); modules built with older SDKs keep working.
+  The [SDK 0.3.0](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.3.0) also makes `vt new`
+  start with a path curve and a `Rider` that follows it.
+- No new settings, volumes or migrations: updating from 0.1.0 needs no input.
 
 ## New in 0.1.0: export (M6)
 

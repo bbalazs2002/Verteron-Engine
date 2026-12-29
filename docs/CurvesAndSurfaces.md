@@ -1,6 +1,6 @@
 # Görbék és felületek (Geommod) — terv
 
-> Állapot: **megvalósítás alatt** (2026-12-29: G1–G5 kész, a kiadás következik; a döntések a [11. fejezet](#11-kockázatok-és-nyitott-kérdések) végén). Az M7 első része; a CBT-tesszeláció és a SolidMesh-szerkesztés külön terv.
+> Állapot: **kiadva a v0.2.0-ban** (2026-12-29: G1–G5 kész, SDK 0.3.0; a továbbfejlesztési lehetőségek a [12. fejezetben](#12-továbbfejlesztési-lehetőségek); a döntések a [11. fejezet](#11-kockázatok-és-nyitott-kérdések) végén). Az M7 első része; a CBT-tesszeláció és a SolidMesh-szerkesztés külön terv.
 > Kapcsolódó fejezetek: [Architecture 8.2](Architecture.md#82-görbék-és-felületek-a-geommod-alapján),
 > [6.3 (CBT)](Architecture.md#63-adaptív-tesszeláció-concurrent-binary-tree-cbt).
 > Referencia: `reference/Geommod_Beadendo_2` (a továbbiakban: *Geommod*).
@@ -256,3 +256,65 @@ böngészős ellenőrzés a CI-ban fut (erőforrás-szabály).
 | Q1 | Kell-e már a G2-ben a játékban látható vonal (`visibleInGame`)? | **eldöntve:** igen, a G2-ben |
 | Q2 | A G5 (görbelekérdezés játékkódból, ABI 4) most kell, vagy az M8 idején? | **eldöntve:** most, a G5 nem opcionális |
 | Q3 | Kell-e Bézier-fokszámcsökkentés? | **eldöntve:** igen, egyelőre egyszerű képlettel (Forrest: a két végről számolt inverz fokszámemelés, középen illesztve; pontos, ha a görbe korábban emelt volt), később pontosabb (legkisebb négyzetes) módszerre cserélhető |
+
+## 12. Továbbfejlesztési lehetőségek
+
+A v0.2.0 utáni megjegyzések (2026-12-29). Előbb a 0.2.n javítóverziók jönnek (a meglévő funkciók
+átnézése és a hibák javítása), ezek a pontok utána, külön egyeztetés után következnek.
+
+### 12.1 Paraméterezés görbéken
+
+Ma csak az interpoláló görbéknek van paraméterezése: egyenletes, húrhossz és centripetális
+(`Parametrization`). A paramétertartomány mindig [0, 1]. Tervezett bővítés:
+
+- **Paraméterezési módok:**
+  - egyenletes;
+  - húrhossz;
+  - centripetális (a kitevő állítható, 0 és 1 között);
+  - kontrollpoligon szerinti (a csomókat a kontrollpoligon szakaszhosszaiból számoljuk; nem interpoláló
+    B-spline-ra is);
+  - Foley–Nielson;
+  - ívhosszt közelítő.
+- **Az ívhosszt közelítő paraméterezés** iteratív: húrhosszal indul, majd a csomóközöket a kapott görbe
+  valódi szakaszonkénti ívhosszára cseréljük, amíg az eltérés egy küszöb alá nem csökken. Pontosan
+  ívhossz szerint paraméterezett polinomiális vagy racionális görbe csak az egyenes, ezért ez mindig
+  közelítés.
+  - A pontos ívhossz szerinti *mozgáshoz* ma is van megoldás: az ívhossztábla, amit a `PathFollower` és a
+    `vt::CurvePoint` használ.
+  - Ívhossz szerinti újraparaméterezés is felkínálható: a görbe újramintavételezése és újrainterpolálása
+    egyenletes ívhosszú pontokban.
+- **Kézi csomóközök:** a kontrollpontok (vagy adatpontok) közötti paraméterintervallumok kézzel is
+  megadhatók. Ilyenkor a mód „kézi”, és a fájl a csomóközöket tárolja.
+- **Paramétertartomány:** a teljes görbe tartománya [a, b] lehet, nem csak [0, 1]. Ez a csomóvektor affin
+  leképezése, az alak nem változik. A lekérdezések és az SDK továbbra is a normált [0, 1] paramétert vagy
+  az ívhosszt használják; a tartomány az editorban és a fájlban látszik.
+
+### 12.2 Paraméterezés felületeken
+
+A 12.1 beállításai a felületeken irányonként (u és v) érvényesek.
+
+- **Interpolált rácsnál** az egyes sorokból vagy oszlopokból számolt paramétereket átlagoljuk; ez a mai
+  módszer, csak a módok bővülnek.
+- **Kézi csomóközök és tartomány** irányonként adhatók meg.
+- **A görbékből épített felületek** (a tervezett loft, kihúzás és Coons-folt) a forrásgörbék
+  paraméterezését öröklik, vagy közös paraméterezést kapnak.
+
+### 12.3 Kísérleti és alternatív reprezentációk (megbeszélendő)
+
+- **T-spline:** helyi finomítás a tenzorszorzat teljes sorai nélkül, vízzáró illesztés.
+- **Newton-forma:** osztott differenciák; olcsó pontbeszúrás interpolációnál.
+- **PH-görbék** (pitagoraszi hodográf): polinomiális ívhossz és racionális offset. Közvetlenül segít a
+  12.1 ívhossz-kérdésén.
+- **Klotoid** (Euler-spirál): lineárisan változó görbület; utak és sínek átmenetíveihez.
+- **Hierarchikus és helyileg finomítható splineok:** THB-, LR- és PHT-splineok.
+- **Subdivision felületek:** Catmull–Clark és Loop; tetszőleges topológia, a NURBS-sel rokon határeset.
+- **Háromszög alapú Bézier-foltok és Gregory-foltok:** nem négyszög alapú kitöltéshez.
+- **Coons- és Gordon-felületek:** felület határgörbékből vagy görbehálóból.
+- **Blossoming (polárforma):** a csomó- és fokszámműveletek egységes leírása.
+- **Implicit és SDF-felületek:** a parametrikus felületek mellett.
+
+### 12.4 A SolidMesh zárt felületre vonatkozó megszorítása
+
+A SolidMesh-terv zárt (vízzáró) felületet tételez fel. Ez nem végleges korlát: a felhasználó egy korábbi
+dolgozatában foglalkozott a megkerülésével. A SolidMesh-terv előtt külön megbeszéljük.
+
