@@ -6,23 +6,28 @@
 // SceneSync/LightSync and hand the results over.
 //
 // Frame: Update() (uploads, batches, shadow plan) -> Render() -> submit -> AfterSubmit(). Render records:
-//   compute: transform propagation, shadow setup, light clusters, culling (shadow views + early camera)
+//   compute: changed curves and surfaces (GpuGeometry), transform propagation, shadow setup, light
+//            clusters, culling (shadow views + early camera)
 //   shadow tiles
 //   forward (early): what was visible last frame, into HDR + depth
 //   compute: Hi-Z pyramid from that depth, late occlusion culling
 //   forward (late): what became visible this frame
+//   curve lines (CurveDraws set with SetCurveDraws)
 //   tone mapping into the target
 
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include <glm/glm.hpp>
 #include <webgpu/webgpu_cpp.h>
 
 #include "gpu/ConemapLibrary.h"
+#include "gpu/CurveLineRenderer.h"
 #include "gpu/ForwardRenderer.h"
 #include "gpu/GpuDrawQueue.h"
+#include "gpu/GpuGeometry.h"
 #include "gpu/GpuMeshPool.h"
 #include "gpu/GpuScene.h"
 #include "gpu/HiZPyramid.h"
@@ -69,6 +74,11 @@ public:
     bool IsValid() const;
 
     GpuMeshPool& Meshes() { return *m_meshes; }
+    // Curves and surfaces: Sync it with the GeometryLibrary before Update.
+    GpuGeometry& Geometry() { return *m_geometry; }
+    const GpuGeometry& Geometry() const { return *m_geometry; }
+    // The curves the next Render draws as lines.
+    void SetCurveDraws(std::span<const CurveDraw> draws) { m_curveDraws.assign(draws.begin(), draws.end()); }
     ConemapLibrary& Conemaps() { return *m_conemaps; }
     ToneMapper& Tone() { return *m_tone; }
     const GpuMeshPool& Meshes() const { return *m_meshes; }
@@ -114,6 +124,9 @@ private:
     bool m_occlusion = true;
     std::unique_ptr<ForwardRenderer> m_forward;
     std::unique_ptr<ToneMapper> m_tone;
+    std::unique_ptr<GpuGeometry> m_geometry;
+    std::unique_ptr<CurveLineRenderer> m_lines;
+    std::vector<CurveDraw> m_curveDraws;
     wgpu::Buffer m_frameUniforms;
     wgpu::Texture m_hdr;
     wgpu::TextureView m_hdrView;

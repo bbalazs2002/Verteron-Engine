@@ -9,6 +9,7 @@
 #include "asset/ObjImporter.h"
 #include "core/Log.h"
 #include "geometry/PrimitiveShapes.h"
+#include "geometry/curves/Interpolation.h"
 #include "render/Conemap.h"
 #include "scene/SceneComponents.h"
 
@@ -59,7 +60,7 @@ std::vector<f32> BrickHeights(u32 size) {
 
 bool DemoScene::CreateAssets(SceneRenderer& renderer, GpuResources& resources, const wgpu::Device& device,
                              MaterialTable& materials, ModelUploader& uploader, AssetCatalog& catalog,
-                             const DemoSceneOptions& options) {
+                             GeometryLibrary& geometry, const DemoSceneOptions& options) {
     const MeshUploadResult sphere = renderer.Meshes().AddMesh(CreateUvSphere(0.5f, 40, 20));
     const MeshUploadResult box = renderer.Meshes().AddMesh(CreateBox());
     if (!sphere.ok || !box.ok) {
@@ -98,6 +99,8 @@ bool DemoScene::CreateAssets(SceneRenderer& renderer, GpuResources& resources, c
     pedestal.uvScale = 1.0f;
     m_pedestal = add(pedestal);
     materials.SetReliefLayer(m_pedestal, brickRelief, 32);
+
+    CreateGeometry(renderer, resources, device, catalog, geometry, options.verifyGeometry);
 
     catalog.AddPrototype({"Cube", m_box, m_default});
     catalog.AddPrototype({"Sphere", m_sphere, m_default});
@@ -141,6 +144,95 @@ u32 DemoScene::CreateBrickRelief(SceneRenderer& renderer, GpuResources& resource
         renderer.Conemaps().BeginReadbacks();
     }
     return layer;
+}
+
+void DemoScene::CreateGeometry(SceneRenderer& renderer, GpuResources& resources, const wgpu::Device& device,
+                               AssetCatalog& catalog, GeometryLibrary& geometry, bool verify) {
+    // A dune: a B-spline surface through a 6x6 grid of heights (local space, 7 x 7 units).
+    std::vector<glm::dvec3> grid;
+    for (int j = 0; j < 6; ++j) {
+        for (int i = 0; i < 6; ++i) {
+            const f64 x = -3.5 + 1.4 * i;
+            const f64 z = -3.5 + 1.4 * j;
+            grid.push_back({x, 1.6 * std::exp(-(x * x + z * z) / 5.0) + 0.25 * std::sin(1.3 * x) * std::cos(0.9 * z), z});
+        }
+    }
+    SurfaceData dune;
+    dune.resolution = {48, 48};
+    std::string error;
+    u32 duneId = 0;
+    if (InterpolateSurface(grid, {6, 6}, SurfaceKind::BSpline, {3, 3}, {false, false}, Parametrization::ChordLength,
+                           dune, error)) {
+        duneId = geometry.AddSurface("Dune", dune);
+    } else {
+        VT_LOG_ERROR("demo: dune surface: {}", error);
+    }
+    // A closed track around the scene: a periodic cubic B-spline through 10 points just above the ground.
+    std::vector<glm::dvec3> loop;
+    for (int i = 0; i < 10; ++i) {
+        const f64 angle = 6.283185307179586 * i / 10.0;
+        const f64 wobble = 1.0 + 0.12 * std::sin(3.0 * angle);
+        loop.push_back({11.5 * wobble * std::cos(angle), 0.35 + 0.25 * std::sin(2.0 * angle), 9.0 * wobble * std::sin(angle)});
+    }
+    CurveData track;
+    track.samples = 256;
+    if (InterpolateCurve(loop, 3, Parametrization::Centripetal, true, track, error)) {
+        m_track = geometry.AddCurve("Orbit Track", track);
+        if (m_track != 0) {
+            catalog.SetCurveName(m_track, "Orbit Track");
+        }
+    } else {
+        VT_LOG_ERROR("demo: track curve: {}", error);
+    }
+    renderer.Geometry().Sync(geometry);
+    m_duneMesh = duneId != 0 ? renderer.Geometry().SurfacePrimitive(duneId) : std::nullopt;
+    if (m_duneMesh) {
+        catalog.SetMeshName(*m_duneMesh, "Dune");
+    }
+    if (!verify || !m_duneMesh) {
+        return;
+    }
+    // Evaluate now and compare the GPU vertices with the CPU reference (the WGSL port of Nurbs.cpp).
+    const wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
+    {
+        const wgpu::ComputePassEncoder pass = encoder.BeginComputePass();
+        renderer.Geometry().Evaluate(pass);
+        pass.End();
+    }
+    const SurfaceAsset& asset = *geometry.Surface(duneId);
+    const NurbsSurface nurbs = asset.nurbs;
+    const glm::uvec2 resolution = asset.data.resolution;
+    renderer.Geometry().ReadbackSurface(encoder, duneId, [nurbs, resolution](std::vector<PackedVertex> gpu) {
+        if (gpu.size() != static_cast<usize>(resolution.x) * resolution.y) {
+            VT_LOG_ERROR("geometry: GPU surface readback has {} vertices, expected {}", gpu.size(), resolution.x * resolution.y);
+            return;
+        }
+        f64 maxPosition = 0.0;
+        f64 minNormalDot = 1.0;
+        for (u32 j = 0; j < resolution.y; ++j) {
+            for (u32 i = 0; i < resolution.x; ++i) {
+                const f64 fu = static_cast<f64>(i) / (resolution.x - 1);
+                const f64 fv = static_cast<f64>(j) / (resolution.y - 1);
+                const SurfaceSample reference = EvaluateSurface(nurbs, nurbs.start.x + fu * (nurbs.end.x - nurbs.start.x),
+                                                                nurbs.start.y + fv * (nurbs.end.y - nurbs.start.y));
+                const PackedVertex& v = gpu[static_cast<usize>(j) * resolution.x + i];
+                const glm::dvec3 position(v.position[0], v.position[1], v.position[2]);
+                const glm::dvec3 normal(v.normal[0], v.normal[1], v.normal[2]);
+                maxPosition = std::max(maxPosition, glm::distance(position, reference.position));
+                minNormalDot = std::min(minNormalDot, glm::dot(normal, reference.normal));
+            }
+        }
+        if (maxPosition < 1e-3 && minNormalDot > 0.999) {
+            VT_LOG_INFO("geometry: GPU surface matches CPU reference ({}x{}, max position error {}, min normal dot {})",
+                        resolution.x, resolution.y, maxPosition, minNormalDot);
+        } else {
+            VT_LOG_ERROR("geometry: GPU surface differs from CPU reference (max position error {}, min normal dot {})",
+                         maxPosition, minNormalDot);
+        }
+    });
+    const wgpu::CommandBuffer commands = encoder.Finish();
+    resources.Submit(&commands, 1);
+    renderer.Geometry().BeginReadbacks();
 }
 
 bool DemoScene::LoadColumn(SceneRenderer& renderer, GpuResources& resources, const wgpu::Device& device,
@@ -277,6 +369,20 @@ void DemoScene::BuildEntities(World& world, const AssetCatalog& catalog) const {
             const Entity root = InstantiateModel(world, model.model, options);
             world.Add(root, Name{"Column"});
         }
+    }
+
+    // The dune (a GPU-evaluated B-spline surface) and the track (a curve drawn as a line, also in the game).
+    if (m_duneMesh) {
+        renderable(node("Dune", {9.0f, -3.3f, -8.5f}, 1.0f, kNullEntity), *m_duneMesh, m_planets[2]);
+    }
+    if (m_track != 0) {
+        const Entity track = node("Orbit Track", {0, -3.3f, -1.0f}, 1.0f, kNullEntity);
+        CurveRenderer line;
+        line.curve = m_track;
+        line.color = {1.0f, 0.62f, 0.1f};
+        line.widthPixels = 3.0f;
+        line.visibleInGame = true;
+        world.Add(track, line);
     }
 
     // The game camera: the same view the runtime used before scenes had cameras.

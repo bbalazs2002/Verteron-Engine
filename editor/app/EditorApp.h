@@ -10,6 +10,8 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "project/ProjectAssets.h"
+#include "project/ProjectGeometry.h"
+#include "scene/CurveDraws.h"
 #include "app/ViewportRenderer.h"
 #include "app/WebProjectHost.h"
 #include "asset/AssetCatalog.h"
@@ -94,6 +96,9 @@ private:
     MaterialTable m_materials;
     BlinnPhongShadingModel m_shadingModel;
     AssetCatalog m_catalog;
+    GeometryLibrary m_geometry; // curves and surfaces (demo and project)
+    u64 m_geometryRevision = ~0ull;
+    std::vector<CurveDraw> m_curveDraws;
     DemoScene m_demo;
 
     EngineShaderSource m_shaderSource;
@@ -113,6 +118,7 @@ private:
     std::unique_ptr<ProjectSession> m_project;
     std::unique_ptr<ProjectUi> m_projectUi;
     std::unique_ptr<ProjectAssets> m_projectAssets;
+    std::unique_ptr<ProjectGeometry> m_projectGeometry;
     std::unique_ptr<GameCodeController> m_gameCode; // the project's game module (Play, hot reload, builds)
     u64 m_savedRevision = 0;      // undo revision at the last save (or load)
     u64 m_savingRevision = 0;     // undo revision the running save captured

@@ -111,16 +111,16 @@ jobs:
           python3 tools/serve.py build/web-release/runtime --port 8080 &
           sleep 1
           node tools/webcheck.mjs --chrome "$CHROME" --url http://127.0.0.1:8080/ \
-            --wait-for "culling: 25 of 27 renderables visible||conemap: GPU matches CPU reference||model: column.obj, 2 parts, 2 materials, 1 relief maps" \
+            --wait-for "culling: 26 of 28 renderables visible||conemap: GPU matches CPU reference||geometry: GPU surface matches CPU reference||model: column.obj, 2 parts, 2 materials, 1 relief maps" \
             --screenshot runtime.png --timeout 120000 --settle 2000
           # Debug views (Viewport modes): relief step heat map and lights per cluster.
           node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8080/?debug=relief-steps" \
-            --wait-for "debug view: relief-steps||culling: 25 of 27" --screenshot runtime-relief-steps.png --timeout 120000 --settle 2000
+            --wait-for "debug view: relief-steps||culling: 26 of 28" --screenshot runtime-relief-steps.png --timeout 120000 --settle 2000
           node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8080/?debug=light-count" \
-            --wait-for "debug view: light-count||culling: 25 of 27" --screenshot runtime-light-count.png --timeout 120000 --settle 2000
+            --wait-for "debug view: light-count||culling: 26 of 28" --screenshot runtime-light-count.png --timeout 120000 --settle 2000
           for view in normals unlit no-materials; do
             node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8080/?debug=$view" \
-              --wait-for "debug view: $view||culling: 25 of 27" --screenshot "runtime-$view.png" --timeout 120000 --settle 2000
+              --wait-for "debug view: $view||culling: 26 of 28" --screenshot "runtime-$view.png" --timeout 120000 --settle 2000
           done
       - name: Editor check in headless Chrome (self-test, screenshot)
         run: |

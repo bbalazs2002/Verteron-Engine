@@ -242,11 +242,16 @@ bool DetailsPanel::DrawField(EditorContext& context, const FieldInfo& field, u8*
             }
         } else if (a.asset != AssetKind::None) {
             const AssetCatalog& catalog = context.Catalog();
-            const auto& entries = a.asset == AssetKind::Mesh ? catalog.Meshes() : catalog.Materials();
-            const std::string_view currentName =
-                a.asset == AssetKind::Mesh ? catalog.MeshName(static_cast<u32>(value)) : catalog.MaterialName(static_cast<u32>(value));
-            const std::string preview = currentName.empty() ? "#" + std::to_string(value) : std::string(currentName);
+            const auto& entries = catalog.Entries(a.asset);
+            const std::string_view currentName = catalog.AssetName(a.asset, static_cast<u32>(value));
+            const bool optional = a.asset == AssetKind::Curve; // curve id 0 means "none"
+            const std::string preview = currentName.empty() ? (optional && value == 0 ? std::string("(none)") : "#" + std::to_string(value))
+                                                            : std::string(currentName);
             if (ImGui::BeginCombo("##v", preview.c_str())) {
+                if (optional && ImGui::Selectable("(none)", value == 0)) {
+                    store(0);
+                    changed = true;
+                }
                 for (const AssetCatalog::Entry& entry : entries) {
                     if (ImGui::Selectable(entry.name.c_str(), entry.id == static_cast<u32>(value))) {
                         store(entry.id);

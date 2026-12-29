@@ -50,7 +50,7 @@ struct FixedString {
 };
 
 // Asset kinds a u32 field can refer to (the inspector shows a picker instead of a number).
-enum class AssetKind : u8 { None, Mesh, Material };
+enum class AssetKind : u8 { None, Mesh, Material, Curve };
 
 std::string_view ToString(FieldType type);
 
@@ -62,7 +62,7 @@ struct FieldAttributes {
     bool readOnly = false; // shown but not editable
     bool color = false;    // Vec3/Vec4: edited with a colour picker (linear values)
     const char* enumNames = nullptr; // U32/I32: names of the values 0, 1, ... separated by '\0', ending "\0\0"
-    AssetKind asset = AssetKind::None; // U32: index into the mesh pool or the material table
+    AssetKind asset = AssetKind::None; // U32: index into the mesh pool, the material table or the curves
 };
 
 struct FieldInfo {

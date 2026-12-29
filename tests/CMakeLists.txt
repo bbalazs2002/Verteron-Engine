@@ -23,6 +23,7 @@ add_executable(tests_core
     geometry/MeshPackingTests.cpp
     geometry/CurveTests.cpp
     geometry/SurfaceTests.cpp
+    geometry/GeometryLibraryTests.cpp
     render/DrawBatchesTests.cpp
     render/ShadingDataTests.cpp
     render/ShadowAtlasTests.cpp

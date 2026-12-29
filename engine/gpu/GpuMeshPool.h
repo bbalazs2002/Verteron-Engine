@@ -5,6 +5,7 @@
 // binding serves every draw, which is what GPU-driven indirect drawing needs (Architecture 6.2).
 
 #include <deque>
+#include <span>
 #include <vector>
 
 #include <webgpu/webgpu_cpp.h>
@@ -33,6 +34,15 @@ struct MeshUploadResult {
     std::vector<i32> materialIndices; // the submeshes' material indices (-1 = default)
 };
 
+// A mesh whose vertices the GPU writes (curve sweeps and surface evaluation, gpu/GpuGeometry.h).
+struct ProceduralMesh {
+    bool ok = false;
+    std::string error;
+    u32 mesh = 0;
+    u32 primitive = 0;   // the mesh's single primitive (MeshRenderer::mesh)
+    u32 firstVertex = 0; // in PackedVertex units: where the GPU writes the vertices
+};
+
 class GpuMeshPool {
 public:
     explicit GpuMeshPool(GpuResources& resources);
@@ -42,6 +52,15 @@ public:
     MeshUploadResult AddMesh(const MeshData& mesh);
     // Frees the mesh's geometry and primitive ids once the GPU no longer uses them.
     void RemoveMesh(u32 mesh);
+
+    // `vertexCount` uninitialised vertices (written by a compute pass before they are drawn) and the given
+    // triangle indices, as one primitive with `bounds`.
+    ProceduralMesh AddProceduralMesh(u32 vertexCount, std::span<const u32> indices, const BoundingSphere& bounds);
+    // New vertex and index ranges for a procedural mesh, keeping its mesh and primitive ids (scene references
+    // stay valid); the old ranges are freed once the GPU is done with them.
+    ProceduralMesh ResizeProceduralMesh(u32 mesh, u32 vertexCount, std::span<const u32> indices,
+                                        const BoundingSphere& bounds);
+    void SetPrimitiveBounds(u32 primitive, const BoundingSphere& bounds);
 
     // Recycles freed meshes the GPU is done with and uploads the primitive table if it changed. Call once
     // per frame before culling/drawing.
@@ -75,6 +94,7 @@ private:
         u64 serial;
         u32 mesh;
         MeshRecord record;
+        bool releaseId = true; // false: only the ranges (ResizeProceduralMesh)
     };
 
     u32 AcquirePrimitive();

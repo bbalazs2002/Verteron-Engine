@@ -26,6 +26,8 @@ SceneRenderer::SceneRenderer(GpuResources& resources, ShaderCompiler& shaders, c
     m_forward = std::make_unique<ForwardRenderer>(resources, shaders, *m_drawQueue, *m_shadows, *m_conemaps,
                                                   *m_clusters, shadingModel, kHdrFormat, kDepthFormat);
     m_tone = std::make_unique<ToneMapper>(resources, shaders, outputFormat);
+    m_geometry = std::make_unique<GpuGeometry>(resources, shaders, *m_meshes);
+    m_lines = std::make_unique<CurveLineRenderer>(resources, shaders, kHdrFormat, kDepthFormat);
 
     wgpu::BufferDescriptor uniforms;
     uniforms.label = "frame uniforms";
@@ -40,6 +42,8 @@ SceneRenderer::~SceneRenderer() {
     m_resources.Retire(std::move(m_hdr));
     m_resources.Retire(std::move(m_depth));
     m_resources.Retire(std::move(m_frameUniforms));
+    m_lines.reset();
+    m_geometry.reset(); // releases its meshes from the pool
     m_tone.reset();
     m_forward.reset();
     m_hiz.reset();
@@ -53,7 +57,8 @@ SceneRenderer::~SceneRenderer() {
 
 bool SceneRenderer::IsValid() const {
     return m_scene->IsValid() && m_drawQueue->IsValid() && m_shadows->IsValid() && m_conemaps->IsValid() &&
-           m_forward->IsValid() && m_tone->IsValid() && m_clusters->IsValid() && m_hiz->IsValid();
+           m_forward->IsValid() && m_tone->IsValid() && m_clusters->IsValid() && m_hiz->IsValid() &&
+           m_geometry->IsValid() && m_lines->IsValid();
 }
 
 void SceneRenderer::EnsureTargets(u32 width, u32 height) {
@@ -106,6 +111,7 @@ std::vector<RenderPassInfo> SceneRenderer::DescribePasses() const {
     const bool lights = DebugModeUsesLights(m_debugMode);
     const bool shadows = DebugModeUsesShadows(m_debugMode);
     return {
+        {"Geometry evaluation", true, "changed curves (64) and surfaces (8x8) only", true},
         {"Transform propagation", true, "per hierarchy level, workgroup 64", true},
         {"Shadow setup", true, "cascades, spot and cube-face views, workgroup 32", shadows},
         {"Light clusters", true, "16x9x24 clusters, workgroup 64", lights},
@@ -115,6 +121,7 @@ std::vector<RenderPassInfo> SceneRenderer::DescribePasses() const {
         {"Hi-Z build", true, "depth pyramid, workgroup 8x8", occlusion},
         {"Culling (late)", true, "occlusion against Hi-Z, workgroup 64", occlusion},
         {"Forward (late)", false, "newly visible instances", occlusion},
+        {"Curve lines", false, "instanced quads, constant pixel width", !m_curveDraws.empty()},
         {"Tone mapping", false, "exposure, ACES fit, output format", true},
     };
 }
@@ -133,8 +140,10 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
     m_tone->SetExposure(view.exposure,
                         IsLitDebugMode(view.debugMode) ? ToneCurve::AcesFit : ToneCurve::Clamp);
 
+    m_lines->Prepare(m_curveDraws, *m_geometry, m_frameUniforms);
     {
         const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
+        m_geometry->Evaluate(compute);
         m_scene->Propagate(compute);
         if (shadows) {
             m_shadows->Setup(compute);
@@ -186,6 +195,23 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         pass.label = "forward late";
         const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&pass);
         m_forward->Render(render, *m_drawQueue, *m_meshes, m_drawQueue->LateView());
+        render.End();
+    }
+    if (m_lines->HasDraws()) {
+        wgpu::RenderPassColorAttachment lineColor;
+        lineColor.view = m_hdrView;
+        lineColor.loadOp = wgpu::LoadOp::Load;
+        lineColor.storeOp = wgpu::StoreOp::Store;
+        wgpu::RenderPassDepthStencilAttachment lineDepth;
+        lineDepth.view = m_depthView;
+        lineDepth.depthReadOnly = true;
+        wgpu::RenderPassDescriptor linePass;
+        linePass.label = "curve lines";
+        linePass.colorAttachmentCount = 1;
+        linePass.colorAttachments = &lineColor;
+        linePass.depthStencilAttachment = &lineDepth;
+        const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&linePass);
+        m_lines->Render(render);
         render.End();
     }
     if (m_statisticsRequested) {

@@ -23,6 +23,16 @@ struct Spin {
     f32 radiansPerSecond = 1.0f;
 };
 
+// Draws a curve asset (GeometryLibrary id; 0 = none) as a line of constant pixel width, in the node's space.
+// The editor always shows it (except in the game view); the game only when visibleInGame is set.
+struct CurveRenderer {
+    u32 curve = 0;
+    glm::vec3 color{1.0f, 0.62f, 0.1f}; // linear
+    f32 widthPixels = 3.0f;
+    bool depthTest = true;     // hidden behind scene geometry
+    bool visibleInGame = false;
+};
+
 // Position, rotation and scale relative to the parent (or to the world for a root).
 // Every entity with a LocalTransform is a node of the GPU scene.
 struct LocalTransform {
@@ -76,6 +86,8 @@ void RegisterSceneComponents(ComponentRegistry& registry);
 
 VT_COMPONENT(vt::LocalTransform, 1, VT_FIELD(position), VT_FIELD(rotation), VT_FIELD(scale));
 VT_COMPONENT(vt::Parent, 1, VT_FIELD(entity));
+VT_COMPONENT(vt::CurveRenderer, 1, VT_FIELD(curve, vt::AssetRef(vt::AssetKind::Curve)), VT_FIELD(color, vt::Color()),
+             VT_FIELD(widthPixels, vt::Range(0.5f, 64.0f)), VT_FIELD(depthTest), VT_FIELD(visibleInGame));
 VT_COMPONENT(vt::MeshRenderer, 2, VT_FIELD(mesh, vt::AssetRef(vt::AssetKind::Mesh)),
              VT_FIELD(material, vt::AssetRef(vt::AssetKind::Material)), VT_FIELD(castShadows));
 VT_COMPONENT(vt::Light, 2, VT_FIELD(type, vt::EnumNames("Directional\0Point\0Spot\0")),

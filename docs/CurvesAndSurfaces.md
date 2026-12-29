@@ -68,7 +68,7 @@ teszt készül):
 | D1 | **Homogén kontrollpontok mindenhol** (`vec4`: xyz·w, w), a racionális eset nem külön típus | a NURBS szinte ingyen jön (pontos kör, ív); a Geommod is `vec4`-et tárol |
 | D2 | **Egy általános B-spline mag**; a Bézier egy speciális csomóvektor (`[0…0, 1…1]`), de saját gyors úttal | kevesebb kód és teszt; a Bézier-specifikus műveletek (de Casteljau) megmaradnak |
 | D3 | A görbék és felületek **asset-fájlok** (`assets/**/*.vtcurve`, `*.vtsurface`, JSON) | a kontrollpontok száma változó, egy ECS-komponens viszont fix méretű POD; így a meglévő asset-név, fájlszinkron, hot reload és `game.pak` működik |
-| D4 | **A felület hálója a `GpuMeshPool`-ban él**, és `MeshRenderer` hivatkozik rá (név: `assets/road/Hill.surface`) | az egész GPU-vezérelt út (culling, Hi-Z, árnyék, picking, anyagok, relief) újrahasznosul |
+| D4 | **A felület hálója a `GpuMeshPool`-ban él**, és `MeshRenderer` hivatkozik rá (név: a fájl projektútvonala, például `assets/hills/Hill.vtsurface`) | az egész GPU-vezérelt út (culling, Hi-Z, árnyék, picking, anyagok, relief) újrahasznosul |
 | D5 | **Kiértékelés compute shaderben, csak változáskor**; a CPU a kontrollpontokat tölti fel | GPU-first; nincs képkockánkénti újraszámolás, mint a Geommod csúcsshaderében |
 | D6 | **CPU-oldali referencia-kiértékelő double-ben** (`engine/geometry/curves/`) | tesztek, interpoláció, ívhossz-tábla, játéklogika (`PathFollower`), a GPU-eredmény ellenőrzése |
 | D7 | **Befoglaló gömb a kontrollpoligonból** (konvex burok tulajdonság, NURBS-nél pozitív súlyokkal) | konzervatív a cullinghoz, és nem kell GPU-visszaolvasás |
@@ -108,13 +108,15 @@ teszt készül):
 
 A `ProjectAssets` mintájára egy `ProjectGeometry` osztály importálja az `assets/` alatti `.vtcurve` és
 `.vtsurface` fájlokat:
-- egy felület **mesh** lesz `assets/<útvonal>.surface` néven (a `MeshRenderer.mesh` erre hivatkozik, és az
-  anyag ugyanúgy választható);
-- egy görbe új `AssetKind::Curve` asset lesz `assets/<útvonal>` néven, saját GPU-mintabufferrel és
-  CPU-oldali kiértékelővel.
+- egy felület **mesh** lesz a fájl projektútvonalával (`assets/hills/Hill.vtsurface`) mint névvel (a
+  `MeshRenderer.mesh` erre hivatkozik, és az anyag ugyanúgy választható);
+- egy görbe új `AssetKind::Curve` asset lesz ugyanígy (`assets/track/Main.vtcurve`), saját
+  GPU-mintabufferrel és CPU-oldali kiértékelővel (`GeometryLibrary`: NURBS-forma, ívhossz-tábla).
 
-Módosított fájl esetén az asset újraépül, a hivatkozó komponensek pedig név szerint átkerülnek az új
-adatra, ugyanúgy, mint az OBJ hot reloadnál.
+Módosított fájl esetén az asset a helyén frissül: az azonosítója (és a felület mesh-primitívje) megmarad,
+így a jelenet hivatkozásai érvényesek maradnak. Törölt fájl esetén az asset és a neve eltűnik. A
+`ProjectGeometry` GPU-független (`ISurfaceMeshes` interfészen kapja a felületek mesh-azonosítóit), ezért
+natív tesztekkel is ellenőrizhető.
 
 ### 4.3 Komponensek
 

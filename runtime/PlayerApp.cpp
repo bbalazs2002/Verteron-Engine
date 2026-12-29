@@ -172,7 +172,9 @@ bool PlayerApp::CreateRenderer() {
     // The demo assets are the built-in ones (box, sphere, default material) that any scene may use.
     DemoSceneOptions options;
     options.verifyConemap = !m_manifest.has_value(); // the demo doubles as the CI check of the GPU conemap
-    return m_demo.CreateAssets(*m_renderer, *m_resources, device, m_materials, *m_uploader, m_catalog, options);
+    options.verifyGeometry = !m_manifest.has_value();
+    return m_demo.CreateAssets(*m_renderer, *m_resources, device, m_materials, *m_uploader, m_catalog, m_geometry,
+                               options);
 }
 
 bool PlayerApp::StartContent() {
@@ -186,6 +188,10 @@ bool PlayerApp::StartContent() {
     const ProjectAssetsResult assets = m_projectAssets->LoadAll(*m_world);
     for (const std::string& failed : assets.failed) {
         VT_LOG_WARN("player: model {} could not be imported", failed);
+    }
+    m_projectGeometry = std::make_unique<ProjectGeometry>(m_geometry, m_renderer->Geometry(), m_catalog, kPlayerProjectRoot);
+    for (const std::string& failed : m_projectGeometry->LoadAll().failed) {
+        VT_LOG_WARN("player: {} could not be read", failed);
     }
     if (m_manifest->module.empty()) {
         return StartGame();
@@ -351,6 +357,9 @@ void PlayerApp::RenderFrame(const FrameInfo& frame, f32 delta) {
     view.clearColor = {SrgbToLinear(0x0b / 255.0f), SrgbToLinear(0x0d / 255.0f), SrgbToLinear(0x12 / 255.0f), 1.0f};
     m_lastTime = frame.timeSeconds;
 
+    m_renderer->Geometry().Sync(m_geometry);
+    CollectCurveDraws(*m_world, true, m_curveDraws);
+    m_renderer->SetCurveDraws(m_curveDraws);
     m_renderer->Update(*m_sync, *m_lightSync, m_materials, lightsChanged, view);
     if (!m_loggedScene) {
         m_loggedScene = true;
@@ -408,6 +417,11 @@ void PlayerApp::Shutdown() {
         m_projectAssets->ReleaseAll();
         m_projectAssets.reset();
     }
+    if (m_projectGeometry) {
+        m_projectGeometry->ReleaseAll();
+        m_projectGeometry.reset();
+    }
+    m_geometry.Clear();
     if (m_uploader) {
         for (AssetCatalog::Model& model : m_catalog.Models()) {
             m_uploader->Release(model.model);

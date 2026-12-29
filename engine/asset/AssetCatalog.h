@@ -1,6 +1,7 @@
 #pragma once
 
-// Names of the GPU-resident assets (mesh primitives, materials) and the models that can be instantiated.
+// Names of the assets components refer to (mesh primitives, materials, curves) and the models that can be
+// instantiated.
 // The editor's inspector shows pickers from it and the Content Browser lists it; the owner of the GPU
 // data (the application) fills it in and releases the models.
 
@@ -54,16 +55,34 @@ public:
     void AddPrototype(Prototype prototype) { m_prototypes.push_back(std::move(prototype)); }
     const std::vector<Prototype>& Prototypes() const { return m_prototypes; }
 
-    std::string_view AssetName(AssetKind kind, u32 id) const override {
-        return kind == AssetKind::Mesh ? MeshName(id) : kind == AssetKind::Material ? MaterialName(id) : std::string_view();
+    // Curves (GeometryLibrary ids, 0 = none), e.g. "assets/track/Main.vtcurve".
+    void SetCurveName(u32 curve, std::string name) { Set(m_curves, curve, std::move(name)); }
+    std::string_view CurveName(u32 curve) const { return Find(m_curves, curve); }
+    std::optional<u32> FindCurve(std::string_view name) const { return FindByName(m_curves, name); }
+    const std::vector<Entry>& Curves() const { return m_curves; }
+    void RemoveCurveName(u32 curve) { std::erase_if(m_curves, [&](const Entry& e) { return e.id == curve; }); }
+
+    // The entries of any kind (the inspector's asset pickers).
+    const std::vector<Entry>& Entries(AssetKind kind) const {
+        static const std::vector<Entry> none;
+        switch (kind) {
+        case AssetKind::Mesh: return m_meshes;
+        case AssetKind::Material: return m_materials;
+        case AssetKind::Curve: return m_curves;
+        case AssetKind::None: break;
+        }
+        return none;
     }
+
+    std::string_view AssetName(AssetKind kind, u32 id) const override { return Find(Entries(kind), id); }
     std::optional<u32> FindAsset(AssetKind kind, std::string_view name) const override {
-        return kind == AssetKind::Mesh ? FindMesh(name) : kind == AssetKind::Material ? FindMaterial(name) : std::nullopt;
+        return FindByName(Entries(kind), name);
     }
 
     void Clear() {
         m_meshes.clear();
         m_materials.clear();
+        m_curves.clear();
         m_models.clear();
         m_prototypes.clear();
     }
@@ -97,6 +116,7 @@ private:
 
     std::vector<Entry> m_meshes;
     std::vector<Entry> m_materials;
+    std::vector<Entry> m_curves;
     std::vector<Model> m_models;
     std::vector<Prototype> m_prototypes;
 };

@@ -12,6 +12,7 @@ void RegisterSceneComponents(ComponentRegistry& registry) {
     registry.Register<Camera>();
     registry.Register<Name>();
     registry.Register<Spin>();
+    registry.Register<CurveRenderer>();
 }
 
 } // namespace vt

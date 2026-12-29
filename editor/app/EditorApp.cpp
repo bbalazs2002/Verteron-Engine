@@ -96,8 +96,10 @@ bool EditorApp::CreateEditor() {
     }
     m_uploader = std::make_unique<ModelUploader>(m_renderer->Meshes(), m_materials, m_renderer->Conemaps());
     DemoSceneOptions options;
-    options.verifyConemap = false; // the runtime CI check covers it; keeps the editor start fast
-    if (!m_demo.CreateAssets(*m_renderer, *m_resources, device, m_materials, *m_uploader, m_catalog, options)) {
+    options.verifyConemap = false; // the runtime CI checks cover these; keeps the editor start fast
+    options.verifyGeometry = false;
+    if (!m_demo.CreateAssets(*m_renderer, *m_resources, device, m_materials, *m_uploader, m_catalog, m_geometry,
+                             options)) {
         return false;
     }
     m_viewport = std::make_unique<ViewportRenderer>(*m_resources, *m_shaders, *m_renderer, *m_sync, *m_lights,
@@ -201,6 +203,7 @@ void EditorApp::OpenProject(const BridgeInfo& info) {
     m_project = std::make_unique<ProjectSession>(m_projectHost, info.projectName, info.manualLimit);
     m_autosaveSeconds = std::max(30u, info.autosaveSeconds);
     m_projectAssets = std::make_unique<ProjectAssets>(*m_resources, m_gpu.Device(), *m_uploader, m_catalog, kProjectRoot);
+    m_projectGeometry = std::make_unique<ProjectGeometry>(m_geometry, m_renderer->Geometry(), m_catalog, kProjectRoot);
     m_context->SetProject(m_project.get());
     m_context->SetProjectRoot(kProjectRoot);
     ProjectUiActions actions;
@@ -221,6 +224,7 @@ void EditorApp::OpenProject(const BridgeInfo& info) {
 void EditorApp::LoadProject() {
     const ProjectAssetsResult assets = m_projectAssets->LoadAll(*m_world);
     (void)assets;
+    m_projectGeometry->LoadAll(); // before the scene, which refers to the curves and surfaces by name
     // The game module first: the scene may hold its components.
     m_gameCode->LoadFromProject(kProjectRoot);
     if (!LoadProjectScene()) {
@@ -344,6 +348,10 @@ void EditorApp::ApplyChangedFiles(const std::vector<std::string>& paths) {
     }
     m_gameCode->OnFilesChanged(kProjectRoot, paths, m_now);
     const ProjectAssetsResult assets = m_projectAssets->Update(*m_world, paths);
+    const ProjectGeometryResult geometry = m_projectGeometry->Update(paths);
+    if (!geometry.loaded.empty()) {
+        m_context->SetStatus("Reloaded " + geometry.loaded.front() + (geometry.loaded.size() > 1 ? " and more" : ""));
+    }
     if (assets.remapped) {
         // Undo entries hold the old GPU ids of the replaced model.
         m_context->Undo().Clear();
@@ -382,6 +390,7 @@ void EditorApp::ProcessProjectEvents() {
         if (effects.reloadProject) {
             m_gameCode->Unload();
             m_projectAssets->ReleaseAll();
+            m_projectGeometry->ReleaseAll();
             m_context->Undo().Clear();
             LoadProject();
             m_context->SetStatus("Save restored");
@@ -557,11 +566,25 @@ bool EditorApp::Frame(const FrameInfo& frame) {
         RequestRedraw(1);
         return true;
     }
+    // Curves and surfaces: new or edited ones are evaluated in the next scene render; the line list is
+    // collected after the UI so that this frame's edits show (the editor shows every curve except in the
+    // game view, which shows what the game shows).
+    m_renderer->Geometry().Sync(m_geometry);
+    const bool geometryChanged = m_geometry.Revision() != m_geometryRevision;
+    m_geometryRevision = m_geometry.Revision();
+    std::vector<CurveDraw> curveDraws;
+    CollectCurveDraws(*m_world, m_context->GameViewActive(), curveDraws);
+    const bool curvesChanged = curveDraws != m_curveDraws;
+    if (curvesChanged) {
+        m_curveDraws = std::move(curveDraws);
+        m_renderer->SetCurveDraws(m_curveDraws);
+    }
+
     const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
     ViewportFrame viewportFrame;
     viewportFrame.seconds = static_cast<f32>(frame.timeSeconds);
     viewportFrame.delta = frame.deltaSeconds;
-    viewportFrame.sceneChanged = sceneChanged;
+    viewportFrame.sceneChanged = sceneChanged || geometryChanged || curvesChanged;
     viewportFrame.lightsChanged = lightsChanged;
     if (m_viewport->Render(encoder, *m_context, viewportFrame)) {
         RequestRedraw(2); // the UI shows the new image next frame; statistics follow
@@ -696,6 +719,11 @@ void EditorApp::Shutdown() {
         m_projectAssets->ReleaseAll();
         m_projectAssets.reset();
     }
+    if (m_projectGeometry) {
+        m_projectGeometry->ReleaseAll();
+        m_projectGeometry.reset();
+    }
+    m_geometry.Clear();
     m_project.reset();
     m_gameCode.reset(); // before the world and context it acts on
     m_context.reset();

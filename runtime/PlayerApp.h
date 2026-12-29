@@ -30,6 +30,8 @@
 #include "platform/Application.h"
 #include "project/GameManifest.h"
 #include "project/ProjectAssets.h"
+#include "project/ProjectGeometry.h"
+#include "scene/CurveDraws.h"
 #include "render/MaterialTable.h"
 #include "render/ShadingModel.h"
 #include "scene/LightSync.h"
@@ -76,6 +78,9 @@ private:
     std::unique_ptr<SceneRenderer> m_renderer;
     std::unique_ptr<ModelUploader> m_uploader;
     std::unique_ptr<ProjectAssets> m_projectAssets;
+    std::unique_ptr<ProjectGeometry> m_projectGeometry;
+    GeometryLibrary m_geometry;
+    std::vector<CurveDraw> m_curveDraws;
     AssetCatalog m_catalog;
     DemoScene m_demo;
 

@@ -49,7 +49,24 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
 | M5 — Game code (SDK, hot reload, compiler service) | implemented (2026-12-28); the in-browser build flow needs a manual check (see below) |
 | M6 — Export and deployment | released in v0.1.0 (player, game export, `HOSTING.md`, `vt export`, game view); next: first deployment |
-| M7 — Advanced GPU: curves and surfaces (Geommod) | planned ([CurvesAndSurfaces.md](CurvesAndSurfaces.md), phases G1–G5) |
+| M7 — Advanced GPU: curves and surfaces (Geommod) | in progress: G1 done, G2 in progress ([CurvesAndSurfaces.md](CurvesAndSurfaces.md)) |
+
+### M7 checklist — curves and surfaces ([CurvesAndSurfaces.md](CurvesAndSurfaces.md))
+
+- [x] G1: math core in `engine/geometry/curves/` (double): Bezier, B-spline (open, periodic), NURBS curves
+      and tensor-product surfaces; basis derivatives (A2.3), rational derivatives, surface normals with a
+      fallback; Bezier split, degree elevation and reduction (Forrest), knot insertion (Boehm), B-spline
+      split; interpolation with averaged knots and a banded solver (open) or a cyclic solve (closed),
+      Bezier and B-spline surface interpolation (fixes the Geommod version, which missed the points by up
+      to 7.6 units); arc length table, closest point, control-point bounds; `.vtcurve` / `.vtsurface`.
+- [ ] G2: `GeometryLibrary` (CPU) and `GpuGeometry` (compute evaluation on change only: curve samples,
+      surfaces straight into the mesh pool as procedural meshes), `CurveLineRenderer` (constant pixel
+      width, depth-tested), `CurveRenderer` component (`visibleInGame`), `ProjectGeometry` (files under
+      `assets/`, hot reload keeps ids), `AssetKind::Curve`; demo Dune surface and Orbit Track curve; the
+      runtime CI compares the GPU surface with the CPU reference.
+- [ ] G3: editor (create, control points in the viewport, Details operations, undo).
+- [ ] G4: `CurveSweep`, `PathFollower`.
+- [ ] G5: curve queries for game code (module ABI 4, SDK 0.3.0).
 
 ### M1 checklist
 
