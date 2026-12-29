@@ -432,6 +432,26 @@ void EditorShell::DrawMenus() {
             }
             ImGui::EndMenu();
         }
+        if (c.Geometry() != nullptr) {
+            if (ImGui::BeginMenu("Curve")) {
+                for (const CurvePreset preset : {CurvePreset::Bezier, CurvePreset::BSpline, CurvePreset::Circle,
+                                                 CurvePreset::Polyline}) {
+                    if (ImGui::MenuItem(CurvePresetName(preset))) {
+                        c.CreateCurve(preset, parent, at);
+                    }
+                }
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("Surface")) {
+                for (const SurfacePreset preset :
+                     {SurfacePreset::BezierPatch, SurfacePreset::BSplinePatch, SurfacePreset::Hill}) {
+                    if (ImGui::MenuItem(SurfacePresetName(preset))) {
+                        c.CreateSurface(preset, parent, at);
+                    }
+                }
+                ImGui::EndMenu();
+            }
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Point light")) {
             c.CreateLight(LightType::Point, parent, at);

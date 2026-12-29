@@ -5,9 +5,13 @@
 // ("assets/track/Main.vtcurve" as a curve, "assets/hills/Hill.vtsurface" as a mesh). A changed file is
 // read again in place: the ids stay, so scene references keep working; a deleted file is removed.
 // GPU-independent: the surface meshes come from an ISurfaceMeshes (GpuGeometry in the engine).
+//
+// The editor creates and edits project geometry in memory (Create, MarkDirty) and writes the changed
+// files when the project is saved (WriteDirty), like the scene file.
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "asset/AssetCatalog.h"
@@ -42,6 +46,20 @@ public:
     // Removes every project curve and surface (the working copy is about to be replaced).
     void ReleaseAll();
 
+    // ---- Editing ----
+    // A new curve or surface named `path` (not yet written; see WriteDirty). Returns its id, 0 on failure.
+    u32 CreateCurve(const std::string& path, CurveData data);
+    u32 CreateSurface(const std::string& path, SurfaceData data);
+    // A free project path "<stem> N<extension>" (N = 1, 2, ...) not used by a file or an asset.
+    std::string FreePath(const std::string& stem, std::string_view extension) const;
+    bool Owns(const std::string& path) const;
+    // The asset named `path` changed in memory: it is written by the next WriteDirty.
+    void MarkDirty(const std::string& path);
+    bool HasDirty() const { return !m_dirty.empty(); }
+    // Writes the changed curves and surfaces; returns the project paths written. A failed write keeps the
+    // file dirty and lands in `failed` if given.
+    std::vector<std::string> WriteDirty(std::vector<std::string>* failed = nullptr);
+
     static bool IsGeometryFile(const std::string& path);
 
 private:
@@ -53,7 +71,8 @@ private:
     ISurfaceMeshes& m_meshes;
     AssetCatalog& m_catalog;
     std::string m_root;
-    std::vector<std::string> m_paths; // the project files currently loaded
+    std::vector<std::string> m_paths; // the project files currently loaded (or created)
+    std::vector<std::string> m_dirty; // changed in memory since the last write
 };
 
 } // namespace vt

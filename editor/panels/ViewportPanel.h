@@ -2,9 +2,11 @@
 
 // The scene view: the image of the viewport renderer, the editor camera controls, click selection (GPU
 // picking; light icons are picked on the CPU), the transform gizmo (ImGuizmo) and HUD pills (tools, view
-// options, statistics) in the corners (VisualDesign 2).
+// options, statistics) in the corners (VisualDesign 2). The selected curve's or surface's control points
+// are drawn over the image; a click selects a point (Shift adds) and the Move gizmo then moves the points.
 
 #include <optional>
+#include <vector>
 
 #include <glm/glm.hpp>
 #include <imgui.h>
@@ -30,6 +32,12 @@ private:
     void HandleSelection(EditorContext& context, bool hovered);
     void DrawGizmo(EditorContext& context);
     void DrawSceneIcons(EditorContext& context);
+    // Control polygon and point handles of the primary selection's curve or surface (fills m_handles).
+    void DrawControlPoints(EditorContext& context);
+    // Moves the selected control points with the gizmo; returns true if it handled the gizmo this frame.
+    bool DrawPointGizmo(EditorContext& context);
+    // The handle under the mouse (index into the editable points), if any.
+    std::optional<u32> HandleAt(ImVec2 mouse) const;
     void DrawHud(EditorContext& context);
     // Screen position of a world point (nullopt behind the camera).
     std::optional<ImVec2> Project(glm::vec3 world) const;
@@ -50,6 +58,13 @@ private:
     bool m_pickPending = false;
     bool m_pickAdditive = false;
     bool m_pickToggle = false;
+    struct Handle {
+        ImVec2 position;
+        u32 index;
+    };
+    std::vector<Handle> m_handles; // this frame's control point handles (screen space)
+    Entity m_handleEntity;
+    bool m_pointGizmoWasUsing = false;
     ImVec2 m_pressPosition{0, 0};
     bool m_pressed = false;
 };

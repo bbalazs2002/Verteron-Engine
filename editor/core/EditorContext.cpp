@@ -107,6 +107,60 @@ Entity EditorContext::CreateLight(LightType type, Entity parent, glm::vec3 posit
         parent, position);
 }
 
+Entity EditorContext::CreateCurve(CurvePreset preset, Entity parent, glm::vec3 position) {
+    if (m_geometry == nullptr) {
+        return kNullEntity;
+    }
+    const u32 curve = m_geometry->CreateCurve(MakeCurvePreset(preset));
+    if (curve == 0) {
+        SetStatus("The curve could not be created");
+        return kNullEntity;
+    }
+    const std::string name = std::string(CurvePresetName(preset)) + " Curve";
+    return CreateWith(
+        "Create " + name,
+        [name, curve](World& world, Entity e) {
+            world.Add(e, Name{name});
+            CurveRenderer renderer;
+            renderer.curve = curve;
+            world.Add(e, renderer);
+        },
+        parent, position);
+}
+
+Entity EditorContext::CreateCurveEntity(u32 curve, const std::string& name, CurveRenderer renderer, Entity parent,
+                                       const LocalTransform& local) {
+    renderer.curve = curve;
+    return CreateWith(
+        "Create " + name,
+        [name, renderer, local](World& world, Entity e) {
+            world.Add(e, Name{name});
+            *world.Get<LocalTransform>(e) = local;
+            world.Add(e, renderer);
+        },
+        parent, local.position);
+}
+
+Entity EditorContext::CreateSurface(SurfacePreset preset, Entity parent, glm::vec3 position) {
+    if (m_geometry == nullptr) {
+        return kNullEntity;
+    }
+    const std::optional<u32> mesh = m_geometry->CreateSurfaceMesh(MakeSurfacePreset(preset));
+    if (!mesh) {
+        SetStatus("The surface could not be created");
+        return kNullEntity;
+    }
+    const std::string name = SurfacePresetName(preset);
+    const u32 material = m_catalog.FindMaterial("Default").value_or(0);
+    return CreateWith(
+        "Create " + name,
+        [name, mesh = *mesh, material](World& world, Entity e) {
+            world.Add(e, Name{name});
+            world.Add(e, MeshRenderer{mesh, material, true});
+        },
+        parent, position);
+}
+
 Entity EditorContext::InstantiateModel(const AssetCatalog::Model& model, Entity parent, glm::vec3 position) {
     const GpuModel* gpuModel = &model.model; // catalog models outlive the commands (released at shutdown)
     const std::string name = model.name;

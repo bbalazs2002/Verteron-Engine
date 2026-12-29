@@ -128,6 +128,7 @@ void DetailsPanel::OnGui(EditorContext& context) {
             }
         }
     }
+    m_geometry.Draw(context, entity); // the curve or surface the entity shows
     ImGui::Spacing();
     DrawAddComponent(context, entity);
 }

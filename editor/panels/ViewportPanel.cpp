@@ -95,7 +95,10 @@ void ViewportPanel::OnGui(EditorContext& context) {
     if (context.ShowLightIcons()) {
         DrawSceneIcons(context);
     }
-    DrawGizmo(context);
+    DrawControlPoints(context);
+    if (!DrawPointGizmo(context)) {
+        DrawGizmo(context);
+    }
     HandleSelection(context, hovered);
     DrawHud(context);
 }
@@ -241,6 +244,19 @@ void ViewportPanel::HandleSelection(EditorContext& context, bool hovered) {
         if (dx * dx + dy * dy > 16.0f || !hovered) {
             return; // a drag, not a click
         }
+        if (GeometryEditor* geometry = context.Geometry()) {
+            if (const std::optional<u32> handle = HandleAt(io.MousePos)) {
+                const std::optional<GeometryTarget> target = geometry->TargetOf(context.GetWorld(), m_handleEntity);
+                if (target) {
+                    geometry->SelectPoint(m_handleEntity, *target, *handle, io.KeyShift);
+                    return;
+                }
+            }
+            if (!geometry->Points().indices.empty() && !io.KeyShift) {
+                geometry->ClearPoints(); // a click beside the points leaves point editing, then picks as usual
+                return;
+            }
+        }
         m_pickToggle = io.KeyCtrl || io.KeySuper;
         m_pickAdditive = io.KeyShift;
         if (const Entity icon = SceneIconAt(context, io.MousePos); !icon.IsNull()) {
@@ -307,6 +323,190 @@ void ViewportPanel::DrawGizmo(EditorContext& context) {
         context.EndContinuousEdit(); // the drag ended: the next drag is a new undo step
     }
     m_gizmoWasUsing = using_;
+}
+
+std::optional<u32> ViewportPanel::HandleAt(ImVec2 mouse) const {
+    const f32 radius = 8.0f * EditorTheme::Scale();
+    f32 best = radius * radius;
+    std::optional<u32> found;
+    for (const Handle& handle : m_handles) {
+        const f32 dx = handle.position.x - mouse.x;
+        const f32 dy = handle.position.y - mouse.y;
+        if (dx * dx + dy * dy <= best) {
+            best = dx * dx + dy * dy;
+            found = handle.index;
+        }
+    }
+    return found;
+}
+
+void ViewportPanel::DrawControlPoints(EditorContext& context) {
+    m_handles.clear();
+    m_handleEntity = kNullEntity;
+    GeometryEditor* geometry = context.Geometry();
+    World& world = context.GetWorld();
+    const Entity entity = context.GetSelection().Primary();
+    if (geometry == nullptr) {
+        return;
+    }
+    geometry->ValidatePoints(world, entity);
+    const std::optional<GeometryTarget> target = geometry->TargetOf(world, entity);
+    if (!target || context.GameViewActive()) {
+        return;
+    }
+    const glm::mat4 matrix = WorldMatrix(world, entity);
+    auto toScreen = [&](const glm::dvec3& local) { return Project(glm::vec3(matrix * glm::vec4(glm::vec3(local), 1.0f))); };
+
+    // Control points (the polygon), and the editable points (handles): the same unless interpolated.
+    std::vector<glm::dvec3> controls;
+    std::vector<glm::dvec3> editable;
+    glm::uvec2 grid{0, 0}; // surfaces: control net size
+    bool closed = false;
+    bool interpolated = false;
+    if (target->kind == GeometryKind::Curve) {
+        const CurveData& data = geometry->Library().Curve(target->id)->data;
+        for (const glm::dvec4& p : data.points) {
+            controls.emplace_back(p);
+        }
+        editable = EditablePoints(data);
+        closed = data.closed;
+        interpolated = data.interpolated.has_value();
+    } else {
+        const SurfaceData& data = geometry->Library().Surface(target->id)->data;
+        for (const glm::dvec4& p : data.points) {
+            controls.emplace_back(p);
+        }
+        editable = EditablePoints(data);
+        grid = data.size;
+        interpolated = data.interpolated.has_value();
+    }
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->PushClipRect(m_origin, ImVec2(m_origin.x + m_size.x, m_origin.y + m_size.y), true);
+    const f32 s = EditorTheme::Scale();
+    const ImU32 polygon = Palette::Rgb(0x9aa6bd, interpolated ? 90 : 170); // text-muted
+    auto line = [&](const glm::dvec3& a, const glm::dvec3& b) {
+        const std::optional<ImVec2> p = toScreen(a);
+        const std::optional<ImVec2> q = toScreen(b);
+        if (p && q) {
+            draw->AddLine(*p, *q, polygon, 1.0f * s);
+        }
+    };
+    if (grid.x == 0) {
+        for (usize i = 0; i + 1 < controls.size(); ++i) {
+            line(controls[i], controls[i + 1]);
+        }
+        if (closed && controls.size() > 2) {
+            line(controls.back(), controls.front());
+        }
+    } else {
+        for (u32 v = 0; v < grid.y; ++v) {
+            for (u32 u = 0; u < grid.x; ++u) {
+                const usize i = static_cast<usize>(v) * grid.x + u;
+                if (u + 1 < grid.x) {
+                    line(controls[i], controls[i + 1]);
+                }
+                if (v + 1 < grid.y) {
+                    line(controls[i], controls[i + grid.x]);
+                }
+            }
+        }
+    }
+    if (interpolated) {
+        for (const glm::dvec3& c : controls) {
+            if (const std::optional<ImVec2> p = toScreen(c)) {
+                draw->AddCircleFilled(*p, 2.0f * s, polygon); // derived control points, faint
+            }
+        }
+    }
+    const PointSelection& selection = geometry->Points();
+    const bool ownSelection = selection.entity == entity && selection.target == *target;
+    for (u32 i = 0; i < editable.size(); ++i) {
+        const std::optional<ImVec2> p = toScreen(editable[i]);
+        if (!p) {
+            continue;
+        }
+        const bool selected =
+            ownSelection && std::find(selection.indices.begin(), selection.indices.end(), i) != selection.indices.end();
+        const f32 r = (selected ? 5.0f : 4.0f) * s;
+        draw->AddCircleFilled(*p, r + 1.5f * s, Palette::Rgb(0x0b0d12, 220));
+        draw->AddCircleFilled(*p, r, selected ? Palette::Beam : Palette::Rgb(0xe2e8f0, 255));
+        m_handles.push_back({*p, i});
+    }
+    m_handleEntity = entity;
+    draw->PopClipRect();
+}
+
+bool ViewportPanel::DrawPointGizmo(EditorContext& context) {
+    GeometryEditor* geometry = context.Geometry();
+    World& world = context.GetWorld();
+    const Entity entity = context.GetSelection().Primary();
+    if (geometry == nullptr || geometry->Points().indices.empty() || geometry->Points().entity != entity ||
+        context.GameViewActive()) {
+        if (m_pointGizmoWasUsing) {
+            context.EndContinuousEdit();
+            m_pointGizmoWasUsing = false;
+        }
+        return false;
+    }
+    const PointSelection selection = geometry->Points();
+    const std::vector<glm::dvec3> points =
+        selection.target.kind == GeometryKind::Curve ? EditablePoints(geometry->Library().Curve(selection.target.id)->data)
+                                                     : EditablePoints(geometry->Library().Surface(selection.target.id)->data);
+    glm::dvec3 centroid(0.0);
+    for (const u32 i : selection.indices) {
+        centroid += points[i];
+    }
+    centroid /= static_cast<f64>(selection.indices.size());
+    const glm::mat4 world_ = WorldMatrix(world, entity);
+    glm::mat4 matrix(1.0f);
+    matrix[3] = world_ * glm::vec4(glm::vec3(centroid), 1.0f);
+    if (context.Space() == GizmoSpace::Local) {
+        for (int axis = 0; axis < 3; ++axis) {
+            matrix[axis] = glm::vec4(glm::normalize(glm::vec3(world_[axis])), 0.0f);
+        }
+    }
+    ImGuizmo::SetOrthographic(false);
+    ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
+    ImGuizmo::SetRect(m_origin.x, m_origin.y, m_size.x, m_size.y);
+    const bool snap = ImGui::GetIO().KeyCtrl;
+    const f32 snapValues[3] = {0.25f, 0.25f, 0.25f};
+    ImGuizmo::PushID(-1 - static_cast<int>(entity.index)); // apart from the entity gizmo's id
+    const glm::vec3 before(matrix[3]);
+    const bool changed = ImGuizmo::Manipulate(glm::value_ptr(m_view), glm::value_ptr(m_projection), ImGuizmo::TRANSLATE,
+                                              context.Space() == GizmoSpace::Local ? ImGuizmo::LOCAL : ImGuizmo::WORLD,
+                                              glm::value_ptr(matrix), nullptr, snap ? snapValues : nullptr);
+    const bool using_ = ImGuizmo::IsUsing();
+    m_gizmoHot = using_ || ImGuizmo::IsOver();
+    ImGuizmo::PopID();
+    if (changed) {
+        // The world-space move in the asset's local space (the entity may be rotated and scaled).
+        const glm::vec3 worldDelta = glm::vec3(matrix[3]) - before;
+        const glm::dvec3 localDelta = glm::dvec3(glm::inverse(glm::mat3(world_)) * worldDelta);
+        std::string error;
+        std::unique_ptr<IUndoableCommand> command;
+        if (selection.target.kind == GeometryKind::Curve) {
+            CurveData data = geometry->Library().Curve(selection.target.id)->data;
+            if (MovePoints(data, selection.indices, localDelta, error)) {
+                command = geometry->MakeCurveEdit(selection.target.id, std::move(data), "Move points", true);
+            }
+        } else {
+            SurfaceData data = geometry->Library().Surface(selection.target.id)->data;
+            if (MovePoints(data, selection.indices, localDelta, error)) {
+                command = geometry->MakeSurfaceEdit(selection.target.id, std::move(data), "Move points", true);
+            }
+        }
+        if (command) {
+            context.Execute(std::move(command));
+        } else if (!error.empty()) {
+            context.SetStatus("Cannot move: " + error);
+        }
+    }
+    if (m_pointGizmoWasUsing && !using_) {
+        context.EndContinuousEdit();
+    }
+    m_pointGizmoWasUsing = using_;
+    return true;
 }
 
 void ViewportPanel::DrawSceneIcons(EditorContext& context) {

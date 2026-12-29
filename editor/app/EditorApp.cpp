@@ -108,8 +108,10 @@ bool EditorApp::CreateEditor() {
         return false;
     }
 
+    m_geometryEditor = std::make_unique<GeometryEditor>(m_geometry, m_catalog, m_renderer->Geometry());
     m_context = std::make_unique<EditorContext>(*m_world, m_catalog);
     m_context->SetViewport(m_viewport.get());
+    m_context->SetGeometry(m_geometryEditor.get());
     m_context->AddSystem([](World& world, f32 delta) { UpdateSpin(world, delta); });
     const std::optional<BridgeInfo> bridge = WebProjectHost::Query();
 
@@ -204,6 +206,7 @@ void EditorApp::OpenProject(const BridgeInfo& info) {
     m_autosaveSeconds = std::max(30u, info.autosaveSeconds);
     m_projectAssets = std::make_unique<ProjectAssets>(*m_resources, m_gpu.Device(), *m_uploader, m_catalog, kProjectRoot);
     m_projectGeometry = std::make_unique<ProjectGeometry>(m_geometry, m_renderer->Geometry(), m_catalog, kProjectRoot);
+    m_geometryEditor->SetProject(m_projectGeometry.get());
     m_context->SetProject(m_project.get());
     m_context->SetProjectRoot(kProjectRoot);
     ProjectUiActions actions;
@@ -299,11 +302,25 @@ void EditorApp::SaveProject(SaveKind kind, std::string label, std::string replac
     }
     m_savingRevision = m_context->Undo().Revision();
     m_fileChangesSaving = m_fileChanges;
-    m_project->FilesWritten({kProjectScene});
+    m_project->FilesWritten(WrittenProjectFiles());
     m_project->Save(kind, std::move(label), std::move(replaceId));
     m_nextAutosave = m_now + m_autosaveSeconds;
     m_context->ProjectFilesChanged();
     RequestRedraw();
+}
+
+std::vector<std::string> EditorApp::WrittenProjectFiles() {
+    std::vector<std::string> paths{kProjectScene};
+    if (m_projectGeometry) {
+        std::vector<std::string> failed;
+        for (std::string& path : m_projectGeometry->WriteDirty(&failed)) {
+            paths.push_back(std::move(path));
+        }
+        if (!failed.empty()) {
+            m_context->SetStatus("Could not write " + failed.front());
+        }
+    }
+    return paths;
 }
 
 bool EditorApp::WriteSceneFile() {
@@ -334,7 +351,7 @@ void EditorApp::ExportGame() {
         m_context->SetStatus("Export failed: the scene could not be written");
         return;
     }
-    m_project->FilesWritten({kProjectScene});
+    m_project->FilesWritten(WrittenProjectFiles());
     m_project->ExportGame();
     m_context->SetStatus("Exporting the game...");
 }
@@ -727,6 +744,10 @@ void EditorApp::Shutdown() {
     m_project.reset();
     m_gameCode.reset(); // before the world and context it acts on
     m_context.reset();
+    if (m_geometryEditor) {
+        m_geometryEditor->SetProject(nullptr);
+    }
+    m_geometryEditor.reset();
     m_viewport.reset();
     m_brandView = nullptr;
     if (m_brandTexture) {

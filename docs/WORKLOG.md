@@ -49,7 +49,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
 | M5 — Game code (SDK, hot reload, compiler service) | implemented (2026-12-28); the in-browser build flow needs a manual check (see below) |
 | M6 — Export and deployment | released in v0.1.0 (player, game export, `HOSTING.md`, `vt export`, game view); next: first deployment |
-| M7 — Advanced GPU: curves and surfaces (Geommod) | in progress: G1 done, G2 in progress ([CurvesAndSurfaces.md](CurvesAndSurfaces.md)) |
+| M7 — Advanced GPU: curves and surfaces (Geommod) | in progress: G1–G3 done ([CurvesAndSurfaces.md](CurvesAndSurfaces.md)) |
 
 ### M7 checklist — curves and surfaces ([CurvesAndSurfaces.md](CurvesAndSurfaces.md))
 
@@ -59,12 +59,19 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       split; interpolation with averaged knots and a banded solver (open) or a cyclic solve (closed),
       Bezier and B-spline surface interpolation (fixes the Geommod version, which missed the points by up
       to 7.6 units); arc length table, closest point, control-point bounds; `.vtcurve` / `.vtsurface`.
-- [ ] G2: `GeometryLibrary` (CPU) and `GpuGeometry` (compute evaluation on change only: curve samples,
+- [x] G2: `GeometryLibrary` (CPU) and `GpuGeometry` (compute evaluation on change only: curve samples,
       surfaces straight into the mesh pool as procedural meshes), `CurveLineRenderer` (constant pixel
       width, depth-tested), `CurveRenderer` component (`visibleInGame`), `ProjectGeometry` (files under
       `assets/`, hot reload keeps ids), `AssetKind::Curve`; demo Dune surface and Orbit Track curve; the
-      runtime CI compares the GPU surface with the CPU reference.
-- [ ] G3: editor (create, control points in the viewport, Details operations, undo).
+      runtime CI compares the GPU surface with the CPU reference (max position error ~1e-6).
+- [x] G3: editor — *Create > Curve* (Bezier, B-spline, exact NURBS circle, polyline) and *Create >
+      Surface* (Bezier patch, B-spline patch, hill) as new `assets/curves/` / `assets/surfaces/` files;
+      control polygon and points over the viewport, click and Shift+click selection, the Move gizmo moves
+      the points (data points of interpolated shapes); Details section (degree, closure, samples or
+      resolution, spacing, point position and weight, insert/delete point, interpolate/bake, Bezier
+      elevate/reduce, split at `t` into a new asset, knot insertion, uniform knots); every edit is one
+      undo step (drags merge); changed files are written on save and export; hot reload of outside edits.
+      `CurveEditing` (vt_core) holds the operations; the editor self-test edits the demo track.
 - [ ] G4: `CurveSweep`, `PathFollower`.
 - [ ] G5: curve queries for game code (module ABI 4, SDK 0.3.0).
 

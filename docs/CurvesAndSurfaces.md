@@ -1,6 +1,6 @@
 # Görbék és felületek (Geommod) — terv
 
-> Állapot: **megvalósítás alatt** (2026-12-29; a döntések a [11. fejezet](#11-kockázatok-és-nyitott-kérdések) végén). Az M7 első része; a CBT-tesszeláció és a SolidMesh-szerkesztés külön terv.
+> Állapot: **megvalósítás alatt** (2026-12-29: G1–G3 kész, a G4–G5 következik; a döntések a [11. fejezet](#11-kockázatok-és-nyitott-kérdések) végén). Az M7 első része; a CBT-tesszeláció és a SolidMesh-szerkesztés külön terv.
 > Kapcsolódó fejezetek: [Architecture 8.2](Architecture.md#82-görbék-és-felületek-a-geommod-alapján),
 > [6.3 (CBT)](Architecture.md#63-adaptív-tesszeláció-concurrent-binary-tree-cbt).
 > Referencia: `reference/Geommod_Beadendo_2` (a továbbiakban: *Geommod*).
@@ -176,6 +176,12 @@ flowchart LR
   csomóbeszúrás, pont beszúrása vagy törlése, interpolációvá alakítás és vissza.
 - **Visszavonás:** az asset tartalmán dolgozó parancs (előtte–utána pillanatkép a `UndoStack`-be).
   A fájl mentéskor a többi projektfájllal együtt íródik.
+- **Megvalósítás (G3):** a műveletek a `vt_core` `CurveEditing` moduljában vannak (minden művelet
+  másolaton dolgozik, és csak érvényes eredményt ad vissza); a szerkesztőben a `GeometryEditor` kezeli a
+  célpontot (`CurveRenderer`, vagy egy felület mesh-ét mutató `MeshRenderer`), a pontkijelölést és a
+  parancsokat. A beépített demó-assetek is szerkeszthetők, de csak memóriában (a Details panel jelzi).
+  A csomóvektor egyelőre csak olvasható lista, egyenletesítés gombbal; a soronkénti felületi műveletek
+  (sor vagy oszlop beszúrása) későbbre maradnak.
 - **Hot reload:** a kívülről (például egy szövegszerkesztőben) módosított `.vtcurve` fájl a munkamappán át
   frissül, ugyanúgy, mint egy OBJ.
 

@@ -21,6 +21,7 @@ add_library(vt_core STATIC
     geometry/curves/Interpolation.cpp
     geometry/curves/ArcLength.cpp
     geometry/curves/CurveFile.cpp
+    geometry/curves/CurveEditing.cpp
     geometry/curves/GeometryLibrary.cpp
     asset/FileReader.cpp
     asset/ObjImporter.cpp

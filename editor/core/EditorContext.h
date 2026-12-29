@@ -16,6 +16,7 @@
 #include "core/EditorEvents.h"
 #include "core/EditorTypes.h"
 #include "core/EntityCommands.h"
+#include "core/GeometryEditor.h"
 #include "core/InterfaceScale.h"
 #include "core/ProjectSession.h"
 #include "core/Selection.h"
@@ -26,6 +27,7 @@
 #include "ecs/World.h"
 #include "render/FrameUniforms.h"
 #include "scene/Hierarchy.h"
+#include "scene/SceneComponents.h"
 
 namespace vt::editor {
 
@@ -68,6 +70,17 @@ public:
                                glm::vec3 position = glm::vec3(0.0f));
     Entity CreateLight(LightType type, Entity parent, glm::vec3 position = glm::vec3(0.0f));
     Entity InstantiateModel(const AssetCatalog::Model& model, Entity parent, glm::vec3 position = glm::vec3(0.0f));
+    // A new curve or surface asset (GeometryEditor) and an entity that shows it; null if no geometry editor
+    // is set or the asset could not be made.
+    Entity CreateCurve(CurvePreset preset, Entity parent, glm::vec3 position = glm::vec3(0.0f));
+    Entity CreateSurface(SurfacePreset preset, Entity parent, glm::vec3 position = glm::vec3(0.0f));
+    // An entity showing an existing curve with `renderer`'s settings (the curve id is taken from `curve`).
+    Entity CreateCurveEntity(u32 curve, const std::string& name, CurveRenderer renderer, Entity parent,
+                             const LocalTransform& local);
+
+    // Curves and surfaces (null in tests that do not need them).
+    void SetGeometry(GeometryEditor* geometry) { m_geometry = geometry; }
+    GeometryEditor* Geometry() { return m_geometry; }
     // Drop target for Content Browser payloads (models and shapes): creates the dropped asset.
     void AcceptAssetDrop(Entity parent, glm::vec3 position);
     void DeleteSelection();
@@ -159,6 +172,7 @@ private:
     std::optional<ActiveCamera> m_gameCamera;
     IViewportRenderer* m_viewport = nullptr;
     ProjectSession* m_project = nullptr;
+    GeometryEditor* m_geometry = nullptr;
     std::string m_projectRoot;
     u64 m_projectFilesRevision = 0;
     std::string m_status;

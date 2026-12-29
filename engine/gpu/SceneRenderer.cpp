@@ -205,6 +205,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         wgpu::RenderPassDepthStencilAttachment lineDepth;
         lineDepth.view = m_depthView;
         lineDepth.depthReadOnly = true;
+        lineDepth.depthClearValue = 1.0f; // unused (read-only), but the browser binding rejects the NaN default
         wgpu::RenderPassDescriptor linePass;
         linePass.label = "curve lines";
         linePass.colorAttachmentCount = 1;

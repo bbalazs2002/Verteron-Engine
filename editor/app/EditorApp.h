@@ -65,6 +65,8 @@ private:
     void LoadProject();
     // Writes the scene into the working copy (save, export).
     bool WriteSceneFile();
+    // Writes the changed curve and surface files; returns them with the scene file (for files_written).
+    std::vector<std::string> WrittenProjectFiles();
     void ExportGame();
     bool LoadProjectScene();
     void ProcessProjectEvents();
@@ -109,6 +111,7 @@ private:
     std::unique_ptr<ViewportRenderer> m_viewport;
 
     std::shared_ptr<LogBuffer> m_log;
+    std::unique_ptr<GeometryEditor> m_geometryEditor; // outlives the context (its undo commands refer to it)
     std::unique_ptr<EditorContext> m_context;
     PanelRegistry m_panels;
     std::unique_ptr<EditorShell> m_shell;

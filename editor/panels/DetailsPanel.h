@@ -10,6 +10,7 @@
 #include <glm/glm.hpp>
 
 #include "core/IEditorPanel.h"
+#include "panels/GeometryDetails.h"
 
 namespace vt::editor {
 
@@ -25,6 +26,7 @@ private:
     bool DrawField(EditorContext& context, const FieldInfo& field, u8* data, bool& continuous, bool& finished);
     void DrawAddComponent(EditorContext& context, Entity entity);
 
+    GeometryDetails m_geometry;
     std::vector<u8> m_buffer;
     // Euler angles shown for quaternion fields while they are edited (avoids jumps between equivalent angles).
     std::unordered_map<u64, glm::vec3> m_euler;

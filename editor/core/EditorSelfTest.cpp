@@ -180,6 +180,33 @@ bool EditorSelfTest::Step(EditorContext& context) {
         }
         return true;
     }
+    case 9: { // curve editing (with a geometry editor): move a control point, undo; ends with it selected
+        GeometryEditor* geometry = context.Geometry();
+        const Entity track = Find(world, "Orbit Track");
+        if (geometry == nullptr || track.IsNull()) {
+            break;
+        }
+        const std::optional<GeometryTarget> target = geometry->TargetOf(world, track);
+        Check(target && target->kind == GeometryKind::Curve, "the track shows a curve");
+        if (!target) {
+            break;
+        }
+        context.GetSelection().Set(track);
+        geometry->SelectPoint(track, *target, 0, false);
+        const CurveData before = geometry->Library().Curve(target->id)->data;
+        CurveData moved = before;
+        std::string error;
+        const u32 indices[] = {0};
+        Check(MovePoints(moved, indices, {0.0, 1.5, 0.0}, error), "moving a data point reinterpolates");
+        context.Execute(geometry->MakeCurveEdit(target->id, moved, "Move points", false));
+        const CurveData& now = geometry->Library().Curve(target->id)->data;
+        Check(now.interpolated && now.interpolated->points[0].y > before.interpolated->points[0].y + 1.0,
+              "the edit reaches the library");
+        context.UndoLast();
+        Check(geometry->Library().Curve(target->id)->data.points == before.points, "undo restores the curve");
+        context.FocusSelection();
+        break;
+    }
     default:
         Finish();
         return false;

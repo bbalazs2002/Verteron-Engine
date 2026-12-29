@@ -1,4 +1,5 @@
 #include <filesystem>
+#include <map>
 #include <gtest/gtest.h>
 
 #include <glm/gtc/quaternion.hpp>
@@ -8,6 +9,7 @@
 #include <ImGuizmo.h>
 
 #include "core/EditorContext.h"
+#include "core/GeometryEditor.h"
 #include "core/EditorSelfTest.h"
 #include "core/EditorShell.h"
 #include "core/EditorTheme.h"
@@ -666,3 +668,143 @@ TEST(InterfaceScale, FollowsTheScreenUntilSetByHandAndPersists) {
     EXPECT_EQ(vt::platform::LoadSetting(InterfaceScale::kSettingKey).value_or(""), "auto");
 #endif
 }
+
+namespace vt::editor {
+namespace {
+
+// Stands in for GpuGeometry: hands out mesh ids for the surfaces it has seen.
+class FakeSurfaceMeshes final : public ISurfaceMeshes {
+public:
+    void SyncGeometry(const GeometryLibrary& library) override {
+        std::erase_if(meshes, [&](const auto& entry) { return library.Surface(entry.first) == nullptr; });
+        for (const u32 id : library.SurfaceIds()) {
+            if (!meshes.contains(id)) {
+                meshes[id] = next++;
+            }
+        }
+    }
+    std::optional<u32> SurfaceMesh(u32 surface) const override {
+        const auto it = meshes.find(surface);
+        return it == meshes.end() ? std::nullopt : std::optional<u32>(it->second);
+    }
+    std::map<u32, u32> meshes;
+    u32 next = 500;
+};
+
+struct GeometryFixture : EditorFixture {
+    GeometryFixture() : geometry(library, catalog, meshes) {
+        registry.Register<CurveRenderer>();
+        context.SetGeometry(&geometry);
+    }
+    ~GeometryFixture() override { context.SetGeometry(nullptr); }
+
+    GeometryLibrary library;
+    FakeSurfaceMeshes meshes;
+    GeometryEditor geometry;
+};
+
+TEST_F(GeometryFixture, CreatesCurvesAndSurfacesWithEntities) {
+    const Entity curveEntity = context.CreateCurve(CurvePreset::BSpline, kNullEntity, {1, 0, 0});
+    ASSERT_TRUE(world.IsAlive(curveEntity));
+    const CurveRenderer* renderer = world.GetConst<CurveRenderer>(curveEntity);
+    ASSERT_NE(renderer, nullptr);
+    ASSERT_NE(library.Curve(renderer->curve), nullptr);
+    EXPECT_EQ(catalog.CurveName(renderer->curve), "Curve 1"); // no project: an in-memory name
+    const std::optional<GeometryTarget> target = geometry.TargetOf(world, curveEntity);
+    ASSERT_TRUE(target);
+    EXPECT_EQ(target->kind, GeometryKind::Curve);
+    EXPECT_FALSE(geometry.IsProjectAsset(*target));
+
+    const Entity surfaceEntity = context.CreateSurface(SurfacePreset::Hill, kNullEntity);
+    ASSERT_TRUE(world.IsAlive(surfaceEntity));
+    const MeshRenderer* mesh = world.GetConst<MeshRenderer>(surfaceEntity);
+    ASSERT_NE(mesh, nullptr);
+    EXPECT_GE(mesh->mesh, 500u);
+    const std::optional<GeometryTarget> surface = geometry.TargetOf(world, surfaceEntity);
+    ASSERT_TRUE(surface);
+    EXPECT_EQ(surface->kind, GeometryKind::Surface);
+    EXPECT_FALSE(geometry.TargetOf(world, Find("Planet 1"))); // an ordinary mesh
+    // Undo removes the entity (the asset stays, unreferenced).
+    context.UndoLast();
+    EXPECT_FALSE(world.IsAlive(surfaceEntity));
+}
+
+TEST_F(GeometryFixture, PointDragsMergeIntoOneUndoStep) {
+    const Entity entity = context.CreateCurve(CurvePreset::Bezier, kNullEntity);
+    const u32 curve = world.GetConst<CurveRenderer>(entity)->curve;
+    const glm::dvec4 start = library.Curve(curve)->data.points[1];
+    const usize before = context.Undo().Size();
+    for (int i = 0; i < 5; ++i) {
+        CurveData data = library.Curve(curve)->data;
+        std::string error;
+        const u32 indices[] = {1};
+        ASSERT_TRUE(MovePoints(data, indices, {0.1, 0, 0}, error)) << error;
+        context.Execute(geometry.MakeCurveEdit(curve, std::move(data), "Move points", true));
+    }
+    context.EndContinuousEdit();
+    EXPECT_EQ(context.Undo().Size(), before + 1);
+    EXPECT_NEAR(library.Curve(curve)->data.points[1].x, start.x + 0.5, 1e-9);
+    context.UndoLast();
+    EXPECT_NEAR(library.Curve(curve)->data.points[1].x, start.x, 1e-9);
+    context.RedoLast();
+    EXPECT_NEAR(library.Curve(curve)->data.points[1].x, start.x + 0.5, 1e-9);
+}
+
+TEST_F(GeometryFixture, ViewportSelectsAndDragsControlPoints) {
+    const Entity entity = context.CreateCurve(CurvePreset::Polyline, kNullEntity, context.Camera().Pivot());
+    const u32 curve = world.GetConst<CurveRenderer>(entity)->curve;
+    context.GetSelection().Set(entity);
+    context.SetTool(GizmoTool::Move);
+    HeadlessUi ui(context);
+    ui.Frame(4);
+    const ImGuiWindow* window = ImGui::FindWindowByName("Viewport###viewport");
+    ASSERT_NE(window, nullptr);
+    ui.origin = glm::vec2(window->InnerRect.Min.x, window->InnerRect.Min.y);
+
+    // Click the third control point: it becomes the point selection (no GPU pick).
+    const glm::vec3 local(library.Curve(curve)->data.points[2]);
+    const glm::vec3 point = local + context.Camera().Pivot();
+    ui.MouseTo(ui.Project(point));
+    ui.Button(0, true);
+    ui.Button(0, false);
+    ASSERT_EQ(geometry.Points().indices.size(), 1u);
+    EXPECT_EQ(geometry.Points().indices.front(), 2u);
+    EXPECT_EQ(ui.viewport.picks, 0u);
+
+    // The Move gizmo now sits on the point: drag its x handle.
+    const glm::vec2 center = ui.Project(point);
+    const glm::vec2 axis = glm::normalize(ui.Project(point + glm::vec3(1, 0, 0)) - center);
+    glm::vec2 handle(-1.0f);
+    for (f32 d = 10.0f; d < 300.0f; d += 4.0f) {
+        ui.MouseTo(center + axis * d);
+        if (ImGuizmo::IsOver(ImGuizmo::TRANSLATE_X)) {
+            handle = center + axis * d;
+            break;
+        }
+    }
+    ASSERT_GE(handle.x, 0.0f) << "the x handle was never hovered";
+    const usize before = context.Undo().Size();
+    ui.Button(0, true);
+    for (int i = 1; i <= 10; ++i) {
+        ui.MouseTo(handle + axis * (8.0f * static_cast<f32>(i)));
+    }
+    ui.Button(0, false);
+    const glm::dvec4 moved = library.Curve(curve)->data.points[2];
+    EXPECT_GT(moved.x - static_cast<f64>(local.x), 0.2);
+    EXPECT_NEAR(moved.z, static_cast<f64>(local.z), 1e-3);
+    EXPECT_EQ(context.Undo().Size(), before + 1) << "one drag, one undo step";
+    EXPECT_TRUE(Near(glm::vec3(world.GetConst<LocalTransform>(entity)->position), context.Camera().Pivot()))
+        << "the entity itself stays";
+    // The Details panel shows the curve with the selected point (drawn without errors).
+    ui.Frame(2);
+    context.UndoLast();
+    EXPECT_NEAR(library.Curve(curve)->data.points[2].x, static_cast<f64>(local.x), 1e-6);
+    // A click beside the points leaves point editing.
+    ui.MouseTo(ui.origin + glm::vec2(0.15f * static_cast<f32>(ui.viewport.w), 0.6f * static_cast<f32>(ui.viewport.h)));
+    ui.Button(0, true);
+    ui.Button(0, false);
+    EXPECT_TRUE(geometry.Points().indices.empty());
+}
+
+} // namespace
+} // namespace vt::editor
