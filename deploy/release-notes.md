@@ -2,6 +2,18 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## Next (unreleased): curves and surfaces (M7)
+
+- Curve and surface assets (`.vtcurve`, `.vtsurface` under `assets/`): Bezier, B-spline and NURBS
+  curves and surfaces, evaluated on the GPU and drawn by the existing mesh path; curves as lines of
+  constant pixel width, also in the game (`CurveRenderer.visibleInGame`).
+- Editor: *Create > Curve / Surface*, control points in the viewport (click, Shift+click, Move gizmo),
+  operations in the Details panel (degree, split, knot insertion, interpolation), all undoable.
+- `CurveSweep` (a profile swept along a curve without twisting) and `PathFollower` (constant-speed
+  movement along a curve).
+- Game code: module ABI 4 curve queries in the SDK 0.3.0 (`vt::CurvePoint`, `vt::CurveTangent`,
+  `vt::CurveLength`, `vt::CurveClosest`, `vt::FindCurve`); modules built with older SDKs keep working.
+
 ## New in 0.1.0: export (M6)
 
 - *File > Export game (.zip)* in the editor: a folder with the Verteron player, `game.pak` (scenes,

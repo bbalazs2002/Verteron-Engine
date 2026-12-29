@@ -67,11 +67,15 @@ Freestanding C++20 with the header-only part of the standard library (`<vector>`
 `<algorithm>`, `<optional>`, `<functional>`, `<cmath>`, ...), and the SDK (`verteron/sdk.h`): components,
 systems, queries, entities, input, logging, math and fixed-size strings (`vt::String<N>`); the engine's
 `vt::LocalTransform`, `vt::Name`, `vt::Parent` and `vt::Camera` (the active camera with the lowest entity
-index is the game's view). Library parts
+index is the game's view); curves (SDK 0.3.0, module ABI 4): the components `vt::CurveRenderer`,
+`vt::CurveSweep` and `vt::PathFollower`, and the queries `vt::FindCurve(name)`, `vt::CurveLength`,
+`vt::CurvePoint(curve, distance)`, `vt::CurveTangent` and `vt::CurveClosest(curve, point)` (evaluated by the
+engine in double precision; curves are `.vtcurve` files under `assets/`, made in the editor). The starter
+project's `Rider` follows `assets/curves/Path.vtcurve` with them. Library parts
 that need compiled code (`std::string`, `std::to_string`, `std::unordered_map`, iostreams, threads, files)
 are not available; the build names the function and suggests a replacement. `ctx.ParallelEach<A, B>(fn)`
 spreads a query over the engine's worker threads: `fn` may only change the components it is given and may
-log or read keys; anything else stops the system with an error. See the engine's architecture
+log, read keys and query curves; anything else stops the system with an error. See the engine's architecture
 document, chapter 11, for the details.
 
 ## Commands

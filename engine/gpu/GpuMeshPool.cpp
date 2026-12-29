@@ -166,6 +166,13 @@ ProceduralMesh GpuMeshPool::ResizeProceduralMesh(u32 mesh, u32 vertexCount, std:
     return result;
 }
 
+void GpuMeshPool::WriteVertices(u32 firstVertex, std::span<const PackedVertex> vertices) {
+    if (!vertices.empty()) {
+        m_vertices.Write(u64{firstVertex} * sizeof(PackedVertex), vertices.data(), vertices.size_bytes());
+        ++m_contentVersion;
+    }
+}
+
 void GpuMeshPool::SetPrimitiveBounds(u32 primitive, const BoundingSphere& bounds) {
     if (primitive >= m_primitives.size() || m_primitives[primitive].alive == 0) {
         return;

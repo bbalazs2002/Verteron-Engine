@@ -3,7 +3,7 @@
 //
 // Components are plain structs; VT_COMPONENT lists the fields the editor shows and saves. Systems are
 // functions that run every frame in Play mode over the entities that have the components they ask for.
-// Select an entity and use "Add Component" in the Details panel to give it a Bob.
+// Select an entity and use "Add Component" in the Details panel to give it a Bob or a Rider.
 #include <verteron/sdk.h>
 
 // Moves an entity up and down.
@@ -40,8 +40,49 @@ static void UpdateBobbing(vt::SystemContext& ctx) {
     });
 }
 
+// Rides along a curve (assets/curves/Path.vtcurve, or the editor demo's "Orbit Track") at constant speed,
+// facing the way it moves. The engine's vt::PathFollower component does the same without code; this shows
+// the curve queries game code can use: vt::FindCurve, vt::CurveLength, vt::CurvePoint, vt::CurveTangent and
+// vt::CurveClosest.
+struct Rider {
+    float speed = 2.5f;    // metres per second along the curve
+    float distance = 0.0f; // how far along it is
+    uint32_t curve = 0;    // set at Start
+};
+VT_COMPONENT(Rider, 1,
+             VT_FIELD(speed, vt::Range(-20.0f, 20.0f)),
+             VT_FIELD(distance, vt::Hidden()),
+             VT_FIELD(curve, vt::Hidden()));
+
+static void StartRiding(vt::SystemContext& ctx) {
+    uint32_t curve = vt::FindCurve("assets/curves/Path.vtcurve");
+    if (curve == 0) {
+        curve = vt::FindCurve("Orbit Track");
+    }
+    int count = 0;
+    ctx.Each<const vt::LocalTransform, Rider>([&](const vt::LocalTransform& transform, Rider& rider) {
+        rider.curve = curve;
+        rider.distance = vt::CurveClosest(curve, transform.position).distance; // start where it stands
+        ++count;
+    });
+    vt::Log("Rider: %d entities on a %.1f m curve", count, static_cast<double>(vt::CurveLength(curve)));
+}
+
+static void UpdateRiding(vt::SystemContext& ctx) {
+    const float dt = ctx.DeltaTime();
+    ctx.ParallelEach<vt::LocalTransform, Rider>([dt](vt::LocalTransform& transform, Rider& rider) {
+        rider.distance += rider.speed * dt; // closed curves wrap around by themselves
+        transform.position = vt::CurvePoint(rider.curve, rider.distance);
+        const vt::vec3 forward = vt::CurveTangent(rider.curve, rider.distance) * (rider.speed < 0.0f ? -1.0f : 1.0f);
+        transform.rotation = vt::LookRotation(forward, vt::vec3(0.0f, 1.0f, 0.0f));
+    });
+}
+
 VT_GAME_MODULE(game) {
     game.Component<Bob>();
+    game.Component<Rider>();
     game.System("StartBobbing", vt::Phase::Start, StartBobbing);
     game.System("UpdateBobbing", vt::Phase::Update, UpdateBobbing);
+    game.System("StartRiding", vt::Phase::Start, StartRiding);
+    game.System("UpdateRiding", vt::Phase::Update, UpdateRiding);
 }

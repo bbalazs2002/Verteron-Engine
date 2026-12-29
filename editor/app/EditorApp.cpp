@@ -113,6 +113,8 @@ bool EditorApp::CreateEditor() {
     m_context->SetViewport(m_viewport.get());
     m_context->SetGeometry(m_geometryEditor.get());
     m_context->AddSystem([](World& world, f32 delta) { UpdateSpin(world, delta); });
+    m_context->AddSystem([this](World& world, f32 delta) { UpdatePathFollowers(world, m_geometry, delta); });
+    m_sweeps = std::make_unique<SweepSync>(m_renderer->Geometry());
     const std::optional<BridgeInfo> bridge = WebProjectHost::Query();
 
     // ImGui: context, theme, fonts, platform glue, WebGPU renderer.
@@ -140,6 +142,7 @@ bool EditorApp::CreateEditor() {
     RegisterBuiltinPanels(m_panels, m_log);
     m_shell = std::make_unique<EditorShell>(*m_context, m_panels);
     m_gameCode = std::make_unique<GameCodeController>(*m_context, m_catalog);
+    m_gameCode->SetGeometry(&m_geometry);
     m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }});
     if (bridge) {
         OpenProject(*bridge);
@@ -548,6 +551,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     // Gameplay (Play mode), then the scene upload.
     m_gameCode->Tick(frame.deltaSeconds);
     m_context->Tick(frame.deltaSeconds);
+    m_sweeps->Update(*m_world, m_geometry); // sweep meshes follow their curves and settings
     const SceneSyncStats stats = m_sync->Sync();
     const bool lightsChanged = m_lights->Sync(*m_sync);
     const bool sceneChanged = stats.changedSlots > 0 || stats.hierarchyChanged;
@@ -748,6 +752,7 @@ void EditorApp::Shutdown() {
         m_geometryEditor->SetProject(nullptr);
     }
     m_geometryEditor.reset();
+    m_sweeps.reset(); // releases the sweep meshes while the mesh pool is alive
     m_viewport.reset();
     m_brandView = nullptr;
     if (m_brandTexture) {

@@ -9,6 +9,9 @@
 
 #include "scene/SceneComponents.h"
 #include "script/GameCode.h"
+#include "geometry/curves/GeometryLibrary.h"
+#include <cmath>
+#include <glm/gtc/quaternion.hpp>
 
 #if VT_TEST_MODULE_FIXTURES
 extern const unsigned char k_game_v1_wasm[];
@@ -23,6 +26,8 @@ extern const unsigned char k_game_parallel_wasm[];
 extern const std::size_t k_game_parallel_wasm_size;
 extern const unsigned char k_game_parallel_misuse_wasm[];
 extern const std::size_t k_game_parallel_misuse_wasm_size;
+extern const unsigned char k_game_template_wasm[];
+extern const std::size_t k_game_template_wasm_size;
 #endif
 
 namespace vt {
@@ -242,6 +247,51 @@ TEST_F(ParallelGameCodeTest, HostCallsInsideAParallelQueryStopTheSystem) {
     ASSERT_TRUE(game.Load(Bytes(k_game_parallel_wasm, k_game_parallel_wasm_size), "parallel", error)) << error;
     game.BeginPlay();
     ASSERT_TRUE(game.Update(0.05f, error)) << error;
+}
+
+// The starter game code (sdk/templates/game.cpp): its Rider follows a curve through the ABI 4 curve queries,
+// called from ParallelEach on the workers.
+TEST_F(ParallelGameCodeTest, StarterRiderFollowsTheCurve) {
+    RegisterSceneComponents(registry);
+    GeometryLibrary library;
+    CurveData ring;
+    ring.kind = CurveKind::BSpline;
+    ring.degree = 3;
+    ring.closed = true;
+    for (int i = 0; i < 8; ++i) {
+        const f64 a = 6.283185307179586 * i / 8.0;
+        ring.points.emplace_back(4.0 * std::cos(a), 0.5, 4.0 * std::sin(a), 1.0);
+    }
+    const u32 curve = library.AddCurve("assets/curves/Path.vtcurve", ring);
+    ASSERT_NE(curve, 0u);
+    game.Host().SetGeometry(&library);
+    const VtModuleHost& api = game.Host().Host();
+    EXPECT_EQ(api.curveFind(api.context, "assets/curves/Path.vtcurve"), curve);
+    EXPECT_EQ(api.curveFind(api.context, "missing"), 0u);
+
+    std::string error;
+    ASSERT_TRUE(game.Load(Bytes(k_game_template_wasm, k_game_template_wasm_size), "template", error)) << error;
+    const auto rider = registry.FindByName("Rider");
+    ASSERT_TRUE(rider.has_value());
+    const Entity e = world.Create();
+    world.Add(e, LocalTransform{glm::vec3(3.0f, 0.5f, 0.0f), glm::quat(1, 0, 0, 0), glm::vec3(1.0f)});
+    registry.Info(*rider).Construct(world.AddRaw(e, *rider)); // speed 2.5
+    game.BeginPlay();
+    ASSERT_TRUE(game.Update(0.0f, error)) << error; // Start: snaps to the closest point
+    const CurveAsset& asset = *library.Curve(curve);
+    glm::vec3 previous = world.GetConst<LocalTransform>(e)->position;
+    for (int i = 0; i < 30; ++i) {
+        ASSERT_TRUE(game.Update(0.1f, error)) << error;
+        const LocalTransform& t = *world.GetConst<LocalTransform>(e);
+        // On the curve, 0.25 m further each step (speed 2.5 m/s), facing along it.
+        const ClosestPoint closest = FindClosestPoint(asset.nurbs, glm::dvec3(t.position));
+        EXPECT_LT(closest.distance, 1e-3);
+        EXPECT_NEAR(glm::distance(t.position, previous), 0.25f, 0.01f);
+        const CurveSample sample = EvaluateCurve(asset.nurbs, closest.t, 1);
+        EXPECT_GT(glm::dot(t.rotation * glm::vec3(0, 0, -1), glm::normalize(glm::vec3(sample.d1))), 0.99f);
+        previous = t.position;
+    }
+    game.Unload();
 }
 
 #else

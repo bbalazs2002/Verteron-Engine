@@ -12,6 +12,8 @@
 #include "project/ProjectAssets.h"
 #include "project/ProjectGeometry.h"
 #include "scene/CurveDraws.h"
+#include "scene/PathFollowing.h"
+#include "scene/SweepSync.h"
 #include "app/ViewportRenderer.h"
 #include "app/WebProjectHost.h"
 #include "asset/AssetCatalog.h"
@@ -99,6 +101,7 @@ private:
     BlinnPhongShadingModel m_shadingModel;
     AssetCatalog m_catalog;
     GeometryLibrary m_geometry; // curves and surfaces (demo and project)
+    std::unique_ptr<SweepSync> m_sweeps;
     u64 m_geometryRevision = ~0ull;
     std::vector<CurveDraw> m_curveDraws;
     DemoScene m_demo;

@@ -16,6 +16,7 @@ expect_wasm() {
 "$vt" version
 "$vt" new game
 test -f game/src/game.cpp && test -f game/scenes/main.vtscene && test -f game/CMakeLists.txt && test -f game/.gitignore
+test -f game/assets/curves/Path.vtcurve
 "$vt" build game | tee build.log
 grep -q "1 compiled, 0 cached" build.log
 expect_wasm game/build/game.wasm

@@ -22,6 +22,7 @@ add_library(vt_core STATIC
     geometry/curves/ArcLength.cpp
     geometry/curves/CurveFile.cpp
     geometry/curves/CurveEditing.cpp
+    geometry/curves/CurveSweep.cpp
     geometry/curves/GeometryLibrary.cpp
     asset/FileReader.cpp
     asset/ObjImporter.cpp
@@ -48,6 +49,8 @@ add_library(vt_core STATIC
     scene/SceneSerializer.cpp
     scene/CameraView.cpp
     scene/CurveDraws.cpp
+    scene/PathFollowing.cpp
+    scene/SweepSync.cpp
     scene/SceneComponents.cpp
     ecs/EntitySnapshot.cpp
 )

@@ -49,7 +49,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
 | M5 — Game code (SDK, hot reload, compiler service) | implemented (2026-12-28); the in-browser build flow needs a manual check (see below) |
 | M6 — Export and deployment | released in v0.1.0 (player, game export, `HOSTING.md`, `vt export`, game view); next: first deployment |
-| M7 — Advanced GPU: curves and surfaces (Geommod) | in progress: G1–G3 done ([CurvesAndSurfaces.md](CurvesAndSurfaces.md)) |
+| M7 — Advanced GPU: curves and surfaces (Geommod) | G1–G5 done, release pending ([CurvesAndSurfaces.md](CurvesAndSurfaces.md)) |
 
 ### M7 checklist — curves and surfaces ([CurvesAndSurfaces.md](CurvesAndSurfaces.md))
 
@@ -72,8 +72,18 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
       elevate/reduce, split at `t` into a new asset, knot insertion, uniform knots); every edit is one
       undo step (drags merge); changed files are written on save and export; hot reload of outside edits.
       `CurveEditing` (vt_core) holds the operations; the editor self-test edits the demo track.
-- [ ] G4: `CurveSweep`, `PathFollower`.
-- [ ] G5: curve queries for game code (module ABI 4, SDK 0.3.0).
+- [x] G4: `CurveSweep` — rotation-minimizing frames (double reflection) at equal arc lengths, the seam
+      angle of closed curves spread over the length; circle (ellipse) and rectangle profiles, caps on
+      open curves; built on the CPU in double (the frames are sequential) and uploaded as a procedural
+      mesh (`SweepSync`, the node's `MeshRenderer` points at it, unnamed so scenes do not save it).
+      `PathFollower` — constant speed by arc length, wrap or clamp, `-Z` along the curve. Demo: a rail
+      along the Orbit Track with a cube riding it. Tests: no step at the seam, steps within 1%.
+- [x] G5: module ABI 4 (`curveFind`, `curveLength`, `curveSample`, `curveClosest`; allowed inside
+      `ParallelEach`), SDK 0.3.0 (`vt::FindCurve`, `vt::CurveLength`, `vt::CurvePoint`, `vt::CurveTangent`,
+      `vt::CurveClosest`, `vt::LookRotation`, the three curve components); `vt new` writes
+      `assets/curves/Path.vtcurve` and the starter `Rider` follows it (tested as a wasm fixture; the CI
+      export shows it).
+- [ ] Release the SDK 0.3.0 (`sdk-v0.3.0`) and the next app version (needs the user's go-ahead).
 
 ### M1 checklist
 

@@ -19,10 +19,11 @@
 #include "gpu/GpuResources.h"
 #include "gpu/ShaderCompiler.h"
 #include "project/ProjectGeometry.h"
+#include "scene/SweepSync.h"
 
 namespace vt {
 
-class GpuGeometry final : public ISurfaceMeshes {
+class GpuGeometry final : public ISurfaceMeshes, public ISweepMeshes {
 public:
     GpuGeometry(GpuResources& resources, ShaderCompiler& shaders, GpuMeshPool& meshes);
     ~GpuGeometry() override;
@@ -49,6 +50,9 @@ public:
     // ISurfaceMeshes (ProjectGeometry).
     void SyncGeometry(const GeometryLibrary& library) override { Sync(library); }
     std::optional<u32> SurfaceMesh(u32 surface) const override { return SurfacePrimitive(surface); }
+    // ISweepMeshes (SweepSync): CPU-built sweep meshes in the mesh pool.
+    std::optional<SweepHandle> UploadSweep(std::optional<SweepHandle> previous, const SweepMesh& mesh) override;
+    void ReleaseSweep(SweepHandle handle) override;
 
     // Copies a surface's evaluated vertices into a readback buffer (verification against the CPU reference).
     using SurfaceReadback = std::function<void(std::vector<PackedVertex> vertices)>;

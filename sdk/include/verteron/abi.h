@@ -12,11 +12,11 @@
 // memory, so component data is read and written in place through the pointers the host returns.
 //
 // Version history: 1 = log only (M1 prototype); 2 = components, systems, queries, entities, input (M5);
-// 3 = parallel queries (the module runs on the engine's worker threads too).
+// 3 = parallel queries (the module runs on the engine's worker threads too); 4 = curve queries.
 
 #include <stdint.h>
 
-#define VT_MODULE_ABI_VERSION 3u
+#define VT_MODULE_ABI_VERSION 4u
 
 #ifdef __cplusplus
 #define VT_MODULE_EXPORT extern "C" __attribute__((used, visibility("default")))
@@ -134,11 +134,26 @@ typedef struct VtModuleHost {
 
     // ---- ABI 3 ----
     // Calls fn(user, chunk) for every chunk of the query (arguments as for queryBegin), spread over the
-    // engine's worker threads, and returns when every call has finished. Inside fn only log and keyDown may
-    // be called; any other host function, or a trap in one of the calls, ends the calling system with an
-    // error. Returns the number of chunks.
+    // engine's worker threads, and returns when every call has finished. Inside fn only log, keyDown and
+    // (ABI 4) the curve queries may be called; any other host function, or a trap in one of the calls, ends
+    // the calling system with an error. Returns the number of chunks.
     uint32_t (*queryParallel)(void* context, const uint32_t* components, uint32_t count, uint32_t writeMask,
                               VtChunkFn fn, void* user);
+
+    // ---- ABI 4 ----
+    // Curves, by the id that vt::CurveRenderer::curve, vt::CurveSweep::curve and vt::PathFollower::curve hold,
+    // evaluated in the curve's own space (double precision on the engine side). Allowed inside parallel calls.
+    // The id of the curve asset with this name (a project path such as "assets/curves/Path.vtcurve"), 0 if none.
+    uint32_t (*curveFind)(void* context, const char* name);
+    // Arc length; 0 if the curve does not exist.
+    float (*curveLength)(void* context, uint32_t curve);
+    // The point and the unit tangent at an arc-length distance from the start (clamped to the curve; wrapped
+    // around a closed curve). outPoint and outTangent: 3 floats each (either may be null). Returns 0 if the
+    // curve does not exist.
+    int32_t (*curveSample)(void* context, uint32_t curve, float distance, float* outPoint, float* outTangent);
+    // The curve point closest to point (3 floats): writes it (3 floats) and its arc-length distance. Returns 0 if
+    // the curve does not exist.
+    int32_t (*curveClosest)(void* context, uint32_t curve, const float* point, float* outPoint, float* outDistance);
 } VtModuleHost;
 
 #ifdef __cplusplus

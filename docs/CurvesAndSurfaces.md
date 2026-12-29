@@ -1,6 +1,6 @@
 # Görbék és felületek (Geommod) — terv
 
-> Állapot: **megvalósítás alatt** (2026-12-29: G1–G3 kész, a G4–G5 következik; a döntések a [11. fejezet](#11-kockázatok-és-nyitott-kérdések) végén). Az M7 első része; a CBT-tesszeláció és a SolidMesh-szerkesztés külön terv.
+> Állapot: **megvalósítás alatt** (2026-12-29: G1–G5 kész, a kiadás következik; a döntések a [11. fejezet](#11-kockázatok-és-nyitott-kérdések) végén). Az M7 első része; a CBT-tesszeláció és a SolidMesh-szerkesztés külön terv.
 > Kapcsolódó fejezetek: [Architecture 8.2](Architecture.md#82-görbék-és-felületek-a-geommod-alapján),
 > [6.3 (CBT)](Architecture.md#63-adaptív-tesszeláció-concurrent-binary-tree-cbt).
 > Referencia: `reference/Geommod_Beadendo_2` (a továbbiakban: *Geommod*).
@@ -212,6 +212,10 @@ public:
   `vt::CurvePoint(curve, distance)`, `vt::CurveTangent(...)`, `vt::CurveLength(curve)` és
   `vt::CurveClosest(curve, point)`, a CPU-referencián át. A modulok nem kapnak közvetlen
   memóriahozzáférést az assethez.
+- **Megvalósítás (G4–G5):** a kihúzás a CPU-n készül (double, a forgatásminimalizáló keretek
+  sorrendfüggők), és procedurális mesh-ként kerül a poolba; a GPU-n a felület- és görbekiértékelés marad.
+  A görbelekérdezések a `ParallelEach`-en belül is hívhatók (csak olvasnak). A kezdőprojekt `Rider`
+  komponense a `vt::CurvePoint`-tal követi az `assets/curves/Path.vtcurve` görbét.
 - Export: az `assets/` mappa már most bekerül a `game.pak`-ba, így a görbék és felületek külön munka
   nélkül exportálódnak. A lejátszó a `ProjectGeometry`-t a `ProjectAssets` mellett tölti be.
 

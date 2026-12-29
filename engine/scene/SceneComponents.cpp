@@ -13,6 +13,8 @@ void RegisterSceneComponents(ComponentRegistry& registry) {
     registry.Register<Name>();
     registry.Register<Spin>();
     registry.Register<CurveRenderer>();
+    registry.Register<CurveSweep>();
+    registry.Register<PathFollower>();
 }
 
 } // namespace vt

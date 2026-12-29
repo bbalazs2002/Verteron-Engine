@@ -8,8 +8,8 @@
 // so the chunks a query hands out stay valid for the whole system call.
 //
 // Parallel queries (ABI 3) spread a query's chunks over the job system's workers; the module is instantiated
-// on every worker (ModuleLoader with the same JobSystem). Inside a parallel call only log and keyDown are
-// allowed; any other host function ends the call with an error.
+// on every worker (ModuleLoader with the same JobSystem). Inside a parallel call only log, keyDown and the curve
+// queries are allowed; any other host function ends the call with an error.
 
 #include <atomic>
 #include <bitset>
@@ -21,6 +21,7 @@
 
 #include "core/jobs/JobSystem.h"
 #include "ecs/World.h"
+#include "geometry/curves/GeometryLibrary.h"
 #include "module/ModuleAbi.h"
 #include "module/ModuleLoader.h"
 
@@ -61,6 +62,9 @@ public:
     // forgets the systems. Call before the module is unloaded.
     void ClearRegistrations();
 
+    // The curves the module may query (ABI 4); null: every curve query answers "no such curve".
+    void SetGeometry(const GeometryLibrary* geometry) { m_geometry = geometry; }
+
     // Keyboard state for the module (browser keyCode values).
     void SetKeyDown(u32 key, bool down);
     void ClearKeys() { m_keys.reset(); }
@@ -100,6 +104,10 @@ private:
     static i32 KeyDown(void* context, u32 key);
     static u32 QueryParallel(void* context, const u32* components, u32 count, u32 writeMask, VtChunkFn fn,
                              void* user);
+    static u32 CurveFind(void* context, const char* name);
+    static f32 CurveLength(void* context, u32 curve);
+    static i32 CurveSample(void* context, u32 curve, f32 distance, f32* outPoint, f32* outTangent);
+    static i32 CurveClosest(void* context, u32 curve, const f32* point, f32* outPoint, f32* outDistance);
 
     bool ValidComponent(u32 component) const;
     // The chunks of every entity with all `count` components; columns in `writeMask` are marked changed.
@@ -117,6 +125,7 @@ private:
 
     World& m_world;
     JobSystem* m_jobs;
+    const GeometryLibrary* m_geometry = nullptr;
     VtModuleHost m_host{};
     VtFrame m_frame{}; // in engine memory (shared with the module), passed to systems
     std::vector<ComponentId> m_components;

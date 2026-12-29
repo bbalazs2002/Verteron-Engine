@@ -5,7 +5,7 @@
 // The demo scene shared by the runtime and the editor: an animated hierarchy (sun, orbiting planets,
 // moons), directional/spot/point lights with shadows, a cone-step-mapped brick ground, a linear-search
 // pedestal, the column model loaded through the OBJ asset path, an interpolated B-spline surface ("Dune")
-// and a closed interpolated curve drawn as a line ("Orbit Track"). GPU assets are created once
+// and a closed interpolated curve drawn as a line ("Orbit Track") with a swept rail and a cube following it. GPU assets are created once
 // (CreateAssets); the entities can be rebuilt any number of times (BuildEntities).
 
 #include "asset/AssetCatalog.h"

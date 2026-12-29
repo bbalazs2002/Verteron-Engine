@@ -61,6 +61,8 @@ public:
     ProceduralMesh ResizeProceduralMesh(u32 mesh, u32 vertexCount, std::span<const u32> indices,
                                         const BoundingSphere& bounds);
     void SetPrimitiveBounds(u32 primitive, const BoundingSphere& bounds);
+    // Writes CPU-built vertices of a procedural mesh (curve sweeps) at `firstVertex`.
+    void WriteVertices(u32 firstVertex, std::span<const PackedVertex> vertices);
 
     // Recycles freed meshes the GPU is done with and uploads the primitive table if it changed. Call once
     // per frame before culling/drawing.

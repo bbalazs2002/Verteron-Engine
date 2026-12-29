@@ -32,6 +32,8 @@
 #include "project/ProjectAssets.h"
 #include "project/ProjectGeometry.h"
 #include "scene/CurveDraws.h"
+#include "scene/PathFollowing.h"
+#include "scene/SweepSync.h"
 #include "render/MaterialTable.h"
 #include "render/ShadingModel.h"
 #include "scene/LightSync.h"
@@ -80,6 +82,7 @@ private:
     std::unique_ptr<ProjectAssets> m_projectAssets;
     std::unique_ptr<ProjectGeometry> m_projectGeometry;
     GeometryLibrary m_geometry;
+    std::unique_ptr<SweepSync> m_sweeps;
     std::vector<CurveDraw> m_curveDraws;
     AssetCatalog m_catalog;
     DemoScene m_demo;

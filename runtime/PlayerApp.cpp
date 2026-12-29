@@ -169,6 +169,7 @@ bool PlayerApp::CreateRenderer() {
         return false;
     }
     m_uploader = std::make_unique<ModelUploader>(m_renderer->Meshes(), m_materials, m_renderer->Conemaps());
+    m_sweeps = std::make_unique<SweepSync>(m_renderer->Geometry());
     // The demo assets are the built-in ones (box, sphere, default material) that any scene may use.
     DemoSceneOptions options;
     options.verifyConemap = !m_manifest.has_value(); // the demo doubles as the CI check of the GPU conemap
@@ -208,6 +209,7 @@ bool PlayerApp::StartContent() {
     m_jobs = std::make_unique<JobSystem>(std::min(JobSystem::DefaultWorkerCount(), kMaxGameWorkers));
     m_loader = std::make_unique<ModuleLoader>(HeapFor(MemoryTag::UserModule), m_jobs.get());
     m_game = std::make_unique<GameCode>(*m_world, *m_loader, m_jobs.get());
+    m_game->Host().SetGeometry(&m_geometry);
     std::string error;
     if (!m_game->BeginLoad(*module, "game", error)) {
         Fail("The game code could not be loaded: " + error);
@@ -314,6 +316,7 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
     }
     if (m_frameIndex > 0 || m_manifest) {
         UpdateSpin(*m_world, delta);
+        UpdatePathFollowers(*m_world, m_geometry, delta);
     }
     if (m_game && m_game->Loaded() && !m_game->Failed()) {
         std::string error;
@@ -326,6 +329,8 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
 }
 
 void PlayerApp::RenderFrame(const FrameInfo& frame, f32 delta) {
+    m_renderer->Geometry().Sync(m_geometry);
+    m_sweeps->Update(*m_world, m_geometry); // before the scene upload: it may point MeshRenderers at new meshes
     const SceneSyncStats stats = m_sync->Sync();
     const bool lightsChanged = m_lightSync->Sync(*m_sync);
 
@@ -357,7 +362,6 @@ void PlayerApp::RenderFrame(const FrameInfo& frame, f32 delta) {
     view.clearColor = {SrgbToLinear(0x0b / 255.0f), SrgbToLinear(0x0d / 255.0f), SrgbToLinear(0x12 / 255.0f), 1.0f};
     m_lastTime = frame.timeSeconds;
 
-    m_renderer->Geometry().Sync(m_geometry);
     CollectCurveDraws(*m_world, true, m_curveDraws);
     m_renderer->SetCurveDraws(m_curveDraws);
     m_renderer->Update(*m_sync, *m_lightSync, m_materials, lightsChanged, view);
@@ -421,6 +425,7 @@ void PlayerApp::Shutdown() {
         m_projectGeometry->ReleaseAll();
         m_projectGeometry.reset();
     }
+    m_sweeps.reset(); // releases the sweep meshes while the mesh pool is alive
     m_geometry.Clear();
     if (m_uploader) {
         for (AssetCatalog::Model& model : m_catalog.Models()) {

@@ -383,6 +383,20 @@ void DemoScene::BuildEntities(World& world, const AssetCatalog& catalog) const {
         line.widthPixels = 3.0f;
         line.visibleInGame = true;
         world.Add(track, line);
+        // A rail swept along the track (rotation-minimizing frames) and a cube riding it at constant speed.
+        const Entity rail = node("Track Rail", {0, -0.25f, 0}, 1.0f, track);
+        CurveSweep sweep;
+        sweep.curve = m_track;
+        sweep.profile = 1; // rectangle
+        sweep.width = 0.5f;
+        sweep.height = 0.12f;
+        sweep.material = m_planets[4];
+        world.Add(rail, sweep);
+        const Entity rider = renderable(node("Rider", {0, 0, 0}, 0.4f, track), m_box, m_planets[3]);
+        PathFollower follower;
+        follower.curve = m_track;
+        follower.speed = 3.0f;
+        world.Add(rider, follower);
     }
 
     // The game camera: the same view the runtime used before scenes had cameras.

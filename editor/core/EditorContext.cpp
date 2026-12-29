@@ -6,6 +6,7 @@
 #include <imgui.h>
 
 #include "core/Log.h"
+#include "geometry/curves/Nurbs.h"
 #include "scene/ModelInstance.h"
 #include "scene/SceneComponents.h"
 
@@ -245,6 +246,17 @@ std::pair<glm::vec3, f32> EditorContext::Bounds(Entity entity) const {
                                 glm::length(glm::vec3(world[2]))});
     // Engine primitives are unit sized (radius about 0.87 for the unit cube); lights get a small radius.
     const f32 radius = m_world.Has<MeshRenderer>(entity) ? 0.87f * scale : 1.0f;
+    // A curve or surface: the sphere around its control points (they bound the shape).
+    if (m_geometry != nullptr) {
+        if (const std::optional<GeometryTarget> target = m_geometry->TargetOf(m_world, entity)) {
+            const std::vector<glm::dvec4>& points = target->kind == GeometryKind::Curve
+                                                        ? m_geometry->Library().Curve(target->id)->data.points
+                                                        : m_geometry->Library().Surface(target->id)->data.points;
+            const ControlBounds bounds = ComputeControlBounds(points);
+            return {glm::vec3(world * glm::vec4(glm::vec3(bounds.center), 1.0f)),
+                    std::max(static_cast<f32>(bounds.radius) * scale, 0.5f)};
+        }
+    }
     return {center, radius};
 }
 

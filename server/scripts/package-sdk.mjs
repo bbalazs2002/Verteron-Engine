@@ -3,7 +3,7 @@
 //                            own pipeline)
 //   include/verteron/        the SDK headers
 //   cmake/                   the CMake package (find_package(VerteronSDK))
-//   templates/               the starter game, scene and project CMakeLists.txt (vt new)
+//   templates/               the starter game, scene, assets and project CMakeLists.txt (vt new)
 //   player/                  the Verteron player for vt export (from the web runtime build)
 //   module-flags.json, module-imports.txt, emsdk-version, VERSION, README.md, LICENSE
 // Usage: node scripts/package-sdk.mjs <out dir> [--player <dir>]   (prints the package directory)

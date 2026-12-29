@@ -2,7 +2,7 @@
 // machine with exactly the compiler service's pipeline (same flags, source checks, import check and
 // diagnostics), so code that builds here also builds on the server.
 //
-//   vt new <dir>            create a game project: src/game.cpp, scenes/main.vtscene, CMakeLists.txt (IDE
+//   vt new <dir>            create a game project: src/game.cpp, scenes/main.vtscene, assets/, CMakeLists.txt (IDE
 //                           support), .gitignore
 //   vt build [dir]          compile <dir>/src/** into <dir>/build/game.wasm
 //   vt export [dir]         the playable game for any web server (player + game.pak + HOSTING.md), the
@@ -197,9 +197,22 @@ async function commandNew(options: Options): Promise<number> {
         await mkdir(path.dirname(scene), { recursive: true });
         await writeFile(scene, await readFile(path.join(sdk, "templates", "main.vtscene")));
     }
+    // The starter assets (the path the Rider follows); files that already exist are kept.
+    const assets = path.join(sdk, "templates", "assets");
+    if (existsSync(assets)) {
+        for (const entry of await readdir(assets, { recursive: true, withFileTypes: true })) {
+            if (!entry.isFile()) continue;
+            const source = path.join(entry.parentPath, entry.name);
+            const destination = path.join(projectDir, "assets", path.relative(assets, source));
+            if (!existsSync(destination)) {
+                await mkdir(path.dirname(destination), { recursive: true });
+                await writeFile(destination, await readFile(source));
+            }
+        }
+    }
     if (!existsSync(path.join(projectDir, "CMakeLists.txt"))) await writeFile(path.join(projectDir, "CMakeLists.txt"), cmake);
     if (!existsSync(path.join(projectDir, ".gitignore"))) await writeFile(path.join(projectDir, ".gitignore"), "build/\n");
-    console.log(`vt: created ${target} (src/game.cpp, scenes/main.vtscene, CMakeLists.txt). Build it with: vt build ${target}`);
+    console.log(`vt: created ${target} (src/game.cpp, scenes/main.vtscene, assets/, CMakeLists.txt). Build it with: vt build ${target}`);
     return 0;
 }
 
@@ -284,7 +297,7 @@ async function commandVersion(options: Options): Promise<number> {
 
 const HELP = `Usage: vt <command> [options]
 
-  vt new <dir>            create a game project (src/game.cpp, scenes/main.vtscene, CMakeLists.txt, .gitignore)
+  vt new <dir>            create a game project (src/game.cpp, scenes/main.vtscene, assets/, CMakeLists.txt, .gitignore)
   vt build [dir]          compile <dir>/src/** into <dir>/build/game.wasm
   vt export [dir]         the playable game (player, game.pak, HOSTING.md, serve.py) in <dir>/build/export
   vt check <module.wasm>  check a module's imports against the engine's allowlist

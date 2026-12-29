@@ -199,6 +199,105 @@
           }
         }
       ]
+    },
+    {
+      "id": 4,
+      "components": [
+        {
+          "type": "vt::Name",
+          "version": 1,
+          "fields": {
+            "value": "Path"
+          }
+        },
+        {
+          "type": "vt::LocalTransform",
+          "version": 1,
+          "fields": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "vt::CurveRenderer",
+          "version": 1,
+          "fields": {
+            "curve": "assets/curves/Path.vtcurve",
+            "color": [
+              1.0,
+              0.62,
+              0.1
+            ],
+            "widthPixels": 3,
+            "depthTest": true,
+            "visibleInGame": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "components": [
+        {
+          "type": "vt::Name",
+          "version": 1,
+          "fields": {
+            "value": "Rider"
+          }
+        },
+        {
+          "type": "vt::LocalTransform",
+          "version": 1,
+          "fields": {
+            "position": [
+              4,
+              0.6,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              0.5,
+              0.5,
+              0.5
+            ]
+          }
+        },
+        {
+          "type": "vt::MeshRenderer",
+          "version": 2,
+          "fields": {
+            "mesh": "Cube",
+            "material": "Pink",
+            "castShadows": true
+          }
+        },
+        {
+          "type": "Rider",
+          "version": 1,
+          "fields": {
+            "speed": 2.5
+          }
+        }
+      ]
     }
   ]
 }

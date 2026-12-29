@@ -34,7 +34,7 @@
 #include "verteron/abi.h"
 
 #define VT_SDK_VERSION_MAJOR 0
-#define VT_SDK_VERSION_MINOR 2
+#define VT_SDK_VERSION_MINOR 3
 #define VT_SDK_VERSION_PATCH 0
 
 namespace vt {
@@ -109,6 +109,32 @@ inline quat Normalize(quat q) {
     const float length = Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
     return length > 0.0f ? quat{q.x / length, q.y / length, q.z / length, q.w / length} : quat{};
 }
+// The rotation that turns -Z towards `forward` with +Y as close to `up` as possible (cameras, vehicles).
+inline quat LookRotation(vec3 forward, vec3 up) {
+    const vec3 z = Normalize(-forward);
+    vec3 x = Normalize(Cross(up, z));
+    if (Dot(x, x) == 0.0f) {
+        x = Normalize(Cross(vec3(0.0f, 0.0f, 1.0f), z)); // forward along up: any perpendicular will do
+    }
+    const vec3 y = Cross(z, x);
+    // Quaternion of the rotation matrix with columns x, y, z.
+    const float trace = x.x + y.y + z.z;
+    quat q;
+    if (trace > 0.0f) {
+        const float s = Sqrt(trace + 1.0f) * 2.0f;
+        q = {(y.z - z.y) / s, (z.x - x.z) / s, (x.y - y.x) / s, 0.25f * s};
+    } else if (x.x > y.y && x.x > z.z) {
+        const float s = Sqrt(1.0f + x.x - y.y - z.z) * 2.0f;
+        q = {0.25f * s, (y.x + x.y) / s, (z.x + x.z) / s, (y.z - z.y) / s};
+    } else if (y.y > z.z) {
+        const float s = Sqrt(1.0f + y.y - x.x - z.z) * 2.0f;
+        q = {(y.x + x.y) / s, 0.25f * s, (z.y + y.z) / s, (z.x - x.z) / s};
+    } else {
+        const float s = Sqrt(1.0f + z.z - x.x - y.y) * 2.0f;
+        q = {(z.x + x.z) / s, (z.y + y.z) / s, 0.25f * s, (x.y - y.x) / s};
+    }
+    return Normalize(q);
+}
 
 // ------------------------------------------------------------------------------------------------
 // Entities, strings, engine components
@@ -159,6 +185,39 @@ struct Camera {
     bool active = true;
 };
 static_assert(sizeof(Camera) == 16 && alignof(Camera) == 4, "vt::Camera must match the engine's layout");
+
+// Curves (docs/CurvesAndSurfaces.md). A curve is an asset (a .vtcurve file under assets/); these components
+// refer to it by id (find one with vt::FindCurve). Same layouts as the engine's components.
+// Draws the curve as a line of constant pixel width (in the game only if visibleInGame).
+struct CurveRenderer {
+    uint32_t curve = 0;
+    vec3 color{1.0f, 0.62f, 0.1f}; // linear
+    float widthPixels = 3.0f;
+    bool depthTest = true;
+    bool visibleInGame = false;
+};
+static_assert(sizeof(CurveRenderer) == 24 && alignof(CurveRenderer) == 4, "vt::CurveRenderer must match the engine's layout");
+// A profile swept along the curve; the engine builds the mesh and draws it with `material`.
+struct CurveSweep {
+    uint32_t curve = 0;
+    uint32_t profile = 0; // 0 circle, 1 rectangle
+    float width = 0.3f;
+    float height = 0.3f;
+    uint32_t segments = 12;
+    float uvScale = 1.0f;
+    uint32_t material = 0;
+};
+static_assert(sizeof(CurveSweep) == 28 && alignof(CurveSweep) == 4, "vt::CurveSweep must match the engine's layout");
+// Moves the entity along the curve at `speed` units per second (the curve's space is the entity's parent
+// space); `distance` is the current arc length. The engine runs it every frame of the game.
+struct PathFollower {
+    uint32_t curve = 0;
+    float speed = 2.0f;
+    float distance = 0.0f;
+    bool loop = true;
+    bool orient = true; // -Z along the curve
+};
+static_assert(sizeof(PathFollower) == 16 && alignof(PathFollower) == 4, "vt::PathFollower must match the engine's layout");
 
 // ------------------------------------------------------------------------------------------------
 // Reflection (component descriptions for the engine)
@@ -361,6 +420,41 @@ template <typename... Args>
 void LogWarning(const char* format, Args... args) { detail::Write(3, format, args...); }
 template <typename... Args>
 void LogError(const char* format, Args... args) { detail::Write(4, format, args...); }
+
+// ------------------------------------------------------------------------------------------------
+// Curve queries (ABI 4): evaluated by the engine in double precision, in the curve's own space. They may be
+// called anywhere in a system, ParallelEach included.
+// ------------------------------------------------------------------------------------------------
+
+// The id of the curve asset with this name (e.g. "assets/curves/Path.vtcurve"), 0 if there is none.
+inline uint32_t FindCurve(const char* name) { return detail::Host().curveFind(detail::Host().context, name); }
+// Arc length (0 if the curve does not exist).
+inline float CurveLength(uint32_t curve) { return detail::Host().curveLength(detail::Host().context, curve); }
+// The point at an arc-length distance from the start (clamped; wrapped around a closed curve).
+inline vec3 CurvePoint(uint32_t curve, float distance) {
+    float p[3] = {0.0f, 0.0f, 0.0f};
+    detail::Host().curveSample(detail::Host().context, curve, distance, p, nullptr);
+    return {p[0], p[1], p[2]};
+}
+// The unit tangent (direction of travel) at an arc-length distance.
+inline vec3 CurveTangent(uint32_t curve, float distance) {
+    float t[3] = {0.0f, 0.0f, 1.0f};
+    detail::Host().curveSample(detail::Host().context, curve, distance, nullptr, t);
+    return {t[0], t[1], t[2]};
+}
+struct CurveHit {
+    vec3 point;            // the closest point of the curve
+    float distance = 0.0f; // its arc length from the start
+    bool found = false;    // false if the curve does not exist
+};
+inline CurveHit CurveClosest(uint32_t curve, vec3 point) {
+    const float in[3] = {point.x, point.y, point.z};
+    float out[3] = {0.0f, 0.0f, 0.0f};
+    CurveHit hit;
+    hit.found = detail::Host().curveClosest(detail::Host().context, curve, in, out, &hit.distance) != 0;
+    hit.point = {out[0], out[1], out[2]};
+    return hit;
+}
 
 // ------------------------------------------------------------------------------------------------
 // Queries and systems
@@ -655,6 +749,9 @@ VT_SDK_ENGINE_COMPONENT(vt::LocalTransform, "vt::LocalTransform");
 VT_SDK_ENGINE_COMPONENT(vt::Name, "vt::Name");
 VT_SDK_ENGINE_COMPONENT(vt::Parent, "vt::Parent");
 VT_SDK_ENGINE_COMPONENT(vt::Camera, "vt::Camera");
+VT_SDK_ENGINE_COMPONENT(vt::CurveRenderer, "vt::CurveRenderer");
+VT_SDK_ENGINE_COMPONENT(vt::CurveSweep, "vt::CurveSweep");
+VT_SDK_ENGINE_COMPONENT(vt::PathFollower, "vt::PathFollower");
 
 // Declares a game component and its fields (inspector, saving, hot reload). Use at global namespace scope.
 #define VT_COMPONENT(Type, VersionNumber, ...)                                                                         \

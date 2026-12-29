@@ -380,4 +380,20 @@ void GpuGeometry::BeginReadbacks() {
     m_readbacks.clear();
 }
 
+std::optional<SweepHandle> GpuGeometry::UploadSweep(std::optional<SweepHandle> previous, const SweepMesh& mesh) {
+    const u32 vertexCount = static_cast<u32>(mesh.vertices.size());
+    const ProceduralMesh slot = previous ? m_meshes.ResizeProceduralMesh(previous->mesh, vertexCount, mesh.indices, mesh.bounds)
+                                         : m_meshes.AddProceduralMesh(vertexCount, mesh.indices, mesh.bounds);
+    if (!slot.ok) {
+        VT_LOG_ERROR("curve sweep: {}", slot.error);
+        return std::nullopt;
+    }
+    m_meshes.WriteVertices(slot.firstVertex, mesh.vertices);
+    return SweepHandle{slot.mesh, slot.primitive};
+}
+
+void GpuGeometry::ReleaseSweep(SweepHandle handle) {
+    m_meshes.RemoveMesh(handle.mesh);
+}
+
 } // namespace vt

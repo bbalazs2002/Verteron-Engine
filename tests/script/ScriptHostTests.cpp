@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "scene/SceneComponents.h"
+#include "geometry/curves/GeometryLibrary.h"
 #include "script/ScriptHost.h"
 
 namespace vt {
@@ -103,6 +104,37 @@ TEST_F(ScriptHostTest, InputAndInvalidArgumentsAreSafe) {
     const u32 unknown[] = {999};
     EXPECT_EQ(api.queryBegin(api.context, unknown, 1, 0), 0u);
     EXPECT_EQ(api.systemRegister(api.context, "x", 99, nullptr, nullptr), -1);
+}
+
+TEST_F(ScriptHostTest, CurveQueriesAnswerFromTheLibrary) {
+    // Without a library every query reports a missing curve.
+    float point[3] = {9, 9, 9};
+    EXPECT_EQ(api.curveFind(api.context, "line"), 0u);
+    EXPECT_EQ(api.curveLength(api.context, 1), 0.0f);
+    EXPECT_EQ(api.curveSample(api.context, 1, 0.0f, point, nullptr), 0);
+
+    GeometryLibrary library;
+    CurveData line;
+    line.kind = CurveKind::Polyline;
+    line.points = {{0, 0, 0, 1}, {10, 0, 0, 1}};
+    const u32 id = library.AddCurve("line", line);
+    host.SetGeometry(&library);
+    EXPECT_EQ(api.curveFind(api.context, "line"), id);
+    EXPECT_FLOAT_EQ(api.curveLength(api.context, id), 10.0f);
+    float tangent[3] = {};
+    ASSERT_EQ(api.curveSample(api.context, id, 2.5f, point, tangent), 1);
+    EXPECT_NEAR(point[0], 2.5f, 1e-5f);
+    EXPECT_NEAR(tangent[0], 1.0f, 1e-6f);
+    ASSERT_EQ(api.curveSample(api.context, id, 50.0f, point, nullptr), 1); // clamped on an open curve
+    EXPECT_NEAR(point[0], 10.0f, 1e-5f);
+    const float probe[3] = {4.0f, 3.0f, 0.0f};
+    float distance = 0.0f;
+    ASSERT_EQ(api.curveClosest(api.context, id, probe, point, &distance), 1);
+    EXPECT_NEAR(point[0], 4.0f, 1e-4f);
+    EXPECT_NEAR(point[1], 0.0f, 1e-6f);
+    EXPECT_NEAR(distance, 4.0f, 1e-4f);
+    EXPECT_EQ(api.curveClosest(api.context, id + 1, probe, point, &distance), 0);
+    host.SetGeometry(nullptr);
 }
 
 } // namespace

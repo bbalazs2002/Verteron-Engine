@@ -1,5 +1,6 @@
 #include "script/ScriptHost.h"
 
+#include <cmath>
 #include <cstring>
 #include <thread>
 
@@ -45,6 +46,10 @@ ScriptHost::ScriptHost(World& world, JobSystem* jobs) : m_world(world), m_jobs(j
     m_host.componentRemove = &ComponentRemove;
     m_host.keyDown = &KeyDown;
     m_host.queryParallel = &QueryParallel;
+    m_host.curveFind = &CurveFind;
+    m_host.curveLength = &CurveLength;
+    m_host.curveSample = &CurveSample;
+    m_host.curveClosest = &CurveClosest;
 }
 
 ScriptHost::~ScriptHost() {
@@ -339,6 +344,73 @@ void ScriptHost::ComponentRemove(void* context, const VtEntity* entity, u32 comp
 
 i32 ScriptHost::KeyDown(void* context, u32 key) {
     return key < 256 && Self(context).m_keys.test(key) ? 1 : 0;
+}
+
+// ---- ABI 4: curve queries (read-only; the library does not change while game code runs) ----
+
+u32 ScriptHost::CurveFind(void* context, const char* name) {
+    const GeometryLibrary* geometry = Self(context).m_geometry;
+    if (geometry == nullptr || name == nullptr) {
+        return 0;
+    }
+    // A fixed buffer instead of std::string: no destructor may be skipped by an aborted parallel call.
+    char buffer[512];
+    const usize length = ::strnlen(name, sizeof(buffer) - 1);
+    std::memcpy(buffer, name, length);
+    buffer[length] = '\0';
+    return geometry->FindCurve(std::string_view(buffer, length)).value_or(0);
+}
+
+f32 ScriptHost::CurveLength(void* context, u32 curve) {
+    const GeometryLibrary* geometry = Self(context).m_geometry;
+    const CurveAsset* asset = geometry != nullptr ? geometry->Curve(curve) : nullptr;
+    return asset != nullptr ? static_cast<f32>(asset->arcLength.Length()) : 0.0f;
+}
+
+i32 ScriptHost::CurveSample(void* context, u32 curve, f32 distance, f32* outPoint, f32* outTangent) {
+    const GeometryLibrary* geometry = Self(context).m_geometry;
+    const CurveAsset* asset = geometry != nullptr ? geometry->Curve(curve) : nullptr;
+    if (asset == nullptr) {
+        return 0;
+    }
+    const f64 length = asset->arcLength.Length();
+    f64 d = static_cast<f64>(distance);
+    if (asset->nurbs.periodic && length > 0.0) {
+        d = std::fmod(d, length);
+        d = d < 0.0 ? d + length : d;
+    }
+    const vt::CurveSample sample = EvaluateCurve(asset->nurbs, asset->arcLength.ParameterAt(asset->nurbs, d), 1);
+    if (outPoint != nullptr) {
+        for (int i = 0; i < 3; ++i) {
+            outPoint[i] = static_cast<f32>(sample.position[i]);
+        }
+    }
+    if (outTangent != nullptr) {
+        const f64 speed = glm::length(sample.d1);
+        const glm::dvec3 tangent = speed > 1e-12 ? sample.d1 / speed : glm::dvec3(0.0, 0.0, 1.0);
+        for (int i = 0; i < 3; ++i) {
+            outTangent[i] = static_cast<f32>(tangent[i]);
+        }
+    }
+    return 1;
+}
+
+i32 ScriptHost::CurveClosest(void* context, u32 curve, const f32* point, f32* outPoint, f32* outDistance) {
+    const GeometryLibrary* geometry = Self(context).m_geometry;
+    const CurveAsset* asset = geometry != nullptr ? geometry->Curve(curve) : nullptr;
+    if (asset == nullptr || point == nullptr) {
+        return 0;
+    }
+    const ClosestPoint closest = FindClosestPoint(asset->nurbs, glm::dvec3(point[0], point[1], point[2]));
+    if (outPoint != nullptr) {
+        for (int i = 0; i < 3; ++i) {
+            outPoint[i] = static_cast<f32>(closest.position[i]);
+        }
+    }
+    if (outDistance != nullptr) {
+        *outDistance = static_cast<f32>(asset->arcLength.DistanceAt(asset->nurbs, closest.t));
+    }
+    return 1;
 }
 
 void ScriptHost::SetKeyDown(u32 key, bool down) {

@@ -32,6 +32,33 @@ struct CurveRenderer {
     bool depthTest = true;     // hidden behind scene geometry
     bool visibleInGame = false;
 };
+static_assert(sizeof(CurveRenderer) == 24 && alignof(CurveRenderer) == 4, "game code sees vt::CurveRenderer with this layout (sdk.h)");
+
+// A profile swept along a curve (geometry/curves/CurveSweep.h): the engine builds the mesh (rings = the
+// curve's sample count) and keeps the node's MeshRenderer pointing at it with `material`.
+struct CurveSweep {
+    u32 curve = 0;
+    u32 profile = 0;  // SweepProfile: 0 circle, 1 rectangle
+    f32 width = 0.3f; // profile size across the curve (along the frame's binormal)
+    f32 height = 0.3f; // along the frame's normal ("up")
+    u32 segments = 12; // circle: points around the profile
+    f32 uvScale = 1.0f; // texture repeats per unit
+    u32 material = 0;
+};
+static_assert(sizeof(CurveSweep) == 28 && alignof(CurveSweep) == 4, "game code sees vt::CurveSweep with this layout (sdk.h)");
+
+// Moves the node along a curve at constant speed (by arc length). The curve's space is the node's parent
+// space: make the node a child of the entity that shows the curve, or keep both at the same place.
+// `distance` advances by `speed` per second; at the end it wraps (`loop`, or a closed curve) or stops.
+// `orient` turns the node's -Z axis along the curve (+Y as up), like a camera on a rail.
+struct PathFollower {
+    u32 curve = 0;
+    f32 speed = 2.0f;    // units per second (negative: backwards)
+    f32 distance = 0.0f; // current arc length from the start
+    bool loop = true;
+    bool orient = true;
+};
+static_assert(sizeof(PathFollower) == 16 && alignof(PathFollower) == 4, "game code sees vt::PathFollower with this layout (sdk.h)");
 
 // Position, rotation and scale relative to the parent (or to the world for a root).
 // Every entity with a LocalTransform is a node of the GPU scene.
@@ -88,6 +115,12 @@ VT_COMPONENT(vt::LocalTransform, 1, VT_FIELD(position), VT_FIELD(rotation), VT_F
 VT_COMPONENT(vt::Parent, 1, VT_FIELD(entity));
 VT_COMPONENT(vt::CurveRenderer, 1, VT_FIELD(curve, vt::AssetRef(vt::AssetKind::Curve)), VT_FIELD(color, vt::Color()),
              VT_FIELD(widthPixels, vt::Range(0.5f, 64.0f)), VT_FIELD(depthTest), VT_FIELD(visibleInGame));
+VT_COMPONENT(vt::CurveSweep, 1, VT_FIELD(curve, vt::AssetRef(vt::AssetKind::Curve)),
+             VT_FIELD(profile, vt::EnumNames("Circle\0Rectangle\0")), VT_FIELD(width, vt::Range(0.001f, 100.0f)),
+             VT_FIELD(height, vt::Range(0.001f, 100.0f)), VT_FIELD(segments, vt::Range(3.0f, 64.0f)),
+             VT_FIELD(uvScale, vt::Range(0.0f, 100.0f)), VT_FIELD(material, vt::AssetRef(vt::AssetKind::Material)));
+VT_COMPONENT(vt::PathFollower, 1, VT_FIELD(curve, vt::AssetRef(vt::AssetKind::Curve)),
+             VT_FIELD(speed, vt::Range(-1000.0f, 1000.0f)), VT_FIELD(distance), VT_FIELD(loop), VT_FIELD(orient));
 VT_COMPONENT(vt::MeshRenderer, 2, VT_FIELD(mesh, vt::AssetRef(vt::AssetKind::Mesh)),
              VT_FIELD(material, vt::AssetRef(vt::AssetKind::Material)), VT_FIELD(castShadows));
 VT_COMPONENT(vt::Light, 2, VT_FIELD(type, vt::EnumNames("Directional\0Point\0Spot\0")),
