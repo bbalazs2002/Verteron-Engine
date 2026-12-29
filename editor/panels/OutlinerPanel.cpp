@@ -170,7 +170,8 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
             ImDrawList* draw = ImGui::GetWindowDrawList();
             draw->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), Palette::Rgb(0xf59e0b, 140), 4.0f);
         }
-        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen()) {
+        // No selection while the scene plays (Play and Pause), as in the viewport.
+        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen() && context.Mode() == EditorMode::Edit) {
             const ImGuiIO& io = ImGui::GetIO();
             if (io.KeyCtrl || io.KeySuper) {
                 context.GetSelection().Toggle(entity);
@@ -207,7 +208,7 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
         }
         ImGui::EndDragDropTarget();
     }
-    if (ImGui::BeginPopupContextItem("##menu")) {
+    if (context.Mode() == EditorMode::Edit && ImGui::BeginPopupContextItem("##menu")) {
         if (!context.GetSelection().Contains(entity)) {
             context.GetSelection().Set(entity);
         }

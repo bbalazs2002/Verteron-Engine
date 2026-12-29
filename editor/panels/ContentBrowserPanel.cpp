@@ -1,12 +1,9 @@
 #include "panels/ContentBrowserPanel.h"
 
 #include <algorithm>
-#include <filesystem>
-#include <system_error>
 
 #include <imgui.h>
 
-#include "core/DemoProject.h"
 #include "core/EditorTheme.h"
 
 namespace vt::editor {
@@ -58,18 +55,25 @@ bool Card(const char* name, const char* tag, bool gpu, f32 size, const char* too
 
 } // namespace
 
+void ContentBrowserPanel::OnEvent(EditorContext&, const EditorEvent& event) {
+    if (const auto* browse = std::get_if<BrowseFolderEvent>(&event)) {
+        m_section = 3;
+        m_fileManager.Navigate(browse->folder);
+    }
+}
+
 void ContentBrowserPanel::OnGui(EditorContext& context) {
     const f32 s = EditorTheme::Scale();
     AssetCatalog& catalog = context.Catalog();
     // Sections on the left, cards on the right.
     ImGui::BeginChild("sections", ImVec2(150.0f * s, 0), ImGuiChildFlags_None);
-    // Without a project the Files section lists a sample project, read-only (DemoProject.h).
-    ListFiles(context);
-    const char* sections[] = {"Models", "Shapes", "Materials", "Files"};
-    const usize counts[] = {catalog.Models().size(), catalog.Prototypes().size(), catalog.Materials().size(), m_files.size()};
-    for (int i = 0; i < 4; ++i) {
+    m_fileManager.Refresh(context);
+    const char* sections[] = {"Models", "Shapes", "Materials", "Files", "All files"};
+    const usize counts[] = {catalog.Models().size(), catalog.Prototypes().size(), catalog.Materials().size(),
+                            m_fileManager.FolderCount(), m_fileManager.FileCount()};
+    for (int i = 0; i < 5; ++i) {
         char label[48];
-        std::snprintf(label, sizeof(label), "%s  (%zu)", sections[i], counts[i]);
+        std::snprintf(label, sizeof(label), i == 3 ? "%s  (%zu folders)" : "%s  (%zu)", sections[i], counts[i]);
         if (ImGui::Selectable(label, m_section == i)) {
             m_section = i;
         }
@@ -77,8 +81,12 @@ void ContentBrowserPanel::OnGui(EditorContext& context) {
     ImGui::EndChild();
     ImGui::SameLine();
     ImGui::BeginChild("cards", ImVec2(0, 0), ImGuiChildFlags_None);
-    if (m_section == 3) {
-        DrawFiles(context);
+    if (m_section >= 3) {
+        if (m_section == 3) {
+            m_fileManager.DrawFolders(context);
+        } else {
+            m_fileManager.DrawAllFiles(context);
+        }
         ImGui::EndChild();
         return;
     }
@@ -151,117 +159,6 @@ void ContentBrowserPanel::OnGui(EditorContext& context) {
         ImGui::NewLine();
     }
     ImGui::EndChild();
-}
-
-namespace {
-
-bool EndsWith(const std::string& text, std::string_view suffix) {
-    return text.size() >= suffix.size() && text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0;
-}
-
-} // namespace
-
-void ContentBrowserPanel::ListFiles(const EditorContext& context) {
-    if (m_filesRevision == context.ProjectFilesRevision()) {
-        return;
-    }
-    m_filesRevision = context.ProjectFilesRevision();
-    m_files.clear();
-    if (context.ProjectRoot().empty()) {
-        for (const DemoFile& file : DemoProjectFiles()) {
-            m_files.push_back({std::string(file.path), file.size});
-        }
-        return;
-    }
-    namespace fs = std::filesystem;
-    const fs::path root(context.ProjectRoot());
-    std::error_code error;
-    for (fs::recursive_directory_iterator it(root, error), end; !error && it != end; it.increment(error)) {
-        if (!it->is_regular_file(error)) {
-            continue;
-        }
-        FileEntry entry;
-        entry.path = it->path().lexically_relative(root).generic_string();
-        entry.size = static_cast<u64>(it->file_size(error));
-        m_files.push_back(std::move(entry));
-    }
-    std::sort(m_files.begin(), m_files.end(), [](const FileEntry& a, const FileEntry& b) { return a.path < b.path; });
-}
-
-void ContentBrowserPanel::DrawFiles(EditorContext& context) {
-    const f32 s = EditorTheme::Scale();
-    ProjectSession* project = context.Project();
-    ImGui::SetNextItemWidth(220.0f * s);
-    ImGui::InputTextWithHint("##filter", "Filter files", m_filter, sizeof(m_filter));
-    ImGui::SameLine();
-    ImGui::BeginDisabled(project == nullptr);
-    if (ImGui::Button("Import files...") && project != nullptr) {
-        project->ImportFiles();
-    }
-    ImGui::EndDisabled();
-    if (project == nullptr && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        ImGui::SetTooltip("%s", kProjectOnlyHint);
-    }
-    ImGui::SameLine();
-    ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextDim);
-    ImGui::TextUnformatted("or drop files onto the editor");
-    ImGui::PopStyleColor();
-    if (project == nullptr) {
-        EditorTheme::Notice("DEMO", "A sample project's files. In a server project this lists the project: text "
-                                    "files open in the code editor, OBJ files add their model, and uploads and a "
-                                    "local folder add files. Double click a text file for a read-only preview.");
-    }
-    if (m_files.empty()) {
-        ImGui::TextDisabled("The project has no files yet. Save once to write the scene, or import assets.");
-        return;
-    }
-    const Entity primary = context.GetSelection().Primary();
-    const Entity parent = context.GetWorld().IsAlive(primary) ? ParentOf(context.GetWorld(), primary) : kNullEntity;
-    if (!ImGui::BeginTable("files", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp)) {
-        return;
-    }
-    ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableSetupColumn("Path");
-    ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, 90.0f * s);
-    ImGui::TableHeadersRow();
-    ImGui::PushFont(EditorTheme::Fonts().mono, FontSize::Small);
-    for (const FileEntry& file : m_files) {
-        if (m_filter[0] != '\0' && file.path.find(m_filter) == std::string::npos) {
-            continue;
-        }
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        ImGui::Selectable(file.path.c_str(), false, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick);
-        const bool open = ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
-        const bool text = IsTextPath(file.path);
-        if (ImGui::IsItemHovered()) {
-            const char* tip = project == nullptr ? (text ? "Double click: read-only preview in the Code Editor panel"
-                                                         : kProjectOnlyHint)
-                              : EndsWith(file.path, ".obj") ? "Double click: add the model to the scene"
-                              : text                        ? "Double click: open in the code editor"
-                                                            : file.path.c_str();
-            ImGui::SetTooltip("%s", tip);
-        }
-        if (open) {
-            if (!context.ProjectRoot().empty() && EndsWith(file.path, ".obj")) {
-                const std::string source = context.ProjectRoot() + "/" + file.path;
-                for (const AssetCatalog::Model& model : context.Catalog().Models()) {
-                    if (model.source == source) {
-                        context.InstantiateModel(model, parent);
-                        break;
-                    }
-                }
-            } else if (text && project != nullptr) {
-                project->OpenCode(file.path);
-            } else if (text) {
-                context.Events().Post(PreviewFileEvent{file.path});
-            }
-        }
-        ImGui::TableNextColumn();
-        ImGui::TextDisabled("%.1f KB", static_cast<double>(file.size) / 1024.0);
-    }
-    ImGui::PopFont();
-    ImGui::EndTable();
 }
 
 } // namespace vt::editor

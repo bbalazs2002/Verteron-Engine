@@ -15,12 +15,14 @@
 #include "core/EditorShell.h"
 #include "core/EditorTheme.h"
 #include "core/LogCapture.h"
+#include "core/ProjectFiles.h"
 #include "core/ProjectSession.h"
 #include "core/Log.h"
 #include "core/GameCodeController.h"
 #include "core/InterfaceScale.h"
 #include "panels/BuiltinPanels.h"
 #include "panels/CodeEditorPanel.h"
+#include "panels/FileManagerView.h"
 #include "platform/PlatformServices.h"
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
@@ -328,7 +330,8 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
         // second tab and brings it to the front of its dock (a new window, next to the Viewport).
         EXPECT_EQ(ImGui::FindWindowByName("Code Editor###code"), nullptr);
         context.Events().Post(PreviewFileEvent{"scenes/main.vtscene"});
-        for (int frame = 0; frame < 4; ++frame) {
+        context.Events().Post(BrowseFolderEvent{"assets"}); // a second focus request in the same frame
+        for (int frame = 0; frame < 6; ++frame) {
             ImGui_ImplNullRender_NewFrame();
             ImGui_ImplNullPlatform_NewFrame();
             ImGui::NewFrame();
@@ -338,7 +341,10 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
         const ImGuiWindow* code = ImGui::FindWindowByName("Code Editor###code");
         ASSERT_NE(code, nullptr);
         EXPECT_TRUE(code->DockTabIsVisible);
-        EXPECT_FALSE(shell.WantsContinuousRedraw()); // the focus request is done
+        const ImGuiWindow* content = ImGui::FindWindowByName("Content Browser###content");
+        ASSERT_NE(content, nullptr);
+        EXPECT_TRUE(content->DockTabIsVisible) << "in front of the Uploads panel in the same dock";
+        EXPECT_FALSE(shell.WantsContinuousRedraw()); // the focus requests are done
     }
     panels.Clear();
     context.SetViewport(nullptr);
@@ -751,6 +757,162 @@ struct GeometryFixture : EditorFixture {
     FakeSurfaceMeshes meshes;
     GeometryEditor geometry;
 };
+
+// The file manager's operations on both stores (the demo's memory store and the working copy on disk).
+void CheckFileOperations(ProjectFiles& files) {
+    FileChangeSet changes;
+    std::string error;
+    files.Store().Write("src/game.cpp", "int main;", error);
+    files.Store().Write("assets/a.txt", "a", error);
+
+    const auto folder = files.NewFolder("", changes, error);
+    ASSERT_TRUE(folder) << error;
+    EXPECT_EQ(*folder, "New folder");
+    EXPECT_EQ(changes.written, std::vector<std::string>{"New folder/.vtkeep"});
+    EXPECT_TRUE(files.Store().IsFolder("New folder"));
+    EXPECT_EQ(*files.NewFolder("", changes, error), "New folder 2");
+
+    changes = {};
+    const auto renamed = files.Rename("New folder", "levels", changes, error);
+    ASSERT_TRUE(renamed) << error;
+    EXPECT_EQ(*renamed, "levels");
+    EXPECT_TRUE(files.Store().Exists("levels/.vtkeep"));
+    EXPECT_FALSE(files.Store().Exists("New folder"));
+    EXPECT_FALSE(files.Rename("levels", "a/b", changes, error)) << "slashes are refused";
+    EXPECT_FALSE(files.Rename("levels", ".hidden", changes, error));
+    EXPECT_FALSE(files.Rename("levels", "New folder 2", changes, error)) << "the name exists";
+
+    changes = {};
+    const auto moved = files.MoveInto("assets/a.txt", "levels", changes, error);
+    ASSERT_TRUE(moved) << error;
+    EXPECT_EQ(*moved, "levels/a.txt");
+    EXPECT_EQ(files.Store().Read("levels/a.txt"), std::optional<std::string>("a"));
+    EXPECT_NE(std::find(changes.removed.begin(), changes.removed.end(), "assets/a.txt"), changes.removed.end());
+    EXPECT_NE(std::find(changes.written.begin(), changes.written.end(), "levels/a.txt"), changes.written.end());
+    EXPECT_FALSE(files.MoveInto("levels", "levels", changes, error)) << "not into itself";
+
+    changes = {};
+    EXPECT_EQ(*files.CopyInto("levels/a.txt", "levels", changes, error), "levels/a copy.txt");
+    EXPECT_EQ(*files.CopyInto("levels/a.txt", "levels", changes, error), "levels/a copy 2.txt");
+    const auto folderCopy = files.CopyInto("levels", "", changes, error);
+    ASSERT_TRUE(folderCopy) << error;
+    EXPECT_EQ(*folderCopy, "levels copy");
+    EXPECT_EQ(files.Store().Read("levels copy/a.txt"), std::optional<std::string>("a"));
+
+    const std::vector<FileNode> root = files.Children("");
+    ASSERT_GE(root.size(), 4u);
+    EXPECT_TRUE(root.front().folder) << "folders first";
+    for (const FileNode& node : files.Store().List()) {
+        EXPECT_EQ(node.path.find(".vtkeep"), std::string::npos) << "keep files are not listed";
+    }
+
+    changes = {};
+    ASSERT_TRUE(files.Delete("levels copy", changes, error)) << error;
+    EXPECT_FALSE(files.Store().Exists("levels copy"));
+    EXPECT_NE(std::find(changes.removed.begin(), changes.removed.end(), "levels copy/a.txt"), changes.removed.end());
+    EXPECT_NE(std::find(changes.removed.begin(), changes.removed.end(), "levels copy"), changes.removed.end());
+    EXPECT_TRUE(files.Store().Exists("levels/a.txt")) << "the original stays";
+}
+
+TEST(ProjectFiles, OperationsInMemory) {
+    ProjectFiles files(std::make_unique<MemoryFileStore>());
+    CheckFileOperations(files);
+}
+
+TEST(ProjectFiles, OperationsOnDisk) {
+    const std::filesystem::path root = std::filesystem::temp_directory_path() / "vt_project_files_test";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root);
+    {
+        ProjectFiles files(MakeDiskFileStore(root.string()));
+        CheckFileOperations(files);
+    }
+    std::filesystem::remove_all(root);
+}
+
+TEST_F(EditorFixture, DemoFilesAreTheSampleProjectAndAProjectUsesTheDisk) {
+    EXPECT_TRUE(context.Files().Store().Exists("src/game.cpp"));
+    FileChangeSet seen;
+    context.SetFileChangeHandler([&](const FileChangeSet& changes) { seen = changes; });
+    FileChangeSet changes;
+    std::string error;
+    ASSERT_TRUE(context.Files().Delete("README.md", changes, error));
+    const u64 revision = context.ProjectFilesRevision();
+    context.FilesChanged(changes);
+    EXPECT_GT(context.ProjectFilesRevision(), revision);
+    EXPECT_EQ(seen.removed, std::vector<std::string>{"README.md"});
+    context.SetFileChangeHandler(nullptr);
+}
+
+TEST(EditorCamera, PanAndDollyFollowTheSpeed) {
+    EditorCamera slow;
+    EditorCamera fast;
+    fast.AdjustSpeed(-4.0f); // faster
+    ASSERT_GT(fast.SpeedScale(), 1.5f);
+    const glm::vec3 start = slow.Position();
+    slow.Pan({10.0f, 0.0f}, 600.0f);
+    fast.Pan({10.0f, 0.0f}, 600.0f);
+    EXPECT_NEAR(glm::length(fast.Position() - start) / glm::length(slow.Position() - start), fast.SpeedScale(), 1e-3f);
+    EditorCamera slowDolly;
+    EditorCamera fastDolly;
+    fastDolly.AdjustSpeed(-4.0f);
+    slowDolly.Dolly(1.0f);
+    fastDolly.Dolly(1.0f);
+    EXPECT_GT(glm::length(fastDolly.Position() - start), glm::length(slowDolly.Position() - start));
+}
+
+TEST_F(EditorFixture, FileManagerDrawsAndNavigatesHeadlessly) {
+    HeadlessUi ui(context);
+    FileManagerView view;
+    auto frame = [&](bool all) {
+        ImGui_ImplNullRender_NewFrame();
+        ImGui_ImplNullPlatform_NewFrame();
+        ImGui::NewFrame();
+        ImGui::SetNextWindowSize(ImVec2(900, 400));
+        ImGui::Begin("Files test");
+        if (all) {
+            view.DrawAllFiles(context);
+        } else {
+            view.DrawFolders(context);
+        }
+        ImGui::End();
+        ImGui::Render();
+    };
+    frame(false);
+    EXPECT_GT(view.FileCount(), 5u);
+    EXPECT_GE(view.FolderCount(), 4u);
+    view.Navigate("assets/curves");
+    frame(false);
+    EXPECT_EQ(view.Folder(), "assets/curves");
+    frame(true);
+    // The folder goes away: the view falls back to the root.
+    FileChangeSet changes;
+    std::string error;
+    ASSERT_TRUE(context.Files().Delete("assets", changes, error));
+    context.FilesChanged(changes);
+    frame(false);
+    EXPECT_EQ(view.Folder(), "");
+}
+
+TEST_F(EditorFixture, NoSelectionInPlayMode) {
+    HeadlessUi ui(context);
+    ui.Frame(4);
+    const ImGuiWindow* window = ImGui::FindWindowByName("Viewport###viewport");
+    ASSERT_NE(window, nullptr);
+    const glm::vec2 inside(window->InnerRect.Min.x + window->InnerRect.GetWidth() * 0.5f,
+                           window->InnerRect.Min.y + window->InnerRect.GetHeight() * 0.7f);
+    context.Play();
+    ui.MouseTo(inside);
+    ui.Button(0, true);
+    ui.Button(0, false);
+    EXPECT_EQ(ui.viewport.picks, 0u) << "no GPU pick while playing";
+    context.Stop();
+    ui.Frame(2);
+    ui.MouseTo(inside);
+    ui.Button(0, true);
+    ui.Button(0, false);
+    EXPECT_EQ(ui.viewport.picks, 1u) << "picking works again after Stop";
+}
 
 TEST_F(GeometryFixture, CreatesCurvesAndSurfacesWithEntities) {
     const Entity curveEntity = context.CreateCurve(CurvePreset::BSpline, kNullEntity, {1, 0, 0});

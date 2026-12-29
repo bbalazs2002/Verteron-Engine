@@ -105,6 +105,8 @@ public:
     void ResolveWorkspace(bool useFolder);
     void OpenCode(const std::string& path);
     void FilesWritten(const std::vector<std::string>& paths);
+    // Files or folders removed from the working copy (file manager): removed from the local folder too.
+    void FilesRemoved(const std::vector<std::string>& paths);
     void SetDirty(bool dirty); // sent only when it changes (the page warns before closing with changes)
     void LeaveToProjects();
     // Compiles the project's game code (src/) on the server; the result arrives as build events.
@@ -144,6 +146,7 @@ public:
 
 private:
     void Send(JsonValue request);
+    void SendPaths(const char* type, const std::vector<std::string>& paths);
     static SaveEntry ParseSave(const JsonValue& json);
 
     IProjectHost& m_host;

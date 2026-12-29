@@ -24,6 +24,9 @@ public:
     // false (local space): the camera's own axes.
     void Move(glm::vec3 move, bool horizontal, f32 deltaSeconds);
     void Orbit(glm::vec2 mouseDelta);
+    // Pan and Dolly follow the speed setting too (Shift + wheel): at the default speed a pan keeps the
+    // pivot under the cursor and a wheel notch moves 15 % of the way to the pivot; a faster speed moves
+    // proportionally further (SpeedScale).
     void Pan(glm::vec2 mouseDelta, f32 viewportHeight);
     void Dolly(f32 wheelNotches);
     // Moves so that a sphere (center, radius) fills the view, keeping the direction.
@@ -40,6 +43,9 @@ public:
     f32 Near() const { return m_near; }
     f32 Far() const { return m_far; }
     f32 Speed() const { return m_speed; }
+    // The speed relative to the default (1 at the default speed).
+    f32 SpeedScale() const { return m_speed / kDefaultSpeed; }
+    static constexpr f32 kDefaultSpeed = 6.0f;
     // Incremented on every change (the viewport re-renders when it changes).
     u64 Revision() const { return m_revision; }
 
@@ -54,7 +60,7 @@ private:
     f32 m_fovY;
     f32 m_near = 0.1f;
     f32 m_far = 500.0f;
-    f32 m_speed = 6.0f; // units per second
+    f32 m_speed = kDefaultSpeed; // units per second
     u64 m_revision = 0;
 };
 

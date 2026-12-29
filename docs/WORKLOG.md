@@ -92,6 +92,26 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
     overlay);
   - an *Uploads* panel (drop zone, sample uploads; in a project the real uploads, Import, Clear finished).
   - CI screenshot `editor-demo-panels.png` (`?selftest=demo-panels`).
+- [x] 0.2.1 fixes (user review, 2026-12-29):
+  - no selection in Play / Pause (viewport and Outliner);
+  - file manager in Content Browser > Files (`ProjectFiles`, `FileManagerView`): folder tree, path bar,
+    new folder, rename, cut / copy / paste, duplicate, delete, drag onto a folder to move (Ctrl: copy),
+    right-click menus, All files list;
+    - the working copy in a project: changes reload assets and are mirrored to the local folder
+      (`files_removed`); empty folders are saved through a `.vtkeep` file;
+    - an in-memory sample project in the demo;
+  - Monaco loading screen;
+  - pan and dolly follow the camera speed (Shift + wheel);
+  - files that are not text (`build/game.wasm`, images, models) open as a description in the Code Editor panel;
+  - View > Icons (was "Light icons").
+- [ ] Planned (user proposals, 2026-12-29):
+  - full-screen mode for the editor (Fullscreen API) and maximize for single panels (mainly the code editor);
+  - hide in the Outliner (editor only, not saved into the game) and *Hidden in game* in the Details panel (a
+    component the renderer and later the collision detection respect);
+  - icons instead of button labels (own icon font; Lucide subset `VerteronIcons.ttf` supplied, Tabler
+    preferred by the user: choose, then subset with the same `ICON_VT_*` names).
+- [ ] Manual browser check of the local folder (File > Open local folder, Chromium) with a native IDE: the
+  feature exists since M4 (two-way mirroring, `vt build` / CMake for the IDE) but was never tried by hand.
 - [ ] Later (to be discussed, CurvesAndSurfaces 12): more parametrizations (control polygon, Foley–Nielson,
       arc-length approximating, manual knot intervals, parameter domain [a, b]) for curves and surfaces;
       experimental representations (T-splines, Newton form, PH curves, …); the SolidMesh closed-surface

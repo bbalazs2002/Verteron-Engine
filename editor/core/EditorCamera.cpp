@@ -73,14 +73,15 @@ void EditorCamera::Orbit(glm::vec2 mouseDelta) {
 
 void EditorCamera::Pan(glm::vec2 mouseDelta, f32 viewportHeight) {
     // World units per pixel at the pivot distance.
-    const f32 unitsPerPixel = 2.0f * m_distance * std::tan(m_fovY * 0.5f) / std::max(viewportHeight, 1.0f);
+    const f32 unitsPerPixel = 2.0f * m_distance * std::tan(m_fovY * 0.5f) / std::max(viewportHeight, 1.0f) * SpeedScale();
     m_position += (-Right() * mouseDelta.x + Up() * mouseDelta.y) * unitsPerPixel;
     ++m_revision;
 }
 
 void EditorCamera::Dolly(f32 wheelNotches) {
-    // Moves towards the pivot by a fraction of the distance (never through it).
-    const f32 factor = std::pow(0.85f, wheelNotches);
+    // Moves towards the pivot by a fraction of the distance (never through it); the speed setting scales the
+    // step (limited, so that one notch never jumps more than about half the way).
+    const f32 factor = std::pow(0.85f, wheelNotches * std::clamp(SpeedScale(), 0.25f, 4.0f));
     const f32 distance = std::clamp(m_distance * factor, 0.05f, m_far * 0.5f);
     const glm::vec3 pivot = Pivot();
     m_distance = distance;

@@ -6,7 +6,9 @@ import type { EmscriptenFs, Manifest } from "./types.js";
 
 export const ROOT = "/project";
 
-const HIDDEN = /(^|\/)\./; // .git, .DS_Store, editor temp files
+// .git, .DS_Store, editor temp files; but `.vtkeep` (an empty folder created in the editor's file manager)
+// is saved so that the folder survives a reload.
+const HIDDEN = /(^|\/)\.(?!vtkeep$)/;
 
 export interface WorkingFile {
     path: string;

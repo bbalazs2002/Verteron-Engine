@@ -17,7 +17,6 @@
 #include "core/Format.h"
 #include "core/Log.h"
 #include "panels/BuiltinPanels.h"
-#include "panels/UploadsPanel.h"
 #include "platform/PlatformServices.h"
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
@@ -165,9 +164,10 @@ bool EditorApp::CreateEditor() {
         m_selfTest = std::make_unique<EditorSelfTest>();
         VT_LOG_INFO("editor selftest: starting");
     } else if (check == "demo-panels" && !m_project) {
-        // For the CI screenshot: the project features as the demo shows them (Code Editor, Uploads).
-        m_shell->OpenPanel(UploadsPanel::kId);
+        // For the CI screenshot: the project features as the demo shows them (Code Editor, Files; the Uploads
+        // panel shares the Content Browser's dock and is covered by the headless shell test).
         m_context->Events().Post(PreviewFileEvent{"src/game.cpp"});
+        m_context->Events().Post(BrowseFolderEvent{"assets"});
         VT_LOG_INFO("editor selftest: demo panels opened");
     }
     return true;
@@ -218,6 +218,15 @@ void EditorApp::OpenProject(const BridgeInfo& info) {
     m_geometryEditor->SetProject(m_projectGeometry.get());
     m_context->SetProject(m_project.get());
     m_context->SetProjectRoot(kProjectRoot);
+    m_context->SetFileChangeHandler([this](const FileChangeSet& changes) {
+        // The file manager changed the working copy: mirror it to the local folder, then reload what depends
+        // on the files (models, curves, game code, the scene) and mark the project dirty.
+        m_project->FilesWritten(changes.written);
+        m_project->FilesRemoved(changes.removed);
+        std::vector<std::string> paths = changes.written;
+        paths.insert(paths.end(), changes.removed.begin(), changes.removed.end());
+        ApplyChangedFiles(paths);
+    });
     ProjectUiActions actions;
     actions.save = [this](SaveKind kind, std::string label, std::string replaceId) {
         SaveProject(kind, std::move(label), std::move(replaceId));

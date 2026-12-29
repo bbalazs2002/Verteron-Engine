@@ -103,10 +103,18 @@ void ProjectSession::OpenCode(const std::string& path) {
 }
 
 void ProjectSession::FilesWritten(const std::vector<std::string>& paths) {
+    SendPaths("files_written", paths);
+}
+
+void ProjectSession::FilesRemoved(const std::vector<std::string>& paths) {
+    SendPaths("files_removed", paths);
+}
+
+void ProjectSession::SendPaths(const char* type, const std::vector<std::string>& paths) {
     if (paths.empty()) {
         return;
     }
-    JsonValue request = Request("files_written");
+    JsonValue request = Request(type);
     JsonValue list = JsonValue::MakeArray();
     for (const std::string& path : paths) {
         list.Append(path);

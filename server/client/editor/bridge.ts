@@ -117,6 +117,9 @@ function start(boot: Bootstrap): void {
             case "files_written":
                 await workspace?.mirror((request["paths"] as string[]) ?? []);
                 break;
+            case "files_removed":
+                await workspace?.remove((request["paths"] as string[]) ?? []);
+                break;
             case "build":
                 builder?.request();
                 break;

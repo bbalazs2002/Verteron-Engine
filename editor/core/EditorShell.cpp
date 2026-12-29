@@ -102,7 +102,7 @@ void EditorShell::SaveLayoutIfNeeded() {
 }
 
 bool EditorShell::WantsContinuousRedraw() const {
-    if (m_context.Mode() == EditorMode::Play || m_focusFrames > 0) {
+    if (m_context.Mode() == EditorMode::Play || !m_focusRequests.empty()) {
         return true;
     }
     for (const PanelRegistry::Entry& entry : m_panels.Entries()) {
@@ -122,6 +122,8 @@ void EditorShell::DispatchEvents() {
             m_context.MarkSceneChanged();
         } else if (std::holds_alternative<PreviewFileEvent>(event)) {
             OpenPanel(CodeEditorPanel::kId);
+        } else if (std::holds_alternative<BrowseFolderEvent>(event)) {
+            OpenPanel("content");
         }
     }
 }
@@ -197,13 +199,23 @@ void EditorShell::DrawPanels() {
         // A panel opened from code gets the focus (its tab in front). A window that appears for the first time
         // is docked during Begin and other new windows may take the focus, so this is retried (with redraws,
         // see WantsContinuousRedraw) until its tab shows.
-        const bool focus = m_focusFrames > 0 && entry.info.id == m_focusPanel;
+        const auto request = std::find_if(m_focusRequests.begin(), m_focusRequests.end(),
+                                          [&](const FocusRequest& r) { return r.id == entry.info.id; });
+        const bool focus = request != m_focusRequests.end();
         if (focus) {
             ImGui::SetNextWindowFocus();
         }
         const bool visible = ImGui::Begin(WindowName(entry.info).c_str(), &entry.open, entry.panel->WindowFlags());
-        if (focus && (visible || --m_focusFrames == 0)) {
-            m_focusFrames = 0;
+        if (focus) {
+            // Focus alone selects a dock tab only if the dock node updates after it; ask the tab bar directly.
+            ImGuiWindow* window = ImGui::GetCurrentWindow();
+            if (window->DockNode != nullptr && window->DockNode->TabBar != nullptr && !window->DockTabIsVisible) {
+                window->DockNode->TabBar->NextSelectedTabId = window->TabId;
+            }
+            // The frame a window appears in does not count: it is docked (and its tab placed) only after that.
+            if ((visible && !ImGui::IsWindowAppearing()) || --request->frames == 0) {
+                m_focusRequests.erase(request);
+            }
         }
         if (noPadding) {
             ImGui::PopStyleVar();
@@ -221,8 +233,8 @@ void EditorShell::DrawPanels() {
 void EditorShell::OpenPanel(std::string_view id) {
     if (PanelRegistry::Entry* entry = m_panels.Find(id)) {
         entry->open = true;
-        m_focusPanel = entry->info.id;
-        m_focusFrames = 10;
+        std::erase_if(m_focusRequests, [&](const FocusRequest& r) { return r.id == entry->info.id; });
+        m_focusRequests.push_back({entry->info.id, 10});
         ImGui::MarkIniSettingsDirty();
     }
 }
@@ -486,7 +498,7 @@ void EditorShell::DrawMenus() {
         if (ImGui::MenuItem("Grid", nullptr, c.ShowGrid())) {
             c.SetShowGrid(!c.ShowGrid());
         }
-        if (ImGui::MenuItem("Light icons", nullptr, c.ShowLightIcons())) {
+        if (ImGui::MenuItem("Icons", nullptr, c.ShowLightIcons())) {
             c.SetShowLightIcons(!c.ShowLightIcons());
         }
         EndBarMenu();

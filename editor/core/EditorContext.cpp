@@ -5,6 +5,7 @@
 
 #include <imgui.h>
 
+#include "core/DemoProject.h"
 #include "core/Log.h"
 #include "geometry/curves/Nurbs.h"
 #include "scene/ModelInstance.h"
@@ -12,7 +13,33 @@
 
 namespace vt::editor {
 
-EditorContext::EditorContext(World& world, AssetCatalog& catalog) : m_world(world), m_catalog(catalog) {}
+namespace {
+
+std::unique_ptr<ProjectFiles> MakeDemoFiles() {
+    auto store = std::make_unique<MemoryFileStore>();
+    for (const DemoFile& file : DemoProjectFiles()) {
+        store->Seed(std::string(file.path), std::string(file.text), file.size);
+    }
+    return std::make_unique<ProjectFiles>(std::move(store));
+}
+
+} // namespace
+
+EditorContext::EditorContext(World& world, AssetCatalog& catalog)
+    : m_world(world), m_catalog(catalog), m_files(MakeDemoFiles()) {}
+
+void EditorContext::SetProjectRoot(std::string root) {
+    m_projectRoot = std::move(root);
+    m_files = m_projectRoot.empty() ? MakeDemoFiles() : std::make_unique<ProjectFiles>(MakeDiskFileStore(m_projectRoot));
+    ++m_projectFilesRevision;
+}
+
+void EditorContext::FilesChanged(const FileChangeSet& changes) {
+    ++m_projectFilesRevision;
+    if (m_fileChangeHandler && !changes.Empty()) {
+        m_fileChangeHandler(changes);
+    }
+}
 
 const SceneHierarchy& EditorContext::Hierarchy() {
     // The undo revision covers every edit made through the editor; play-mode systems change transforms

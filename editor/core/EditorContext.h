@@ -18,6 +18,7 @@
 #include "core/EntityCommands.h"
 #include "core/GeometryEditor.h"
 #include "core/InterfaceScale.h"
+#include "core/ProjectFiles.h"
 #include "core/ProjectSession.h"
 #include "core/Selection.h"
 #include "core/UndoStack.h"
@@ -133,9 +134,16 @@ public:
     // Root of the project's working copy in the file system (empty without a project) and a counter that
     // changes whenever its files change (panels re-list them).
     const std::string& ProjectRoot() const { return m_projectRoot; }
-    void SetProjectRoot(std::string root) { m_projectRoot = std::move(root); ++m_projectFilesRevision; }
+    // Also switches the file manager from the demo's sample project to the working copy.
+    void SetProjectRoot(std::string root);
     u64 ProjectFilesRevision() const { return m_projectFilesRevision; }
     void ProjectFilesChanged() { ++m_projectFilesRevision; }
+    // The file manager's files: the working copy in a project, the in-memory sample project in the demo.
+    ProjectFiles& Files() { return *m_files; }
+    // Applies what a file manager operation changed: re-lists the files and tells the application (reload
+    // assets, mirror to the local folder, mark the project dirty).
+    void FilesChanged(const FileChangeSet& changes);
+    void SetFileChangeHandler(std::function<void(const FileChangeSet&)> handler) { m_fileChangeHandler = std::move(handler); }
 
     // A status message shown in the status bar for a few seconds.
     void SetStatus(std::string message) { m_status = std::move(message); m_statusAge = 0.0f; }
@@ -175,6 +183,8 @@ private:
     GeometryEditor* m_geometry = nullptr;
     std::string m_projectRoot;
     u64 m_projectFilesRevision = 0;
+    std::unique_ptr<ProjectFiles> m_files;
+    std::function<void(const FileChangeSet&)> m_fileChangeHandler;
     std::string m_status;
     f32 m_statusAge = 0.0f;
 };

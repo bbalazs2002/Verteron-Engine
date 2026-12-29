@@ -170,6 +170,22 @@ export class Workspace {
         }
     }
 
+    // The editor removed files or folders of the working copy (file manager): remove them from the folder.
+    async remove(paths: string[]): Promise<void> {
+        if (!this.connected()) return;
+        for (const path of paths) {
+            try {
+                const { dir, name } = await this.folderFor(path, false);
+                await dir.removeEntry(name, { recursive: true });
+            } catch {
+                // already gone
+            }
+            for (const known of [...this.known.keys()]) {
+                if (known === path || known.startsWith(`${path}/`)) this.known.delete(known);
+            }
+        }
+    }
+
     private startWatching(): void {
         if (window.FileSystemObserver && this.handle) {
             try {

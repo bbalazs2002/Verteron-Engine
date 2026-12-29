@@ -1,9 +1,10 @@
 #pragma once
 
 // The code editor's place in the panel layout. Inside a server project text files open in the Monaco
-// overlay of the page (Content Browser > Files, double click), and this panel only says so. In the demo
-// (no project) it shows the sample project's files read-only, with simple syntax colouring, so the feature
-// is visible; saving and building are shown disabled.
+// overlay of the page (Content Browser > Files, double click), and this panel says so. In the demo (no
+// project) it shows the sample project's files read-only, with simple syntax colouring, so the feature is
+// visible; saving and building are shown disabled. Files that are not text (the game module, images,
+// models) show a description of what they are, in both cases.
 
 #include <string>
 #include <vector>
@@ -23,7 +24,9 @@ public:
     const std::string& ActiveFile() const { return m_active; }
 
 private:
-    void DrawPreview();
+    void DrawPreview(EditorContext& context);
+    void DrawTabs(EditorContext& context);
+    void DrawFileInfo(EditorContext& context, const std::string& path);
 
     std::vector<std::string> m_open{"src/game.cpp"};
     std::string m_active = "src/game.cpp";

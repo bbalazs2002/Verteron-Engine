@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include <imgui.h>
 
@@ -75,8 +76,12 @@ private:
     bool m_resetLayout = false;
     bool m_openControls = false;
     bool m_openAbout = false;
-    std::string_view m_focusPanel; // OpenPanel: focus this panel when it is drawn (for m_focusFrames frames)
-    int m_focusFrames = 0;
+    // OpenPanel: focus these panels when they are drawn (retried for a few frames each).
+    struct FocusRequest {
+        std::string_view id;
+        int frames = 0;
+    };
+    std::vector<FocusRequest> m_focusRequests;
 };
 
 } // namespace vt::editor

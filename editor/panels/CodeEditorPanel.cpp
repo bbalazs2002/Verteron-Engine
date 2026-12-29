@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <cctype>
 #include <string_view>
 
@@ -95,6 +96,24 @@ void DrawCodeLine(std::string_view line) {
     }
 }
 
+// What a file the code editor does not open is, and how it is used.
+const char* DescriptionOf(std::string_view path) {
+    if (EndsWith(path, ".wasm")) {
+        return "The game module: the code under src/ compiled to WebAssembly by Build game code (Ctrl+B), or by "
+               "vt build in a local folder. The editor loads it by itself after each build; it is not edited by "
+               "hand. Exported games carry it in game.pak.";
+    }
+    if (EndsWith(path, ".png") || EndsWith(path, ".jpg") || EndsWith(path, ".jpeg")) {
+        return "An image. Materials use it as a texture through their MTL file (for example map_Kd). Edit it in an "
+               "image editor and import it again, or change it in a connected local folder.";
+    }
+    if (EndsWith(path, ".obj")) {
+        return "A 3D model (Wavefront OBJ) with its materials in the MTL file next to it. In a project a double "
+               "click adds it to the scene; edit it in a modelling tool and import it again.";
+    }
+    return "A binary file: the editor has no viewer for it. It is saved and exported with the project.";
+}
+
 void DisabledButton(const char* label) {
     ImGui::BeginDisabled();
     ImGui::Button(label);
@@ -120,13 +139,22 @@ void CodeEditorPanel::OnGui(EditorContext& context) {
     if (context.Project() != nullptr) {
         EditorTheme::Notice("MONACO", "Text files open in the code editor above the editor: double click one in "
                                       "Content Browser > Files. Saving a file under src/ builds the game code.");
+        // Other files previewed from the file manager show their description here.
+        std::erase_if(m_open, [](const std::string& path) { return IsTextPath(path); });
+        if (m_open.empty()) {
+            return;
+        }
+        if (std::find(m_open.begin(), m_open.end(), m_active) == m_open.end()) {
+            m_active = m_open.front();
+        }
+        ImGui::Spacing();
+        DrawTabs(context);
         return;
     }
-    DrawPreview();
+    DrawPreview(context);
 }
 
-void CodeEditorPanel::DrawPreview() {
-    const f32 s = EditorTheme::Scale();
+void CodeEditorPanel::DrawPreview(EditorContext& context) {
     DisabledButton("Save  Ctrl+S");
     ImGui::SameLine();
     DisabledButton("Build game code  Ctrl+B");
@@ -138,7 +166,15 @@ void CodeEditorPanel::DrawPreview() {
                                 "WGSL) edits the project's files, and saving a file under src/ builds and "
                                 "hot-reloads the game code.");
     ImGui::Spacing();
+    if (m_open.empty()) {
+        ImGui::TextDisabled("No file open: double click one in Content Browser > Files.");
+        return;
+    }
+    DrawTabs(context);
+}
 
+void CodeEditorPanel::DrawTabs(EditorContext& context) {
+    const f32 s = EditorTheme::Scale();
     if (!ImGui::BeginTabBar("files", ImGuiTabBarFlags_AutoSelectNewTabs | ImGuiTabBarFlags_FittingPolicyScroll)) {
         return;
     }
@@ -149,27 +185,36 @@ void CodeEditorPanel::DrawPreview() {
         const std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
         ImGui::PushID(path.c_str());
         const ImGuiTabItemFlags flags = m_select && path == m_active ? ImGuiTabItemFlags_SetSelected : 0;
-        if (ImGui::BeginTabItem(name.c_str(), m_open.size() > 1 ? &keep : nullptr, flags)) {
+        if (ImGui::BeginTabItem(name.c_str(), &keep, flags)) {
             if (!m_select) {
                 m_active = path;
             }
-            const DemoFile* file = FindDemoFile(path);
+            const std::optional<std::string> text = IsTextPath(path) ? context.Files().Store().Read(path) : std::nullopt;
+            if (!text) {
+                DrawFileInfo(context, path);
+                ImGui::EndTabItem();
+                ImGui::PopID();
+                if (!keep) {
+                    closed = path;
+                }
+                continue;
+            }
             ImGui::PushFont(EditorTheme::Fonts().mono, FontSize::Micro);
             ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextDim);
-            ImGui::Text("%s  ·  %s  ·  %s", path.c_str(), LanguageOf(path), file != nullptr ? "UTF-8" : "missing");
+            ImGui::Text("%s  ·  %s  ·  UTF-8", path.c_str(), LanguageOf(path));
             ImGui::PopStyleColor();
             ImGui::PopFont();
 
             ImGui::PushStyleColor(ImGuiCol_ChildBg, Palette::Bg);
             ImGui::BeginChild("code", ImVec2(0, 0), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
             ImGui::PushFont(EditorTheme::Fonts().mono, FontSize::Mono);
-            if (file != nullptr) {
+            {
                 std::vector<std::string_view> lines;
-                std::string_view text = file->text;
-                while (!text.empty()) {
-                    const usize newline = text.find('\n');
-                    lines.push_back(text.substr(0, newline));
-                    text = newline == std::string_view::npos ? std::string_view{} : text.substr(newline + 1);
+                std::string_view rest = *text;
+                while (!rest.empty()) {
+                    const usize newline = rest.find('\n');
+                    lines.push_back(rest.substr(0, newline));
+                    rest = newline == std::string_view::npos ? std::string_view{} : rest.substr(newline + 1);
                 }
                 const f32 gutter = ImGui::CalcTextSize("0000").x + 10.0f * s;
                 ImGuiListClipper clipper;
@@ -198,10 +243,33 @@ void CodeEditorPanel::DrawPreview() {
     ImGui::EndTabBar();
     if (!closed.empty()) {
         m_open.erase(std::find(m_open.begin(), m_open.end(), closed));
-        if (m_active == closed) {
+        if (m_active == closed && !m_open.empty()) {
             m_active = m_open.front();
         }
     }
+}
+
+void CodeEditorPanel::DrawFileInfo(EditorContext& context, const std::string& path) {
+    u64 size = 0;
+    bool found = false;
+    for (const FileNode& node : context.Files().Store().List()) {
+        if (node.path == path && !node.folder) {
+            size = node.size;
+            found = true;
+        }
+    }
+    ImGui::Spacing();
+    EditorTheme::SectionTitle(found ? "File" : "File (no longer in the project)");
+    ImGui::PushFont(EditorTheme::Fonts().mono, FontSize::Small);
+    ImGui::TextUnformatted(path.c_str());
+    ImGui::PopFont();
+    if (found) {
+        ImGui::TextDisabled("%.1f KB", static_cast<double>(size) / 1024.0);
+    }
+    ImGui::Spacing();
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextUnformatted(DescriptionOf(path));
+    ImGui::PopTextWrapPos();
 }
 
 } // namespace vt::editor

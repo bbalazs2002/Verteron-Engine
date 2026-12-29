@@ -215,10 +215,15 @@ Entity ViewportPanel::SceneIconAt(EditorContext& context, ImVec2 mouse) const {
 void ViewportPanel::HandleSelection(EditorContext& context, bool hovered) {
     ImGuiIO& io = ImGui::GetIO();
     IViewportRenderer* renderer = context.Viewport();
+    // Play and Pause: the scene runs as the game; clicks do not select (the selection made before stays).
+    const bool selectable = context.Mode() == EditorMode::Edit;
     // A finished GPU pick.
     if (renderer != nullptr && m_pickPending) {
         if (const std::optional<Entity> picked = renderer->TakePickResult()) {
             m_pickPending = false;
+            if (!selectable) {
+                return;
+            }
             Entity target = *picked;
             if (!context.GetWorld().IsAlive(target)) {
                 target = kNullEntity;
@@ -233,7 +238,7 @@ void ViewportPanel::HandleSelection(EditorContext& context, bool hovered) {
         }
     }
     const bool gizmoBusy = m_gizmoHot; // queried inside the gizmo's ID scope (DrawGizmo runs first)
-    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !io.KeyAlt && !gizmoBusy) {
+    if (selectable && hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !io.KeyAlt && !gizmoBusy) {
         m_pressed = true;
         m_pressPosition = io.MousePos;
     }

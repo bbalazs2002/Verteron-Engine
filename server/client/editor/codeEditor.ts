@@ -73,7 +73,16 @@ const STYLE = `
   border: 1px solid #273046; background: #1a2030; color: #f1f5f9; }
 #vt-code button.primary { background: #f59e0b; border-color: #f59e0b; color: #0b0d12; font-weight: 600; }
 #vt-code button:focus-visible { outline: 2px solid #9a8df7; outline-offset: 2px; }
-#vt-code .body { flex: 1; min-height: 0; }
+#vt-code .body { flex: 1; min-height: 0; position: relative; }
+#vt-code .loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 14px; background: var(--verteron-bg, #0b0d12); color: #9aa6bd;
+  font: 12px var(--font-mono, monospace); }
+#vt-code .loading .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #273046;
+  border-top-color: #f59e0b; animation: vt-code-spin .9s linear infinite; }
+#vt-code .loading.failed { color: #ef4444; }
+#vt-code .loading.failed .spinner { display: none; }
+@keyframes vt-code-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #vt-code .loading .spinner { animation-duration: 3s; } }
 `;
 
 export class CodeEditor {
@@ -81,6 +90,7 @@ export class CodeEditor {
     private editor: MonacoApi.editor.IStandaloneCodeEditor | null = null;
     private path: string | null = null;
     private savedVersion = 0;
+    private request = 0; // the latest open/close; an open that waited for Monaco gives up if it is stale
 
     constructor(
         private readonly copy: WorkingCopy,
@@ -90,8 +100,23 @@ export class CodeEditor {
 
     async open(path: string): Promise<void> {
         if (this.path && this.path !== path && this.modified() && !window.confirm(`Discard the changes to ${this.path}?`)) return;
-        const monaco = await loadMonaco(this.staticBase);
-        this.ensureWindow(monaco);
+        // Monaco is loaded on first use (a few MB): the window shows a loading screen until it is ready.
+        const request = ++this.request;
+        this.ensureFrame();
+        const title = this.root!.querySelector(".path");
+        if (title && !this.editor) title.textContent = path;
+        this.root!.style.display = "flex";
+        let monaco: Monaco;
+        try {
+            monaco = await loadMonaco(this.staticBase);
+        } catch (error) {
+            loading = null; // the next open tries again
+            if (request === this.request) this.showLoading(`The code editor could not be loaded (${(error as Error).message}). Close and try again.`, true);
+            return;
+        }
+        if (request !== this.request) return; // closed, or another file opened, while Monaco was loading
+        this.ensureEditor(monaco);
+        this.hideLoading();
         const text = new TextDecoder().decode(this.copy.read(path));
         const model = monaco.editor.createModel(text, languageOf(path));
         this.editor!.getModel()?.dispose();
@@ -108,7 +133,7 @@ export class CodeEditor {
         return !!model && model.getAlternativeVersionId() !== this.savedVersion;
     }
 
-    private ensureWindow(monaco: Monaco): void {
+    private ensureFrame(): void {
         if (this.root) return;
         const style = document.createElement("style");
         style.textContent = STYLE;
@@ -116,11 +141,29 @@ export class CodeEditor {
         this.root = document.createElement("div");
         this.root.id = "vt-code";
         this.root.innerHTML = `<header><span class="path"></span><button class="primary" data-act="save">Save</button>
-            <button data-act="close" aria-label="Close the code editor">Close</button></header><div class="body"></div>`;
+            <button data-act="close" aria-label="Close the code editor">Close</button></header><div class="body">
+            <div class="loading" role="status" aria-live="polite"><div class="spinner"></div><span>Loading the code editor…</span></div></div>`;
         document.body.appendChild(this.root);
         this.root.querySelector('[data-act="save"]')!.addEventListener("click", () => this.save());
         this.root.querySelector('[data-act="close"]')!.addEventListener("click", () => this.close());
-        this.editor = monaco.editor.create(this.root.querySelector(".body") as HTMLElement, {
+    }
+
+    private showLoading(message: string, failed: boolean): void {
+        const loader = this.root?.querySelector(".loading") as HTMLElement | null;
+        if (!loader) return;
+        loader.style.display = "flex";
+        loader.classList.toggle("failed", failed);
+        loader.querySelector("span")!.textContent = message;
+    }
+
+    private hideLoading(): void {
+        const loader = this.root?.querySelector(".loading") as HTMLElement | null;
+        if (loader) loader.style.display = "none";
+    }
+
+    private ensureEditor(monaco: Monaco): void {
+        if (this.editor) return;
+        this.editor = monaco.editor.create(this.root!.querySelector(".body") as HTMLElement, {
             theme: "verteron",
             automaticLayout: true,
             minimap: { enabled: false },
@@ -150,7 +193,9 @@ export class CodeEditor {
 
     private close(): void {
         if (this.modified() && !window.confirm(`Discard the changes to ${this.path}?`)) return;
+        ++this.request;
         if (this.root) this.root.style.display = "none";
+        if (!this.editor) this.showLoading("Loading the code editor…", false); // closed while loading or after a failure
         this.editor?.getModel()?.dispose();
         this.path = null;
         (document.getElementById("canvas") as HTMLCanvasElement | null)?.focus();

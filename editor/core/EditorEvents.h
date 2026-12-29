@@ -16,10 +16,11 @@ struct SceneReplacedEvent {};                // a new scene was loaded (referenc
 struct ModeChangedEvent { EditorMode mode; };
 struct FocusEntityEvent { Entity entity; };  // frame this entity in the viewport
 struct RenameEntityEvent { Entity entity; }; // start renaming in the Outliner
-struct PreviewFileEvent { std::string path; }; // demo mode: show a sample project file in the Code Editor panel
+struct PreviewFileEvent { std::string path; }; // show a file in the Code Editor panel (demo text, file details)
+struct BrowseFolderEvent { std::string folder; }; // show this folder in Content Browser > Files
 
-using EditorEvent =
-    std::variant<SceneReplacedEvent, ModeChangedEvent, FocusEntityEvent, RenameEntityEvent, PreviewFileEvent>;
+using EditorEvent = std::variant<SceneReplacedEvent, ModeChangedEvent, FocusEntityEvent, RenameEntityEvent,
+                                 PreviewFileEvent, BrowseFolderEvent>;
 
 class EventQueue {
 public:
