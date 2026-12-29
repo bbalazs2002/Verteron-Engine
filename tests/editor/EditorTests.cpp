@@ -311,7 +311,6 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
         EditorShell shell(context, panels);
         shell.LoadLayout();
         context.GetSelection().Set(Find("Planet 1"));
-        context.Events().Post(PreviewFileEvent{"scenes/main.vtscene"}); // a second Code Editor tab
         for (int frame = 0; frame < 4; ++frame) {
             ImGui_ImplNullRender_NewFrame();
             ImGui_ImplNullPlatform_NewFrame();
@@ -325,6 +324,20 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
         // The default layout docked the viewport and the viewport panel sized the renderer.
         EXPECT_GT(viewport.Width(), 100u);
         EXPECT_GT(viewport.Height(), 100u);
+        // Previewing a file (Content Browser > Files in the demo) opens a second Code Editor tab and brings the
+        // panel to the front of its dock.
+        const ImGuiWindow* code = ImGui::FindWindowByName("Code Editor###code");
+        ASSERT_NE(code, nullptr);
+        EXPECT_FALSE(code->DockTabIsVisible); // the Viewport's tab is in front
+        context.Events().Post(PreviewFileEvent{"scenes/main.vtscene"});
+        for (int frame = 0; frame < 4; ++frame) {
+            ImGui_ImplNullRender_NewFrame();
+            ImGui_ImplNullPlatform_NewFrame();
+            ImGui::NewFrame();
+            shell.Draw();
+            ImGui::Render();
+        }
+        EXPECT_TRUE(code->DockTabIsVisible);
     }
     panels.Clear();
     context.SetViewport(nullptr);

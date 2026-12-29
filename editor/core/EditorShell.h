@@ -75,6 +75,8 @@ private:
     bool m_resetLayout = false;
     bool m_openControls = false;
     bool m_openAbout = false;
+    std::string_view m_focusPanel; // OpenPanel: focus this panel when it is drawn (for m_focusFrames frames)
+    int m_focusFrames = 0;
 };
 
 } // namespace vt::editor
