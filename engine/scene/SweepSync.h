@@ -1,6 +1,6 @@
 #pragma once
 
-// Keeps the meshes of CurveSweep components up to date (docs/CurvesAndSurfaces.md 4.3): a mesh is built
+// Keeps the meshes of CurveSweep components up to date (docs/Architecture.md 8.3): a mesh is built
 // when a sweep appears or its curve or settings change, and released when the sweep or its node goes.
 // The node's MeshRenderer is pointed at the mesh with the sweep's material (added if missing), so the whole
 // mesh path (culling, shadows, picking) draws it. The meshes are unnamed in the catalog, so a saved scene

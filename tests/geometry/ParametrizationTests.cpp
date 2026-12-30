@@ -1,4 +1,4 @@
-// Parametrization of curves and surfaces (docs/CurvesAndSurfaces.md 12.1, 12.2): the spacing methods, the
+// Parametrization of curves and surfaces (docs/Architecture.md 8.6): the spacing methods, the
 // domain, knots from the control polygon and arc-length resampling.
 
 #include <gtest/gtest.h>

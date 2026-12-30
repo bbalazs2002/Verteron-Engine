@@ -1,6 +1,6 @@
 #pragma once
 
-// The editor's access to curves and surfaces (docs/CurvesAndSurfaces.md chapter 6): which asset an entity
+// The editor's access to curves and surfaces (docs/Architecture.md 8.5): which asset an entity
 // shows (CurveRenderer, or a MeshRenderer whose mesh is a surface), the selected control points, undoable
 // edits of an asset's data (before/after snapshots on the UndoStack) and the Create menu's new assets.
 // Project assets are written when the project is saved (ProjectGeometry::WriteDirty); the built-in demo

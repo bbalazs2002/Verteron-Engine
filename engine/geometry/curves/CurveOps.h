@@ -1,6 +1,6 @@
 #pragma once
 
-// Shape-editing operations on curves (docs/CurvesAndSurfaces.md, G1). All of them work on the homogeneous
+// Shape-editing operations on curves (docs/Architecture.md 8.1). All of them work on the homogeneous
 // control points, so rational curves keep their exact shape. Each returns false with a message when the
 // operation does not apply, and leaves its input unchanged then.
 

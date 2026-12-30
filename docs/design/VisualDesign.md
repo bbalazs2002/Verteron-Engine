@@ -90,11 +90,11 @@ Spacing unit 2 px; common values 6, 8, 10 px. Bar heights: top bar 44 px, tab st
 
 ```mermaid
 flowchart TB
-    TOP["Top bar: brand · File · Edit · Select/Move/Rotate/Scale | Play · WGSL Hot-Reload"]
+    TOP["Top bar: brand · menus · undo/redo | Play · Pause · Stop | full screen"]
     subgraph WS[Dockspace]
         direction LR
         L["Outliner<br/>(over) Compute Passes"]
-        C["Viewport + HUD pills<br/>(over) Content Browser · Output Log · WGSL Preview"]
+        C["Viewport + HUD pills<br/>(over) Content Browser · Output Log · Uploads"]
         R["Details"]
     end
     STATUS["Status bar: device state · selection · build/upload progress"]
@@ -103,9 +103,9 @@ flowchart TB
 
 - Default dock layout as in the mockup: left column 260 px (Outliner 62 % / Compute Passes 38 %),
   right column 310 px (Details), bottom dock 220 px. Users can rearrange; the layout is saved per user.
-- Panels are `IEditorPanel` implementations (Architecture 12.1); the mockup adds two panels to the
-  default set: **Compute Passes** (the GPU passes of the frame, with workgroup size / stage tag) and
-  **WGSL Preview** (the preprocessed source of the selected shader permutation).
+- Panels are `IEditorPanel` implementations (Architecture 12.1). From the mockup, **Compute Passes** (the
+  GPU passes of the frame) exists; **WGSL Preview** (the preprocessed source of a shader permutation) is
+  planned with project shaders. The Code Editor opens over the viewport, Settings next to Details.
 - The viewport HUD (projection, backend, FPS, active gizmo) is drawn as small overlay windows
   ("pills") in the viewport's corners.
 
@@ -188,5 +188,6 @@ copy them, nobody redraws them.
 Current uses: favicon (`verteron-icon.svg`) in the runtime shell and in both mockups; the runtime
 shell's error page shows `verteron-logo-dark.svg` (both copied into `brand/` next to `index.html` by
 `runtime/CMakeLists.txt`); the landing hero title is `verteron-logo-dark.svg`; the editor mockup's brand
-slot is `verteron-mark.svg` + "VERTERON". The ImGui editor (M3) rasterizes `verteron-mark.svg` for its
-title bar.
+slot is `verteron-mark.svg` + "VERTERON". The ImGui editor's top bar shows `verteron-mark-64.png` (from
+`verteron-mark-1024.png`) and the wordmark in Verteron Display; the website's top bar does the same with the
+`.woff2`.

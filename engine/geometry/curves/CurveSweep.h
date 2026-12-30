@@ -1,6 +1,6 @@
 #pragma once
 
-// A profile swept along a curve (docs/CurvesAndSurfaces.md 4.3, CurveSweep): tubes, rails, roads. The
+// A profile swept along a curve (docs/Architecture.md 8.3, CurveSweep): tubes, rails, roads. The
 // profile follows rotation-minimizing frames (Wang, Jüttler, Zheng, Liu: "Computation of rotation
 // minimizing frames", ACM TOG 2008, the double reflection method), sampled at equal arc lengths, so it does
 // not twist around the curve; on a closed curve the remaining angle at the seam is spread evenly over the

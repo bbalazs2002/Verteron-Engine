@@ -239,7 +239,7 @@ f64 InterpolationResidual(const CurveData& curve) {
 }
 
 TEST(Curves, InterpolationPassesThroughThePoints) {
-    // The point set on which the Geommod interpolation missed by 7.6 units (docs/CurvesAndSurfaces.md).
+    // The point set on which the Geommod interpolation missed by 7.6 units (docs/Architecture.md 8).
     const std::vector<glm::dvec3> zigzag{{0, 0, 0}, {1, 2, 0}, {3, 3, 0}, {4, 0, 0}, {6, 1, 0}, {7, 3, 0}};
     std::vector<glm::dvec3> spiral;
     for (int i = 0; i < 40; ++i) {

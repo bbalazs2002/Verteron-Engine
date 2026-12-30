@@ -1,6 +1,6 @@
 #pragma once
 
-// The Details panel's section for the curve or surface an entity shows (docs/CurvesAndSurfaces.md 6):
+// The Details panel's section for the curve or surface an entity shows (docs/Architecture.md 8.5):
 // the asset's kind, degree, closure, sampling, interpolation, the selected control point, the operations
 // (degree elevation and reduction, split, knot insertion, point insertion and deletion) and the knots.
 // Every change is one undo step (drags merge).

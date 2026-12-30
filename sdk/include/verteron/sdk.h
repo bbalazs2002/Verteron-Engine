@@ -186,7 +186,7 @@ struct Camera {
 };
 static_assert(sizeof(Camera) == 16 && alignof(Camera) == 4, "vt::Camera must match the engine's layout");
 
-// Curves (docs/CurvesAndSurfaces.md). A curve is an asset (a .vtcurve file under assets/); these components
+// Curves (docs/Architecture.md 8). A curve is an asset (a .vtcurve file under assets/); these components
 // refer to it by id (find one with vt::FindCurve). Same layouts as the engine's components.
 // Draws the curve as a line of constant pixel width (in the game only if visibleInGame).
 struct CurveRenderer {

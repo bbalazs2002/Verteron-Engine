@@ -407,7 +407,7 @@ void GeometryDetails::DrawCurve(EditorContext& context, Entity entity, u32 curve
             }
         }
     }
-    // Parametrization (docs/CurvesAndSurfaces.md 12.1).
+    // Parametrization (docs/Architecture.md 8.6).
     if (current.interpolated) {
         std::vector<f64> params;
         std::string ignored;
@@ -500,7 +500,7 @@ void GeometryDetails::DrawSurface(EditorContext& context, u32 surface) {
         if (ImGui::IsItemDeactivatedAfterEdit()) {
             context.EndContinuousEdit();
         }
-        // Parametrization per direction (docs/CurvesAndSurfaces.md 12.2).
+        // Parametrization per direction (docs/Architecture.md 8.6).
         for (int axis = 0; axis < 2; ++axis) {
             ImGui::PushID(axis);
             const char* suffix = axis == 0 ? " u" : " v";

@@ -1,6 +1,6 @@
 #pragma once
 
-// Parametric curves and surfaces as authored (docs/CurvesAndSurfaces.md): the content of a .vtcurve or
+// Parametric curves and surfaces as authored (docs/Architecture.md 8): the content of a .vtcurve or
 // .vtsurface asset. Control points are homogeneous: xyz is the position and w the weight (> 0, 1 for
 // non-rational), stored unweighted; evaluation multiplies them out. A Bezier is evaluated as a B-spline
 // with the knot vector [0 ... 0, 1 ... 1].
@@ -30,7 +30,7 @@ inline constexpr u32 kMaxSurfacePoints = 65536;
 enum class CurveKind : u32 { Bezier = 0, BSpline = 1, Polyline = 2 };
 enum class SurfaceKind : u32 { Bezier = 0, BSpline = 1 };
 
-// How parameters are assigned to points (docs/CurvesAndSurfaces.md 12.1): to the data points of an
+// How parameters are assigned to points (docs/Architecture.md 8.6): to the data points of an
 // interpolation, or to the control points when knots are made from the control polygon.
 //   Uniform        equal intervals;
 //   ChordLength    intervals proportional to the distances;

@@ -1,6 +1,6 @@
 #pragma once
 
-// The .vtcurve and .vtsurface asset files (docs/CurvesAndSurfaces.md 4.1): JSON, read tolerantly like scene
+// The .vtcurve and .vtsurface asset files (docs/Architecture.md 8.2): JSON, read tolerantly like scene
 // files (unknown fields are skipped with a warning), validated with ValidateCurve / ValidateSurface.
 //
 //   {"format": "verteron.curve", "version": 1, "kind": "bspline", "degree": 3, "closed": false,
@@ -12,7 +12,7 @@
 // "parametrization": "uniform" | "chord" | "centripetal" | "foley-nielson" | "arc-length" | "manual",
 // "exponent": 0.5 (centripetal), "intervals": [...] (manual, one per segment)}; on a surface each of the
 // three may also be a pair [u, v]. Optional "domain": [a, b] (a surface: [[a, b], [c, d]], either may be
-// null), the parameter range the knots are mapped onto; missing: the knots' own range (CurvesAndSurfaces 12.1).
+// null), the parameter range the knots are mapped onto; missing: the knots' own range (Architecture 8.6).
 
 #include <string>
 #include <string_view>

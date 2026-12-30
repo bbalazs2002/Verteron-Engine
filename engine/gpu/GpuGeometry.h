@@ -1,6 +1,6 @@
 #pragma once
 
-// GPU mirror of a GeometryLibrary (docs/CurvesAndSurfaces.md 5): per curve a buffer of evenly spaced samples
+// GPU mirror of a GeometryLibrary (docs/Architecture.md 8.4): per curve a buffer of evenly spaced samples
 // (the line pass and sweeps read it), per surface a procedural mesh in the mesh pool that MeshRenderer draws.
 // Sync() compares versions and uploads what changed; the evaluation itself runs in a compute pass
 // (Evaluate) only for changed entries, never every frame.

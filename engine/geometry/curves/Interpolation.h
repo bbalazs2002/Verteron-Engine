@@ -6,7 +6,7 @@
 // curves are periodic: a cyclic system solved by LU with partial pivoting.
 //
 // This replaces the Geommod interpolation, whose tridiagonal system is one column off (the curve missed
-// the data points; docs/CurvesAndSurfaces.md, chapter 2).
+// the data points; docs/Architecture.md 8.1).
 
 #include <array>
 #include <span>

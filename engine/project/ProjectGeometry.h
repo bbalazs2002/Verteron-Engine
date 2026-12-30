@@ -1,6 +1,6 @@
 #pragma once
 
-// The curves and surfaces of a project (docs/CurvesAndSurfaces.md 4.2): every .vtcurve and .vtsurface file
+// The curves and surfaces of a project (docs/Architecture.md 8.3): every .vtcurve and .vtsurface file
 // under <root>/assets is read into the GeometryLibrary and named in the catalog by its project path
 // ("assets/track/Main.vtcurve" as a curve, "assets/hills/Hill.vtsurface" as a mesh). A changed file is
 // read again in place: the ids stay, so scene references keep working; a deleted file is removed.

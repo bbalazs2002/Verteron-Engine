@@ -1,6 +1,6 @@
 #pragma once
 
-// The curves and surfaces of a scene (docs/CurvesAndSurfaces.md 4.2), CPU side: authored data plus the
+// The curves and surfaces of a scene (docs/Architecture.md 8.3), CPU side: authored data plus the
 // evaluation forms game logic needs (NURBS, arc length table). Ids start at 1 (0 means "no curve" in a
 // component) and stay valid until the entry is removed (ids are not reused until Clear()). Every change
 // bumps the entry's version, which the GPU mirror (GpuGeometry) compares to know what to upload and

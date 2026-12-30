@@ -7,8 +7,8 @@ stores projects and compiles user code.
 > Status: early development. M0 (build skeleton), M1 (engine core, user-module loader prototype), M2 (GPU
 > scene and renderer) and M3 (the editor: panels, viewport, gizmos, undo/redo, Play mode) are done; M4
 > (server and persistence) is next.
-> Design documents (Hungarian): [docs/Architecture.md](docs/Architecture.md),
-> [docs/WebGPU_vs_WebGL2.md](docs/WebGPU_vs_WebGL2.md). Progress: [docs/WORKLOG.md](docs/WORKLOG.md).
+> Design (Hungarian): [docs/Architecture.md](docs/Architecture.md). Progress: [docs/WORKLOG.md](docs/WORKLOG.md).
+> Visual design: [docs/design/VisualDesign.md](docs/design/VisualDesign.md).
 
 ## Requirements
 

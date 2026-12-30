@@ -1,6 +1,6 @@
 #pragma once
 
-// Editing operations on authored curves and surfaces (docs/CurvesAndSurfaces.md chapter 6): the starting
+// Editing operations on authored curves and surfaces (docs/Architecture.md 8.5): the starting
 // shapes of the Create menu, moving, inserting and deleting points, degree and closure changes, and the
 // switch between interpolated and plain control points. Every operation works on a copy the caller owns
 // and leaves it valid (ValidateCurve / ValidateSurface) or returns false with the reason and the input
@@ -57,7 +57,7 @@ bool MakeInterpolating(SurfaceData& surface, const ParameterSpacing& spacing, st
 bool BakeControlPoints(CurveData& curve, std::string& error);
 bool BakeControlPoints(SurfaceData& surface, std::string& error);
 
-// ---- Parametrization (docs/CurvesAndSurfaces.md 12.1, 12.2) ----
+// ---- Parametrization (docs/Architecture.md 8.6) ----
 // A new spacing of an interpolated shape's data points (a surface: per direction, axis 0 u, 1 v).
 // Switching to manual without intervals starts from the current parameters (the shape stays).
 bool SetParametrization(CurveData& curve, const ParameterSpacing& spacing, std::string& error);
