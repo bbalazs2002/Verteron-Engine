@@ -338,10 +338,10 @@ flowchart LR
 
 ### 6.3 Adaptív tesszeláció: Concurrent Binary Tree (CBT)
 
-**Állapot:** tervben (M7 második része). A WebGPU-ban nincs hardveres tesszeláció, ezért compute-alapú:
+**Állapot:** tervben (M7 hátralévő része). A WebGPU-ban nincs hardveres tesszeláció, ezért compute-alapú:
 **CBT** (Dupuy 2020; tetszőleges hálózatra Benyoub és Dupuy 2024). Felhasználás: terep, görbült felületek
 (a felületek `ISurfaceTessellator` mögött, [8.4](#84-gpu-folyamat)), távoli objektumok. A SolidMesh nem tárol
-éleket, ezért a CBT-hez GPU-n származtatott szomszédsági buffer kell; ezt prototípus tisztázza.
+éleket, ezért a CBT-hez GPU-n származtatott szomszédsági buffer kell; ez a SolidMeshsel együtt az M10-ben.
 
 ### 6.4 Fizika
 
@@ -411,8 +411,9 @@ Tervben: 2D (instanced sprite-ok, atlaszok, tilemap), bloom, FXAA/TAA.
 
 ## 8. Geometria: görbék, felületek, SolidMesh
 
-**Állapot:** a görbék és felületek (G1–G5) kiadva a v0.2.0-ban, a paraméterezés (8.6) elkészült a 0.2.n
-során; a CBT és a SolidMesh tervben.
+**Állapot:** a görbék és felületek (G1–G5) kiadva a v0.2.0-ban, a paraméterezés (8.6) a 0.2.n során; a
+felületek CBT-tesszelációja tervben (M7), a SolidMesh és a további reprezentációk és szerkesztőműveletek az
+M10-ben.
 
 ### 8.1 Hatókör, döntések, a Geommod javításai
 
@@ -541,7 +542,7 @@ az `assets/` mappával együtt viszi.
 
 ### 8.8 SolidMesh
 
-**Állapot:** tervben, előtte megbeszélés. Háromszöghálózat-reprezentáció zárt testekre, explicit élek nélkül
+**Állapot:** tervben (M10), előtte megbeszélés. Háromszöghálózat-reprezentáció zárt testekre, explicit élek nélkül
 (kb. 24 szám csúcsonként; a szerzők mérése szerint Loop-felosztásban kb. 10× gyorsabb a half-edge-nél). A
 szerkesztőműveletek compute-ban futnának. A zárt felületre vonatkozó megszorítás nem végleges: a felhasználó
 egy korábbi dolgozatában foglalkozott a megkerülésével. Addig a nyitott hálók indexelt háromszöghálóként
@@ -969,9 +970,10 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M4 — Perzisztencia | szerver, hitelesítés, mentések, feltöltés, munkamappa, Monaco | kész (kézi böngészős ellenőrzés hátra) |
 | M5 — Játékkód | SDK, fordító, modulbetöltő, hot reload | kész (kézi ellenőrzés hátra) |
 | M6 — Export és telepítés | lejátszó, export, release-folyamat | kiadva (v0.1.0); első telepítés hátra |
-| M7 — Haladó geometria | görbék és felületek (kiadva v0.2.0), paraméterezés; CBT, SolidMesh | folyamatban (0.2.n javítóverziók) |
+| M7 — Haladó geometria | görbék és felületek (kiadva v0.2.0), paraméterezés (0.2.n); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) | folyamatban |
 | M8 — Játékfunkciók | játék UI, fizika (Jolt), animáció, részecskék | tervben |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
+| M10 — Objektumreprezentációk és -szerkesztés | SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 
 ---
 
@@ -980,12 +982,12 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | # | Téma | Állapot |
 |---|---|---|
 | R1 | Saját modulbetöltő | megoldva (M1–M5, [11.4](#114-saját-modulbetöltő-szivárgásmentes-hot-reload)) |
-| R2 | SolidMesh nagy hálózatokon, nyitott hálók, GPU-s műveletek | megbeszélés és prototípus az M7 második része előtt |
-| R3 | CBT + SolidMesh szomszédsági buffer | prototípus az M7-ben |
+| R2 | SolidMesh nagy hálózatokon, nyitott hálók, GPU-s műveletek | megbeszélés és prototípus az M10 előtt |
+| R3 | CBT + SolidMesh szomszédsági buffer | a CBT az M7-ben indexelt hálón és felületen; a SolidMesh-szomszédság az M10-ben |
 | R4 | GPU-szimulációk csatolása a Jolttal | kutatás az M8–M9 között |
 | K1 | A vertexbuffer `Storage` használata minden meshre | eddig nem okozott gondot; ha mérés szerint lassít, külön procedurális pool |
 | K2 | A felületek rögzített rácsfelbontása | asset-szintű `resolution`; a valódi megoldás a CBT |
-| K3 | Sok kontrollpont kijelölése zsúfolt | csak a kijelölt entitás pontjai látszanak; később sor- és dobozkijelölés |
+| K3 | Sok kontrollpont kijelölése zsúfolt | csak a kijelölt entitás pontjai látszanak; sor- és dobozkijelölés az M10-ben |
 
 ---
 
@@ -999,7 +1001,7 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 - Képkockánkénti feltöltési ring a `queue.writeBuffer` helyett, ha mérés szerint az a szűk keresztmetszet.
 - Az Installer ne töltse le újra a változatlan (azonos digestű) image-et.
 - Hálózati többjátékos mód; közös, valós idejű szerkesztés; fordítás a kliensen.
-- **Görbék és felületek** (megbeszélendő):
+- **Görbék és felületek** (az M10 jelöltjei, megbeszélendő):
   - kísérleti reprezentációk: T-spline; Newton-forma; PH-görbék (polinomiális ívhossz, racionális offset);
     klotoid (utak, sínek átmenetívei); THB-, LR- és PHT-splineok; subdivision felületek (Catmull–Clark,
     Loop); háromszög alapú Bézier- és Gregory-foltok; Coons- és Gordon-felületek; blossoming; implicit és

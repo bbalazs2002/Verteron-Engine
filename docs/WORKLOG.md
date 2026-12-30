@@ -46,8 +46,9 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M4 — server and persistence | done; manual browser check open |
 | M5 — game code (SDK, compiler, hot reload) | done; manual browser check open |
 | M6 — export and deployment | released in v0.1.0; first deployment open |
-| M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization done (unreleased); next: 0.2.n review and fix releases |
+| M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; left: CBT adaptive tessellation (Architecture 6.3) |
 | M8, M9 | not started (Architecture 20) |
+| M10 — object representations and editing | not started: SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
 ### Open items
 
@@ -61,11 +62,11 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       `/browser-check` page (never tried in a real browser); the engine version dialog; moving, resizing
       and full screen of the code editor window.
 - [ ] Editor follow-ups: Profiler and WGSL Preview panels; project shaders (loading, hot reload); dropzone
-      target areas drawn by ImGui (today an HTML overlay); upload pause and cancel; row/column insertion on
-      surfaces.
+      target areas drawn by ImGui (today an HTML overlay); upload pause and cancel.
 - [ ] Optional: link the editor shell's error page to `/browser-check` when served by the app service.
-- Deferred, kept as options (Architecture 22): experimental curve and surface representations; the
-  SolidMesh closed-surface constraint; surfaces from curves (loft, Coons) inheriting the parametrization.
+- M10 (Architecture 20, 22; discuss first): SolidMesh and its closed-surface constraint; experimental curve
+  and surface representations; row/column insertion on surfaces; surfaces from curves (loft, Coons)
+  inheriting the parametrization; control point row/box selection.
 
 ## What exists (by milestone)
 
