@@ -41,4 +41,18 @@ public:
     virtual std::optional<u32> VisibleCount() const = 0;
 };
 
+// The Camera Preview panel's image: the scene through a camera entity, rendered by the GPU side after the
+// frame in which the panel asked for it (at the viewport's size, so the scene targets are shared).
+class ICameraPreview {
+public:
+    virtual ~ICameraPreview() = default;
+    // Asks for `camera`'s image in this frame (call every frame the panel shows it; no request, no rendering).
+    virtual void Request(Entity camera) = 0;
+    // True once an image of `camera` was rendered.
+    virtual bool HasImage(Entity camera) const = 0;
+    virtual ImTextureID Texture() const = 0;
+    virtual u32 Width() const = 0;
+    virtual u32 Height() const = 0;
+};
+
 } // namespace vt::editor

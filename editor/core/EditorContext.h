@@ -72,6 +72,9 @@ public:
     Entity CreateFromPrototype(const AssetCatalog::Prototype& prototype, Entity parent,
                                glm::vec3 position = glm::vec3(0.0f));
     Entity CreateLight(LightType type, Entity parent, glm::vec3 position = glm::vec3(0.0f));
+    // A camera at the editor camera's eye, looking the same way (inactive if the scene already has an active
+    // camera, so the game keeps its view).
+    Entity CreateCamera(Entity parent);
     Entity InstantiateModel(const AssetCatalog::Model& model, Entity parent, glm::vec3 position = glm::vec3(0.0f));
     // A shape with a Collider (and a dynamic RigidBody, except the ground) using the Cube / Sphere
     // prototype's mesh when the catalog has one.
@@ -97,6 +100,14 @@ public:
     void DeleteSelection();
     void DuplicateSelection();
     void Reparent(Entity entity, Entity parent);
+    // Moves `dragged` under `parent` (null: to the root); when `dragged` is selected, the whole selection
+    // moves (its topmost entities, one undo step). Moves into itself or a descendant are skipped.
+    void MoveInto(Entity dragged, Entity parent);
+    // Puts the selection's topmost entities into a new "Group" entity at their centre (under their common
+    // parent, else at the root). Returns the group (null if nothing was selected).
+    Entity GroupSelection();
+    // The selected entities without those whose ancestor is selected too.
+    std::vector<Entity> TopmostSelected() const;
     void Rename(Entity entity, const std::string& name);
     // Hiding (Visibility), undoable. In the editor: the entity and its descendants (the Outliner's eye). In
     // the game: the entity only (Details panel). The component is removed when neither flag is set.
@@ -151,6 +162,9 @@ public:
     // ---- Services from the application (may be null in tests) ----
     IViewportRenderer* Viewport() { return m_viewport; }
     void SetViewport(IViewportRenderer* viewport) { m_viewport = viewport; }
+    // The Camera Preview panel's renderer (null in tests without a GPU).
+    ICameraPreview* CameraPreview() { return m_cameraPreview; }
+    void SetCameraPreview(ICameraPreview* preview) { m_cameraPreview = preview; }
     // The server project (null when the editor runs on its own).
     ProjectSession* Project() { return m_project; }
     void SetProject(ProjectSession* project) { m_project = project; }
@@ -204,6 +218,7 @@ private:
     bool m_gameView = true;
     std::optional<ActiveCamera> m_gameCamera;
     IViewportRenderer* m_viewport = nullptr;
+    ICameraPreview* m_cameraPreview = nullptr;
     ProjectSession* m_project = nullptr;
     GeometryEditor* m_geometry = nullptr;
     AnimationEditor* m_animation = nullptr;

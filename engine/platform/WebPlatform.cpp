@@ -251,6 +251,10 @@ EM_JS(void, vt_clipboard_write, (const char* text), {
     }
 });
 
+EM_JS(void, vt_set_copy_candidate, (const char* text), {
+    Module.verteronCopy = UTF8ToString(text);
+});
+
 // Paste events are collected in JS; the application polls them once per frame.
 EM_JS(char*, vt_take_pasted, (), {
     if (!Module.verteronPaste) {
@@ -266,6 +270,20 @@ EM_JS(char*, vt_take_pasted, (), {
                 event.preventDefault();
             }
         });
+        // Copy and cut of the canvas's text fields: the selection published by vt_set_copy_candidate. (The
+        // asynchronous Clipboard API write of the application may be refused without a user gesture.)
+        const onCopy = (event) => {
+            const element = document.activeElement;
+            if (element && element.tagName !== 'CANVAS' && element !== document.body) {
+                return;
+            }
+            if (Module.verteronCopy && event.clipboardData) {
+                event.clipboardData.setData('text/plain', Module.verteronCopy);
+                event.preventDefault();
+            }
+        };
+        window.addEventListener('copy', onCopy);
+        window.addEventListener('cut', onCopy);
         // Right-click is a viewport camera control: no browser context menu over the canvas.
         window.addEventListener('contextmenu', (event) => {
             if (event.target && event.target.tagName === 'CANVAS') {
@@ -339,6 +357,10 @@ void SetCursorShape(CursorShape shape) {
 
 void SetClipboardText(std::string_view text) {
     vt_clipboard_write(std::string(text).c_str());
+}
+
+void SetCopyCandidate(std::string_view text) {
+    vt_set_copy_candidate(std::string(text).c_str());
 }
 
 std::optional<std::string> TakePastedText() {

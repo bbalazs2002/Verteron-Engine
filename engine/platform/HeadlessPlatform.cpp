@@ -63,6 +63,8 @@ void SetClipboardText(std::string_view text) {
     Services().clipboard = std::string(text);
 }
 
+void SetCopyCandidate(std::string_view) {}
+
 std::optional<std::string> TakePastedText() {
     return std::nullopt;
 }

@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include <glm/vec3.hpp>
+
 #include "core/UndoStack.h"
 #include "ecs/EntitySnapshot.h"
 
@@ -92,6 +94,25 @@ private:
     std::vector<Entity> m_destroyed;
     EntitySnapshot m_snapshot;
     bool m_captured = false;
+};
+
+// Groups entities: creates an empty "Group" entity under `parent` at `position` (local to the parent) and moves
+// the entities into it keeping their world transforms, as one undo step. The group becomes the selection.
+class GroupEntitiesCommand final : public IUndoableCommand {
+public:
+    GroupEntitiesCommand(std::vector<Entity> entities, Entity parent, glm::vec3 position);
+
+    std::string_view Name() const override { return m_name; }
+    void Execute(CommandContext& context) override;
+    void Undo(CommandContext& context) override;
+    Entity Group() const { return m_create.Created().empty() ? kNullEntity : m_create.Created().front(); }
+
+private:
+    std::string m_name;
+    std::vector<Entity> m_entities;
+    CreateEntitiesCommand m_create;
+    CompositeCommand m_moves{"Group"};
+    bool m_built = false;
 };
 
 // ---- Builders and helpers used by the editor ----

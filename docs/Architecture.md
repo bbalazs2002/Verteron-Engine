@@ -619,7 +619,7 @@ old fel, a gyökérből kilépni nem lehet. Körkörös include-ot jelez.
 ## 10. Játék UI rendszer
 
 **Állapot:** alapeszközök kész (M8); képek, elrendező konténerek (sor, oszlop, rács), több soros szöveg,
-szövegbevitel, érintés- és gamepad-navigáció később.
+szövegbevitel később; az érintés- és gamepad-vezérlés az M10-ben.
 
 - **Komponensek** (`engine/ui`, a jelenet része, ECS-ben): `UiRect` (horgony, pivot, eltolás, méret, réteg),
   `UiPanel` (lekerekített, színes téglalap), `UiText` (egysoros UTF-8 szöveg, igazítás), `UiButton` (állapotszínek;
@@ -854,6 +854,26 @@ Képkocka csak bemenetre, szerkesztőeseményre, aszinkron GPU-válaszra (pickin
 Üresjáratban sem `NewFrame`, sem felületkérés nincs. A viewport-kép csak akkor renderelődik újra, ha a
 jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módban minden képkocka renderel.
 
+### 12.7 Szerkesztési segédek
+
+- **Vágólap:** a böngésző a vágólapot csak a `copy`/`paste` eseményeknek adja. Beillesztéskor a Ctrl/Cmd+V-vel
+  egy időben érkező `paste` esemény szövegét az ImGui saját beillesztése olvassa (a kijelölt szöveg cserélődik).
+  Másoláskor és kivágáskor a fókuszált szövegmező kijelölése előre a `copy`/`cut` eseményhez kerül, mert az
+  esemény a következő képkocka előtt fut. A Cmd a Ctrl-lal egyenértékű (Mac).
+- **Csoportok:** *Create > Group*, illetve *Edit > Group* / Outliner *Group selection* (Ctrl+G): a kijelölés
+  legfelső elemei egy új „Group” entitásba kerülnek a középpontjukban (közös szülő alatt, különben a gyökérben),
+  világtranszformációjuk megmarad; egy visszavonási lépés. Ha egy kijelölt elemet húzunk, a teljes kijelölés
+  mozog. A csoport egy gyerekekkel rendelkező üres entitás (nincs külön komponense, a jelenetformátum változatlan).
+- **Típusfelirat:** a Details panel fejléce az entitás pontos típusát mutatja a komponensekből (pl. „Spot light”,
+  „Mesh · dynamic body”, „UI button”, „Group”).
+- **Camera Preview panel:** a kijelölt kamera, különben a jelenet aktív kamerájának képe. A közös
+  `SceneRenderer` rajzolja a képkocka fő beküldése után, külön beküldésben, a viewport méretében (így a
+  célpufferek és a Hi-Z nem méreteződnek oda-vissza), a játék görbéivel és UI-jával. Lusta: csak akkor renderel,
+  ha a panel látszik, és a kamera, a jelenet, a méret vagy a nézet változott, illetve Play módban. *Create > Camera*
+  a szerkesztő kamerájának helyén és irányában hoz létre kamerát (inaktívat, ha már van aktív).
+- **Kijelölés Play és Pause módban:** az Outlinerben mindig, a viewportban Pause-ban és a szerkesztő kamerájával;
+  Play módban a játék kamerájának nézetében a kattintás a játéké. Stop után a Play előtti kijelölés áll vissza.
+
 ---
 
 ## 13. Szerver: app szolgáltatás és perzisztencia
@@ -1039,7 +1059,7 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész |
 | M8 — Játékfunkciók | ebben a sorrendben: fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, egyszerű GPU-részecskék; utána az 1.0.0 kiadás | folyamatban (fizika, animáció és a játék UI alapjai kész; következnek a GPU-részecskék) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
-| M10 — Objektumreprezentációk és -szerkesztés | CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
+| M10 — Gyűjtőhely (később több részre bontjuk) | a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 
 Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M9 és az M10 az 1.0 után jön.
 

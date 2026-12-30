@@ -410,6 +410,9 @@ void EditorShell::HandleShortcuts() {
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_D, global)) {
         m_context.DuplicateSelection();
     }
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_G, global)) {
+        m_context.GroupSelection();
+    }
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_P, global)) {
         if (m_context.Mode() == EditorMode::Edit) {
             m_context.Play();
@@ -584,6 +587,9 @@ void EditorShell::DrawMenus() {
         if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, any)) {
             c.DuplicateSelection();
         }
+        if (ImGui::MenuItem("Group", "Ctrl+G", false, any)) {
+            c.GroupSelection();
+        }
         if (ImGui::MenuItem("Delete", "Del", false, any)) {
             c.DeleteSelection();
         }
@@ -667,6 +673,13 @@ void EditorShell::DrawMenus() {
         }
         if (ImGui::MenuItem("Directional light")) {
             c.CreateLight(LightType::Directional, parent, at);
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Camera")) {
+            c.CreateCamera(parent);
+        }
+        if (ImGui::MenuItem("Group")) {
+            c.CreateEmpty("Group", parent, at);
         }
         EndBarMenu();
     }

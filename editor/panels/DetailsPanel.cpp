@@ -9,6 +9,7 @@
 #include <imgui.h>
 
 #include "core/EditorTheme.h"
+#include "core/EntityType.h"
 #include "core/IconsVerteron.h"
 #include "scene/SceneComponents.h"
 
@@ -104,7 +105,13 @@ void DetailsPanel::OnGui(EditorContext& context) {
     ImGui::PopFont();
     ImGui::PushFont(EditorTheme::Fonts().mono, FontSize::Micro);
     ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextDim);
-    ImGui::Text("entity %u:%u", entity.index, entity.generation);
+    // The exact type first (accent), then the id.
+    const std::string type = EntityTypeName(world, entity, !context.Hierarchy().ChildrenOf(entity).empty(), context.Geometry());
+    ImGui::PushStyleColor(ImGuiCol_Text, Palette::Beam);
+    ImGui::TextUnformatted(type.c_str());
+    ImGui::PopStyleColor();
+    ImGui::SameLine();
+    ImGui::Text("· entity %u:%u", entity.index, entity.generation);
     if (context.GetSelection().Count() > 1) {
         ImGui::SameLine();
         ImGui::Text("· %zu selected, editing the last one", context.GetSelection().Count());

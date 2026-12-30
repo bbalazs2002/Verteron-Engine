@@ -19,6 +19,10 @@ namespace platform {
 void SetCursorShape(CursorShape shape);
 // Copies text to the system clipboard (asynchronous on the web; needs a recent user gesture).
 void SetClipboardText(std::string_view text);
+// The text a copy or cut shortcut would take right now (the selection of the focused text field; empty: none).
+// The browser hands the clipboard to the page's copy event synchronously, before the application's next frame
+// could react to the key, so the selection is published ahead of time.
+void SetCopyCandidate(std::string_view text);
 // Text pasted into the page since the last call (the browser only exposes it through paste events).
 std::optional<std::string> TakePastedText();
 // CSS pixels to drawing-buffer pixels.

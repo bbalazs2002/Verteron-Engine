@@ -21,7 +21,9 @@
 #include "core/GameCodeController.h"
 #include "core/InterfaceScale.h"
 #include "panels/BuiltinPanels.h"
+#include "panels/CameraPreviewPanel.h"
 #include "panels/CodeEditorPanel.h"
+#include "core/EntityType.h"
 #include "panels/FileManagerView.h"
 #include "platform/PlatformServices.h"
 #include "physics/PhysicsComponents.h"
@@ -216,6 +218,56 @@ TEST_F(EditorFixture, AnimationKeysAreUndoableAndFollowNamePaths) {
     context.SetAnimation(nullptr);
 }
 
+TEST_F(EditorFixture, GroupingMovesTheSelectionIntoANewGroupAsOneStep) {
+    const Entity a = context.CreateEmpty("A", kNullEntity, glm::vec3(2.0f, 0.0f, 0.0f));
+    const Entity b = context.CreateEmpty("B", kNullEntity, glm::vec3(4.0f, 2.0f, 0.0f));
+    const Entity child = context.CreateEmpty("Child", a, glm::vec3(0.0f, 1.0f, 0.0f));
+    const Entity selection[] = {a, b, child}; // the child goes with its selected parent
+    context.GetSelection().Set(std::span<const Entity>(selection));
+    const usize undoBefore = context.Undo().Size();
+    const Entity group = context.GroupSelection();
+    ASSERT_TRUE(world.IsAlive(group));
+    EXPECT_EQ(world.GetConst<Name>(group)->value.View(), "Group");
+    EXPECT_EQ(context.Undo().Size(), undoBefore + 1);
+    EXPECT_EQ(ParentOf(world, a), group);
+    EXPECT_EQ(ParentOf(world, b), group);
+    EXPECT_EQ(ParentOf(world, child), a);
+    EXPECT_EQ(glm::vec3(WorldMatrix(world, group)[3]), glm::vec3(3.0f, 1.0f, 0.0f)); // the centre
+    EXPECT_EQ(glm::vec3(WorldMatrix(world, b)[3]), glm::vec3(4.0f, 2.0f, 0.0f));     // world places kept
+    EXPECT_EQ(context.GetSelection().Primary(), group);
+    EXPECT_EQ(EntityTypeName(world, group, true, nullptr), "Group");
+    EXPECT_EQ(EntityTypeName(world, b, false, nullptr), "Empty");
+
+    context.UndoLast();
+    EXPECT_FALSE(world.IsAlive(group));
+    EXPECT_TRUE(ParentOf(world, a).IsNull());
+    EXPECT_EQ(glm::vec3(WorldMatrix(world, b)[3]), glm::vec3(4.0f, 2.0f, 0.0f));
+    context.RedoLast();
+    EXPECT_TRUE(world.IsAlive(group));
+    EXPECT_EQ(ParentOf(world, b), group);
+
+    // Dragging a selected entity moves the whole selection (one undo step).
+    const Entity target = context.CreateEmpty("Target", kNullEntity);
+    const Entity moved[] = {a, b};
+    context.GetSelection().Set(std::span<const Entity>(moved));
+    context.MoveInto(b, target);
+    EXPECT_EQ(ParentOf(world, a), target);
+    EXPECT_EQ(ParentOf(world, b), target);
+    context.UndoLast();
+    EXPECT_EQ(ParentOf(world, a), group);
+    EXPECT_EQ(ParentOf(world, b), group);
+}
+
+TEST_F(EditorFixture, TypeNamesDescribeComponents) {
+    EXPECT_EQ(EntityTypeName(world, Find("Sun"), false, nullptr).find("light") != std::string::npos, true);
+    const Entity ball = context.CreateEmpty("Ball", kNullEntity);
+    world.Add(ball, MeshRenderer{});
+    world.Add(ball, RigidBody{});
+    EXPECT_EQ(EntityTypeName(world, ball, false, nullptr), "Mesh · dynamic body");
+    const Entity button = context.CreateUiElement(UiPreset::Button, kNullEntity);
+    EXPECT_EQ(EntityTypeName(world, button, false, nullptr), "UI button");
+}
+
 TEST_F(EditorFixture, UiPresetsNestInUiParents) {
     const Entity panel = context.CreateUiElement(UiPreset::Panel, kNullEntity);
     ASSERT_TRUE(world.Has<UiRect>(panel));
@@ -359,6 +411,52 @@ TEST_F(EditorFixture, CodeEditorOpensPreviewedFilesOnce) {
     EXPECT_EQ(panel.ActiveFile(), "src/wave.h");
 }
 
+class FakeCameraPreview final : public ICameraPreview {
+public:
+    void Request(Entity camera) override { requested = camera; }
+    bool HasImage(Entity camera) const override { return camera == requested; }
+    ImTextureID Texture() const override { return ImTextureID{1}; }
+    u32 Width() const override { return 160; }
+    u32 Height() const override { return 90; }
+    Entity requested;
+};
+
+TEST_F(EditorFixture, CameraPreviewShowsTheSelectedOrTheActiveCamera) {
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui_ImplNullPlatform_Init();
+    ImGui_ImplNullRender_Init();
+    ImGui::GetIO().DisplaySize = ImVec2(800, 600);
+    ImGui::GetIO().IniFilename = nullptr; // no imgui.ini from tests
+    FakeCameraPreview preview;
+    context.SetCameraPreview(&preview);
+    CameraPreviewPanel panel;
+    auto draw = [&] {
+        ImGui_ImplNullRender_NewFrame();
+        ImGui_ImplNullPlatform_NewFrame();
+        ImGui::NewFrame();
+        ImGui::SetNextWindowSize(ImVec2(400, 300));
+        ImGui::Begin("preview");
+        panel.OnGui(context);
+        ImGui::End();
+        ImGui::Render();
+    };
+    const Entity sceneCamera = context.CreateCamera(kNullEntity);
+    EXPECT_TRUE(world.GetConst<Camera>(sceneCamera)->active); // the scene had none
+    context.GetSelection().Set(Find("Sun")); // not a camera: the scene's active camera
+    draw();
+    EXPECT_EQ(preview.requested, sceneCamera);
+    const Entity second = context.CreateCamera(kNullEntity);
+    EXPECT_FALSE(world.GetConst<Camera>(second)->active); // the scene keeps its active camera
+    EXPECT_EQ(EntityTypeName(world, second, false, nullptr), "Camera");
+    draw();
+    EXPECT_EQ(preview.requested, second); // the new camera is selected
+    context.SetCameraPreview(nullptr);
+    ImGui_ImplNullRender_Shutdown();
+    ImGui_ImplNullPlatform_Shutdown();
+    ImGui::DestroyContext();
+}
+
 TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     auto log = std::make_shared<LogBuffer>();
     log->Append(LogLevel::Info, "hello");
@@ -377,7 +475,7 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     context.SetViewport(&viewport);
     PanelRegistry panels;
     RegisterBuiltinPanels(panels, log);
-    EXPECT_EQ(panels.Entries().size(), 10u);
+    EXPECT_EQ(panels.Entries().size(), 11u);
     // The Animation panel with a keyed clip on the selection.
     AnimationLibrary clips;
     AnimationEditor animation(clips, catalog);
@@ -981,24 +1079,33 @@ TEST_F(EditorFixture, FileManagerDrawsAndNavigatesHeadlessly) {
     EXPECT_EQ(view.Folder(), "");
 }
 
-TEST_F(EditorFixture, NoSelectionInPlayMode) {
+TEST_F(EditorFixture, PlayModeSelectsExceptThroughTheGameCamera) {
     HeadlessUi ui(context);
     ui.Frame(4);
     const ImGuiWindow* window = ImGui::FindWindowByName("Viewport###viewport");
     ASSERT_NE(window, nullptr);
     const glm::vec2 inside(window->InnerRect.Min.x + window->InnerRect.GetWidth() * 0.5f,
                            window->InnerRect.Min.y + window->InnerRect.GetHeight() * 0.7f);
+    auto click = [&] {
+        ui.MouseTo(inside);
+        ui.Button(0, true);
+        ui.Button(0, false);
+    };
     context.Play();
-    ui.MouseTo(inside);
-    ui.Button(0, true);
-    ui.Button(0, false);
-    EXPECT_EQ(ui.viewport.picks, 0u) << "no GPU pick while playing";
+    ActiveCamera game;
+    game.entity = Find("Sun");
+    context.SetGameCamera(game); // the viewport shows the game camera: clicks belong to the game
+    ASSERT_TRUE(context.GameViewActive());
+    click();
+    EXPECT_EQ(ui.viewport.picks, 0u) << "no GPU pick through the game camera while playing";
+    context.SetGameCamera(std::nullopt); // the editor camera: clicks select again, also while playing
+    ui.Frame(2);
+    click();
+    EXPECT_EQ(ui.viewport.picks, 1u);
     context.Stop();
     ui.Frame(2);
-    ui.MouseTo(inside);
-    ui.Button(0, true);
-    ui.Button(0, false);
-    EXPECT_EQ(ui.viewport.picks, 1u) << "picking works again after Stop";
+    click();
+    EXPECT_EQ(ui.viewport.picks, 2u) << "picking works after Stop";
 }
 
 TEST_F(EditorFixture, HidingIsUndoableAndCoversTheChildren) {

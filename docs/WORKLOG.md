@@ -49,7 +49,7 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done |
 | M8 — game features | in progress: Jolt physics released in v0.3.0 (module ABI 5, SDK 0.4.0); keyframe animation released in v0.4.0 (ABI 6, SDK 0.5.0); game UI basics done (SDK 0.6.0 unreleased); next: simple GPU particles; then 1.0.0 |
 | M9 | not started (Architecture 20) |
-| M10 — object representations and editing | not started, discuss first: CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
+| M10 — collection point (to be split later) | not started, discuss first: game UI touch and gamepad input; CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
 ### Open items
 
@@ -63,7 +63,8 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 - [ ] Editor follow-ups: Profiler and WGSL Preview panels; project shaders (loading, hot reload); dropzone
       target areas drawn by ImGui (today an HTML overlay); upload pause and cancel.
 - [ ] Optional: link the editor shell's error page to `/browser-check` when served by the app service.
-- M10 (Architecture 20, 22; discuss first): CBT tessellation (compute model of the two tessellation
+- M10 (Architecture 20, 22; discuss first; a collection point to be split later): touch and gamepad
+  input for the game UI; CBT tessellation (compute model of the two tessellation
   shader stages); SolidMesh and its closed-surface constraint; experimental curve
   and surface representations; row/column insertion on surfaces; surfaces from curves (loft, Coons)
   inheriting the parametrization; control point row/box selection.
@@ -148,6 +149,11 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   before the game code, SDF font baked from Inter with stb_truetype); `UiRenderer`: the UI layer first (opaque
   rectangles into the depth at the near plane before the 3D passes: early-Z and Hi-Z skip what they hide), the
   quads after tone mapping; editor *Create > UI*, *View > Game UI*; SDK 0.6.0 components.
+- Editor fixes (Architecture 12.7): Ctrl/Cmd+C/V/X in ImGui text fields (paste event read by ImGui's own
+  paste, the selection published to the copy/cut event); Outliner groups (*Create > Group*, Ctrl+G, dragging
+  a selected entity moves the selection); the entity type in the Details header; Camera Preview panel (the
+  shared SceneRenderer in its own submit after the main one, at the viewport's size); *Create > Camera*;
+  selection in Play and Pause (Outliner always, viewport except through the game camera in Play).
 
 ## Findings worth remembering
 

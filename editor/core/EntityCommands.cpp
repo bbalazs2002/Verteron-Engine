@@ -92,6 +92,47 @@ void CreateEntitiesCommand::Undo(CommandContext& context) {
     context.selection.Prune(context.world);
 }
 
+// ---- GroupEntitiesCommand ----
+
+GroupEntitiesCommand::GroupEntitiesCommand(std::vector<Entity> entities, Entity parent, glm::vec3 position)
+    : m_name(Format("Group {} entities", entities.size())), m_entities(std::move(entities)),
+      m_create("Create Group", [parent, position](World& world) {
+          const Entity e = world.Create();
+          LocalTransform local;
+          local.position = position;
+          world.Add(e, local);
+          world.Add(e, vt::Name{"Group"});
+          if (!parent.IsNull() && world.IsAlive(parent)) {
+              world.Add(e, Parent{parent});
+          }
+          return std::vector<Entity>{e};
+      }) {}
+
+void GroupEntitiesCommand::Execute(CommandContext& context) {
+    m_create.Execute(context);
+    if (!m_built) {
+        // The moves are computed once, against the world with the group in it; redo replays them.
+        const Entity group = Group();
+        for (const Entity e : m_entities) {
+            if (std::unique_ptr<IUndoableCommand> move = MakeReparent(context.world, e, group)) {
+                move->Execute(context);
+                m_moves.Add(std::move(move));
+            }
+        }
+        m_built = true;
+    } else {
+        m_moves.Execute(context);
+    }
+    context.selection.Set(Group());
+}
+
+void GroupEntitiesCommand::Undo(CommandContext& context) {
+    m_moves.Undo(context);
+    m_create.Undo(context);
+    context.selection.Set(std::span<const Entity>(m_entities.data(), m_entities.size()));
+    context.selection.Prune(context.world);
+}
+
 // ---- DestroyEntitiesCommand ----
 
 DestroyEntitiesCommand::DestroyEntitiesCommand(std::vector<Entity> roots) : m_roots(std::move(roots)) {

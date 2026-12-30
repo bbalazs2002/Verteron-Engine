@@ -18,6 +18,7 @@
 #include "scene/SweepSync.h"
 #include "ui/UiFont.h"
 #include "ui/UiSystem.h"
+#include "app/CameraPreviewRenderer.h"
 #include "app/ViewportRenderer.h"
 #include "app/WebProjectHost.h"
 #include "asset/AssetCatalog.h"
@@ -76,6 +77,8 @@ private:
     void ExportGame();
     bool LoadProjectScene();
     void ProcessProjectEvents();
+    // The Camera Preview panel's image, in its own submit after the frame's main one.
+    void RenderCameraPreview(const ViewportFrame& frame);
     // Writes a finished build's diagnostics into the log.
     void ReportBuild();
     void RunGameCodeCheck();
@@ -122,6 +125,7 @@ private:
     std::unique_ptr<SceneRenderer> m_renderer;
     std::unique_ptr<ModelUploader> m_uploader;
     std::unique_ptr<ViewportRenderer> m_viewport;
+    std::unique_ptr<CameraPreviewRenderer> m_cameraPreview;
 
     std::shared_ptr<LogBuffer> m_log;
     std::unique_ptr<GeometryEditor> m_geometryEditor; // outlives the context (its undo commands refer to it)

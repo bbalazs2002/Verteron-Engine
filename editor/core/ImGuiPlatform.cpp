@@ -6,6 +6,7 @@
 #include <variant>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include "platform/PlatformServices.h"
 
@@ -17,10 +18,13 @@ void SetClipboard(ImGuiContext*, const char* text) {
     platform::SetClipboardText(text != nullptr ? text : "");
 }
 
-// Paste arrives as a browser paste event (TakePastedText in NewFrame), so ImGui's own Ctrl+V reads
-// nothing here; otherwise text would be inserted twice.
+// The browser gives the clipboard only to a paste event, which arrives with the Ctrl+V key press (the same JS
+// task) and is collected in NewFrame before ImGui processes that key. ImGui's own Ctrl+V handling then reads it
+// here: text typed as characters would be dropped, because InputText ignores characters while Ctrl is held.
+std::string g_pasted;
+
 const char* GetClipboard(ImGuiContext*) {
-    return "";
+    return g_pasted.c_str();
 }
 
 } // namespace
@@ -103,10 +107,14 @@ int ImGuiPlatform::KeyFromDomCode(u32 code) {
 bool ImGuiPlatform::OnEvent(const Event& event) {
     ImGuiIO& io = ImGui::GetIO();
     return std::visit(
-        [&io](const auto& e) -> bool {
+        [&io, &pasteShortcut = m_pasteShortcut](const auto& e) -> bool {
             using T = std::decay_t<decltype(e)>;
             if constexpr (std::is_same_v<T, KeyEvent>) {
-                io.AddKeyEvent(ImGuiMod_Ctrl, e.control);
+                if (e.pressed && e.keyCode == 86 && (e.control || e.meta)) {
+                    pasteShortcut = true; // ImGui pastes on this key from GetClipboard
+                }
+                // Cmd counts as Ctrl too, so the text shortcuts (copy, paste, undo, select all) work on a Mac.
+                io.AddKeyEvent(ImGuiMod_Ctrl, e.control || e.meta);
                 io.AddKeyEvent(ImGuiMod_Shift, e.shift);
                 io.AddKeyEvent(ImGuiMod_Alt, e.alt);
                 io.AddKeyEvent(ImGuiMod_Super, e.meta);
@@ -152,10 +160,35 @@ bool ImGuiPlatform::OnEvent(const Event& event) {
 void ImGuiPlatform::NewFrame(f32 deltaSeconds) {
     ImGuiIO& io = ImGui::GetIO();
     io.DeltaTime = deltaSeconds > 0.0f ? deltaSeconds : 1.0f / 60.0f;
-    if (std::optional<std::string> pasted = platform::TakePastedText()) {
+    std::optional<std::string> pasted = platform::TakePastedText();
+    if (pasted && !m_pasteShortcut) {
+        // Pasted without the shortcut (the browser's menu): typed in as characters (Ctrl is not held).
         if (io.WantTextInput) {
             io.AddInputCharactersUTF8(pasted->c_str());
         }
+        pasted.reset();
+    }
+    g_pasted = pasted ? std::move(*pasted) : std::string(); // read by ImGui's Ctrl+V in this frame only
+    m_pasteShortcut = false;
+}
+
+void ImGuiPlatform::PublishSelection() {
+    std::string selection;
+    const ImGuiContext& g = *ImGui::GetCurrentContext();
+    if (const ImGuiInputTextState* state = ImGui::GetInputTextState(g.ActiveId);
+        state != nullptr && (state->Flags & ImGuiInputTextFlags_Password) == 0 && state->HasSelection()) {
+        const int a = state->GetSelectionStart();
+        const int b = state->GetSelectionEnd();
+        const int from = a < b ? a : b;
+        const int to = a < b ? b : a;
+        const char* text = state->TextSrc != nullptr ? state->TextSrc : state->TextA.Data;
+        if (text != nullptr && from >= 0 && to <= state->TextLen) {
+            selection.assign(text + from, static_cast<usize>(to - from));
+        }
+    }
+    if (selection != m_copyCandidate) {
+        m_copyCandidate = std::move(selection);
+        platform::SetCopyCandidate(m_copyCandidate);
     }
 }
 

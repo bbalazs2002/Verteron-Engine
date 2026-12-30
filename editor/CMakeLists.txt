@@ -21,7 +21,8 @@ file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/core/GameTemplate.in
 target_include_directories(vt_editor_core PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 if(EMSCRIPTEN)
-    add_executable(verteron_editor app/main.cpp app/EditorApp.cpp app/ViewportRenderer.cpp app/WebProjectHost.cpp)
+    add_executable(verteron_editor app/main.cpp app/EditorApp.cpp app/ViewportRenderer.cpp app/CameraPreviewRenderer.cpp
+        app/WebProjectHost.cpp)
     target_link_libraries(verteron_editor PRIVATE vt_editor_core vt_gpu vt_project vt_demo vt_physics)
     vt_target_warnings(verteron_editor)
     set_target_properties(verteron_editor PROPERTIES OUTPUT_NAME "index" SUFFIX ".html"

@@ -122,6 +122,8 @@ bool EditorApp::CreateEditor() {
     m_geometryEditor = std::make_unique<GeometryEditor>(m_geometry, m_catalog, m_renderer->Geometry());
     m_context = std::make_unique<EditorContext>(*m_world, m_catalog);
     m_context->SetViewport(m_viewport.get());
+    m_cameraPreview = std::make_unique<CameraPreviewRenderer>(*m_resources, *m_renderer, m_gpu.SurfaceFormat());
+    m_context->SetCameraPreview(m_cameraPreview.get());
     m_context->SetGeometry(m_geometryEditor.get());
     m_animationEditor = std::make_unique<AnimationEditor>(m_animations, m_catalog);
     m_context->SetAnimation(m_animationEditor.get());
@@ -647,6 +649,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     }
     ImGui::Render();
     m_platform.UpdateCursor();
+    m_platform.PublishSelection();
     m_shell->SaveLayoutIfNeeded();
 
     // GPU: the viewport image (if anything changed), then the UI into the surface.
@@ -709,6 +712,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     m_resources->Submit(&commands, 1);
     m_viewport->AfterSubmit();
     m_viewport->EndFrame();
+    RenderCameraPreview(viewportFrame);
     m_gpu.Present();
     m_resources->CollectGarbage();
     ++m_drawnFrames;
@@ -845,6 +849,10 @@ void EditorApp::Shutdown() {
     }
     m_animationEditor.reset();
     m_sweeps.reset(); // releases the sweep meshes while the mesh pool is alive
+    if (m_context) {
+        m_context->SetCameraPreview(nullptr);
+    }
+    m_cameraPreview.reset();
     m_viewport.reset();
     m_brandView = nullptr;
     if (m_brandTexture) {
@@ -866,6 +874,33 @@ void EditorApp::Shutdown() {
     m_gpu.Shutdown();
 }
 
+
+void EditorApp::RenderCameraPreview(const ViewportFrame& frame) {
+    // After the main submit (the scene renderer's state of this frame is reused in order), at the viewport's
+    // size. The preview shows what the game would show: its curves and its UI over the scene.
+    const u32 width = m_viewport->Width();
+    const u32 height = m_viewport->Height();
+    if (!m_cameraPreview->Prepare(*m_world, width, height, frame.sceneChanged || frame.lightsChanged,
+                                  m_context->Mode() == EditorMode::Play, m_context->DebugMode())) {
+        return;
+    }
+    const VisibilityView view = m_context->Mode() == EditorMode::Edit ? VisibilityView::Editor : VisibilityView::Game;
+    std::vector<CurveDraw> gameCurves;
+    CollectCurveDraws(*m_world, true, gameCurves, view);
+    const glm::vec2 screen(static_cast<f32>(width), static_cast<f32>(height));
+    UiDrawList gameUi;
+    BuildUiDraws(*m_world, LayoutUi(*m_world, screen, VisibilityView::Game), screen, &m_uiFont, gameUi);
+    m_renderer->SetCurveDraws(gameCurves);
+    m_renderer->SetUiDraws(gameUi, true);
+    const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
+    m_cameraPreview->Render(encoder, frame.seconds, frame.delta);
+    const wgpu::CommandBuffer commands = encoder.Finish();
+    m_resources->Submit(&commands, 1);
+    // Back to the viewport's lists for the next viewport render.
+    m_renderer->SetCurveDraws(m_curveDraws);
+    m_renderer->SetUiDraws(m_uiDraws, m_uiOccluding);
+    RequestRedraw(2); // the panel shows the new image next frame
+}
 } // namespace vt::editor
 
 #if VT_PLATFORM_WEB

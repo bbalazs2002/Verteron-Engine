@@ -3,12 +3,16 @@
 #include <algorithm>
 #include <cstring>
 
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <imgui.h>
 
 #include "core/DemoProject.h"
+#include "core/Format.h"
 #include "core/Log.h"
 #include "geometry/curves/Nurbs.h"
 #include "physics/PhysicsComponents.h"
+#include "scene/CameraView.h"
 #include "scene/ModelInstance.h"
 #include "scene/SceneComponents.h"
 
@@ -264,6 +268,28 @@ Entity EditorContext::CreateLight(LightType type, Entity parent, glm::vec3 posit
         parent, position);
 }
 
+Entity EditorContext::CreateCamera(Entity parent) {
+    const bool hasActive = FindActiveCameraPose(m_world).has_value();
+    glm::mat4 pose = glm::inverse(m_camera.View()); // the editor camera's world matrix
+    if (!parent.IsNull() && m_world.IsAlive(parent)) {
+        pose = glm::inverse(WorldMatrix(m_world, parent)) * pose;
+    }
+    const glm::vec3 position(pose[3]);
+    const glm::mat3 axes(glm::normalize(glm::vec3(pose[0])), glm::normalize(glm::vec3(pose[1])),
+                         glm::normalize(glm::vec3(pose[2]))); // without a parent's scale
+    const glm::quat rotation = glm::quat_cast(axes);
+    return CreateWith(
+        "Create Camera",
+        [hasActive, rotation](World& world, Entity e) {
+            world.Add(e, Name{"Camera"});
+            vt::Camera camera;
+            camera.active = !hasActive;
+            world.Add(e, camera);
+            world.Get<LocalTransform>(e)->rotation = glm::normalize(rotation);
+        },
+        parent, position);
+}
+
 Entity EditorContext::CreateCurve(CurvePreset preset, Entity parent, glm::vec3 position) {
     if (m_geometry == nullptr) {
         return kNullEntity;
@@ -364,11 +390,7 @@ void EditorContext::DeleteSelection() {
     Execute(std::make_unique<DestroyEntitiesCommand>(std::move(roots)));
 }
 
-void EditorContext::DuplicateSelection() {
-    if (m_selection.Empty()) {
-        return;
-    }
-    // Only the topmost selected entities: a selected child is copied with its selected ancestor.
+std::vector<Entity> EditorContext::TopmostSelected() const {
     std::vector<Entity> roots;
     for (const Entity e : m_selection.Entities()) {
         const bool covered = std::any_of(m_selection.Entities().begin(), m_selection.Entities().end(), [&](Entity other) {
@@ -378,6 +400,15 @@ void EditorContext::DuplicateSelection() {
             roots.push_back(e);
         }
     }
+    return roots;
+}
+
+void EditorContext::DuplicateSelection() {
+    if (m_selection.Empty()) {
+        return;
+    }
+    // Only the topmost selected entities: a selected child is copied with its selected ancestor.
+    const std::vector<Entity> roots = TopmostSelected();
     const usize count = roots.size();
     Execute(std::make_unique<CreateEntitiesCommand>(
         count == 1 ? "Duplicate" : "Duplicate " + std::to_string(count) + " entities",
@@ -386,6 +417,49 @@ void EditorContext::DuplicateSelection() {
 
 void EditorContext::Reparent(Entity entity, Entity parent) {
     Execute(MakeReparent(m_world, entity, parent));
+}
+
+void EditorContext::MoveInto(Entity dragged, Entity parent) {
+    if (!m_selection.Contains(dragged)) {
+        Reparent(dragged, parent);
+        return;
+    }
+    std::vector<std::unique_ptr<IUndoableCommand>> moves;
+    for (const Entity e : TopmostSelected()) {
+        if (std::unique_ptr<IUndoableCommand> move = MakeReparent(m_world, e, parent)) {
+            moves.push_back(std::move(move));
+        }
+    }
+    if (moves.empty()) {
+        return;
+    }
+    auto composite = std::make_unique<CompositeCommand>(moves.size() == 1 ? std::string("Reparent")
+                                                                           : Format("Move {} entities", moves.size()));
+    for (std::unique_ptr<IUndoableCommand>& move : moves) {
+        composite->Add(std::move(move));
+    }
+    Execute(std::move(composite));
+}
+
+Entity EditorContext::GroupSelection() {
+    const std::vector<Entity> roots = TopmostSelected();
+    if (roots.empty()) {
+        return kNullEntity;
+    }
+    Entity parent = ParentOf(m_world, roots.front());
+    glm::vec3 center(0.0f);
+    for (const Entity e : roots) {
+        if (ParentOf(m_world, e) != parent) {
+            parent = kNullEntity; // different parents: the group goes to the root
+        }
+        center += glm::vec3(WorldMatrix(m_world, e)[3]);
+    }
+    center /= static_cast<f32>(roots.size());
+    const glm::vec3 local = LocalForWorld(m_world, parent, glm::translate(glm::mat4(1.0f), center)).position;
+    auto command = std::make_unique<GroupEntitiesCommand>(roots, parent, local);
+    GroupEntitiesCommand* raw = command.get();
+    Execute(std::move(command));
+    return m_undo.Recording() ? raw->Group() : m_selection.Primary();
 }
 
 void EditorContext::Rename(Entity entity, const std::string& name) {

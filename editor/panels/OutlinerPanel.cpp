@@ -101,7 +101,7 @@ void OutlinerPanel::OnGui(EditorContext& context) {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kDragType)) {
             Entity dragged;
             std::memcpy(&dragged, payload->Data, sizeof(Entity));
-            context.Reparent(dragged, kNullEntity);
+            context.MoveInto(dragged, kNullEntity);
         }
         ImGui::EndDragDropTarget();
     }
@@ -209,8 +209,9 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
             ImDrawList* draw = ImGui::GetWindowDrawList();
             draw->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), Palette::Rgb(0xf59e0b, 140), 4.0f);
         }
-        // No selection while the scene plays (Play and Pause), as in the viewport.
-        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen() && context.Mode() == EditorMode::Edit) {
+        // Selecting works in every mode (in Play and Pause the Details panel shows the running state; Stop restores
+        // the selection made before Play).
+        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen()) {
             const ImGuiIO& io = ImGui::GetIO();
             if (io.KeyCtrl || io.KeySuper) {
                 context.GetSelection().Toggle(entity);
@@ -238,14 +239,19 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
     // Drag source and drop target (reparenting).
     if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
         ImGui::SetDragDropPayload(kDragType, &entity, sizeof(Entity));
-        ImGui::Text("Move %s", name.c_str());
+        const usize count = context.GetSelection().Contains(entity) ? context.TopmostSelected().size() : 1;
+        if (count > 1) {
+            ImGui::Text("Move %zu entities", count);
+        } else {
+            ImGui::Text("Move %s", name.c_str());
+        }
         ImGui::EndDragDropSource();
     }
     if (ImGui::BeginDragDropTarget()) {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kDragType)) {
             Entity dragged;
             std::memcpy(&dragged, payload->Data, sizeof(Entity));
-            context.Reparent(dragged, entity);
+            context.MoveInto(dragged, entity);
         }
         ImGui::EndDragDropTarget();
     }
@@ -273,6 +279,9 @@ void OutlinerPanel::DrawContextMenu(EditorContext& context, Entity entity) {
         if (ImGui::MenuItem("Empty")) {
             context.CreateEmpty("Empty", entity);
         }
+        if (ImGui::MenuItem("Group")) {
+            context.CreateEmpty("Group", entity);
+        }
         for (const AssetCatalog::Prototype& prototype : context.Catalog().Prototypes()) {
             if (ImGui::MenuItem(prototype.name.c_str())) {
                 context.CreateFromPrototype(prototype, entity);
@@ -299,6 +308,9 @@ void OutlinerPanel::DrawContextMenu(EditorContext& context, Entity entity) {
     }
     if (ImGui::MenuItem("Duplicate", "Ctrl+D")) {
         context.DuplicateSelection();
+    }
+    if (ImGui::MenuItem("Group selection", "Ctrl+G")) {
+        context.GroupSelection();
     }
     if (ImGui::MenuItem("Focus", "F")) {
         context.FocusSelection();
