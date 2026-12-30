@@ -61,9 +61,9 @@ budget ≈ 250 KB total. Implemented (M3): `editor/assets/fonts` holds Inter Reg
 JetBrains Mono Regular (164 KB together, licences next to them), regenerated with
 `tools/subset_fonts.py`; the editor embeds them under `/editor/fonts` and rasterizes them at the device
 pixel ratio. The top bar shows the mark (`editor/assets/brand/verteron-mark-64.png`, made from
-`verteron-mark-1024.png` by `tools/make_editor_icon.py`) and the wordmark in the logo's own geometric
-letters, drawn as vectors (`editor/core/VerteronWordmark.h`, generated from the logo SVG by
-`tools/brand/make_wordmark.py`); the
+`verteron-mark-1024.png` by `tools/make_editor_icon.py`) and the wordmark in **Verteron Display**, the
+logo's titling face (`VerteronDisplay-Regular.ttf` in the editor, `.woff2` on the website's top bar). It is
+for titles only (the wordmark, headings), never running text or UI labels: it reads poorly at length. The
 editor's loading screen uses `verteron-logo-dark-animated.svg`.
 
 Icons: `editor/assets/fonts/VerteronIcons.ttf` (≈ 20 KB) is a subset of **Tabler Icons** outline (MIT,

@@ -468,12 +468,11 @@ void EditorShell::DrawTopBar() {
                 ImGui::SameLine();
             }
             {
-                // The wordmark in the logo's own letters (vector data, sharp at any scale).
-                const f32 letters = 11.0f * s;
+                // The wordmark in Verteron Display, caps centred in the bar; it only reserves width.
                 const ImVec2 cursor = ImGui::GetCursorScreenPos();
-                const f32 top = barMin.y + (ImGui::GetWindowHeight() - letters) * 0.5f;
-                EditorTheme::DrawWordmark(draw, ImVec2(cursor.x, top), letters, Palette::BeamHover);
-                ImGui::Dummy(ImVec2(EditorTheme::WordmarkWidth(letters), ImGui::GetTextLineHeight()));
+                const ImVec2 size = EditorTheme::DrawWordmark(draw, ImVec2(cursor.x, barMin.y), 11.0f * s, ImGui::GetWindowHeight(),
+                                                              Palette::BeamHover);
+                ImGui::Dummy(ImVec2(size.x, ImGui::GetTextLineHeight()));
             }
             ImGui::SameLine(0.0f, 16.0f * s);
             DrawMenus();

@@ -119,8 +119,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
     Code Editor and the Uploads panel, each with a tooltip.
 - [x] Review of the above (2026-12-30): icons centred on their buttons (they slid to the bottom right);
   the maximize button sits on each panel's tab between the title and the close button (and restores on the
-  maximized window's title bar), replacing the toolbar buttons; the top bar's wordmark uses the logo's
-  letters (vector data from the logo SVG).
+  maximized window's title bar), replacing the toolbar buttons; the top bar's wordmark (editor and website) uses
+  Verteron Display, the logo's titling face (titles only, not running text).
 - [ ] Manual browser check of the local folder (File > Open local folder, Chromium) with a native IDE: the
   feature exists since M4 (two-way mirroring, `vt build` / CMake for the IDE) but was never tried by hand.
 - [ ] Later (to be discussed, CurvesAndSurfaces 12): more parametrizations (control polygon, Foley–Nielson,

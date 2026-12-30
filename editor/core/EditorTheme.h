@@ -42,6 +42,7 @@ struct EditorFonts {
     ImFont* ui = nullptr;     // Inter Regular
     ImFont* uiBold = nullptr; // Inter SemiBold
     ImFont* mono = nullptr;   // JetBrains Mono
+    ImFont* display = nullptr; // Verteron Display (the logo's titling face: the wordmark)
 };
 
 // Sizes in logical pixels (multiplied by the DPI scale).
@@ -56,7 +57,8 @@ class EditorTheme {
 public:
     // Colours and style, scaled for `dpiScale` (device pixels per CSS pixel).
     static void Apply(f32 dpiScale);
-    // Loads the fonts from `directory` (Inter-Regular.ttf, Inter-SemiBold.ttf, JetBrainsMono-Regular.ttf).
+    // Loads the fonts from `directory` (Inter-Regular.ttf, Inter-SemiBold.ttf, JetBrainsMono-Regular.ttf,
+    // VerteronDisplay-Regular.ttf).
     // Missing files fall back to ImGui's built-in font. Font data stays owned by the atlas.
     static EditorFonts LoadFonts(const std::string& directory, f32 dpiScale);
     static const EditorFonts& Fonts();
@@ -73,9 +75,9 @@ public:
     static bool ToolButton(const char* label, bool active, ImVec2 size = ImVec2(0, 0));
     // A square button showing an icon (IconsVerteron.h; give the label a "##id" when the icon repeats) with a
     // tooltip that names the action and its shortcut. `primary`: the beam style (Play).
-    // The VERTERON wordmark in the logo's letters (VerteronWordmark.h), `height` = letter height.
-    static void DrawWordmark(ImDrawList* draw, ImVec2 origin, f32 height, ImU32 color);
-    static f32 WordmarkWidth(f32 height);
+    // The VERTERON wordmark in Verteron Display, caps `capHeight` tall, centred on a line from `origin`
+    // that is `lineHeight` tall. Returns the size it takes.
+    static ImVec2 DrawWordmark(ImDrawList* draw, ImVec2 origin, f32 capHeight, f32 lineHeight, ImU32 color);
     // Draws an icon (the text before any "##") centred on `rect` by the glyph's own bounds.
     static void DrawIcon(ImDrawList* draw, const ImRect& rect, const char* icon, ImU32 color);
     static bool IconButton(const char* label, const char* tooltip, bool active = false, bool primary = false);

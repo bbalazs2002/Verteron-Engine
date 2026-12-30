@@ -1,6 +1,7 @@
 /* Verteron app pages. Tokens: docs/design/VisualDesign.md (CSS custom properties verbatim). */
 @font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/static/fonts/Inter-Regular.ttf") format("truetype"); }
 @font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/static/fonts/Inter-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Verteron Display"; font-weight: 400; font-display: swap; src: url("/static/fonts/VerteronDisplay-Regular.woff2") format("woff2"); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url("/static/fonts/JetBrainsMono-Regular.ttf") format("truetype"); }
 
 :root {
@@ -41,7 +42,7 @@ h2 { font-size: 1.1rem; margin: 2rem 0 0.75rem; }
 .topbar { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
           background: var(--verteron-surface); border-bottom: 1px solid var(--verteron-border-beam); }
 .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--verteron-beam-hover);
-         font-weight: 600; letter-spacing: 0.14em; font-size: 13px; }
+         font-family: "Verteron Display", "Inter", system-ui, sans-serif; font-weight: 400; font-size: 15px; }
 .topbar nav { display: flex; align-items: center; gap: 16px; font-size: 13px; }
 .topbar nav a { color: var(--verteron-text-muted); text-decoration: none; }
 .topbar nav a:hover { color: var(--verteron-text); }
