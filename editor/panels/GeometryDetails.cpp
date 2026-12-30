@@ -60,8 +60,8 @@ void Dim(const char* text) {
 const char* const kParametrizationHints[] = {
     "Equal parameter steps between the points.",
     "Steps proportional to the distances between the points.",
-    "Steps proportional to distance ^ exponent (0.5: centripetal; 0 is uniform, 1 chord length). Avoids loops "
-    "and cusps at sharp turns.",
+    ("Steps proportional to distance ^ exponent (0.5: centripetal; 0 is uniform, 1 chord length). Avoids loops "
+     "and cusps at sharp turns."),
     "Chord length, enlarged where the points turn sharply (Foley and Nielson).",
     "Steps that follow the arc length of the curve (iterated; approximate, only a line is exact).",
     "Steps given by hand (relative values, one per segment)."};
