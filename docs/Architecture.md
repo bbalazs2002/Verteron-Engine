@@ -1255,7 +1255,7 @@ erDiagram
 
 | Metódus | Útvonal | Leírás |
 |---|---|---|
-| `GET` | `/`, `/login`, `/register`, `/projects`, `/account` | EJS oldalak |
+| `GET` | `/`, `/browser-check`, `/login`, `/register`, `/projects`, `/account` | EJS oldalak (a `/browser-check` a böngésző képességeit ellenőrzi) |
 | `GET` | `/editor/{projectId}` | a szerkesztő betöltése |
 | `POST` | `/api/auth/{provider}/begin`, `/complete`; `/api/auth/logout` | hitelesítés |
 | `GET` | `/api/me`, `/api/limits` | a bejelentkezett felhasználó, kvóta és korlátok |

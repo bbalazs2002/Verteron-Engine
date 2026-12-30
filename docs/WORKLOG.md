@@ -400,6 +400,15 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 - [x] Browser client (`server/client`, esbuild): the bridge, working copy in MEMFS, sync (missing blobs
       only), ZIP export, local folder (File System Access, IndexedDB handle, conflict choice, mirroring,
       `FileSystemObserver` or polling), Monaco overlay (C++/WGSL only, lazy), import button + dropzone.
+- [x] Browser check page (2026-12-30): `/browser-check` (`views/browser-check.ejs`, bundle
+      `client/browserCheck/` → `public/js/browser-check.js`), linked from the landing hero and the top bar.
+      Each check is a self-contained `Check` (id, group, required/optional, `run()`), rendered by
+      `view.ts`, summarized by `report.ts` (verdict + plain-text report with *Copy report*). Checks only
+      what the build uses: WebGPU API / adapter (info, fallback warning) / device + a compute pipeline (the
+      engine requests default limits and no features; the probe device is destroyed), WebAssembly with
+      threads, bulk memory, sign extension and saturating float-to-int (validated byte probes, tested
+      under Node.js), cross-origin isolation, SharedArrayBuffer, workers, Web Crypto (required); local
+      storage, clipboard, Fullscreen, File System Access (optional). Not yet tried in a real browser.
 - [x] Deployment target: its own subdomain (`<subdomain>`) at the root path; the optional
       `BASE_PATH` (default `/`) of the server is not used by the deployment.
 - [x] Deployment: `server/Dockerfile` (built editor included), `deploy/deploy.json` (schemaVersion 2,

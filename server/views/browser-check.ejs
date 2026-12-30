@@ -1,0 +1,18 @@
+<%- include('partials/head') %>
+<section class="wide browser-check" id="browser-check" data-version="<%= version %>">
+  <h1 class="display-title">Browser check</h1>
+  <p class="lead">Checks whether this browser has what the Verteron editor and engine need: WebGPU, WebAssembly
+    threads and a few browser features. Nothing is sent to the server.</p>
+  <div class="check-summary" data-verdict="pending" role="status" aria-live="polite">
+    <span class="check-summary-text">Checking your browser…</span>
+    <button type="button" class="btn-ghost small" id="copy-report" disabled>Copy report</button>
+  </div>
+  <noscript><p class="alert warn">The check runs in the browser and needs JavaScript.</p></noscript>
+  <div id="check-groups"></div>
+  <details class="check-report">
+    <summary>Plain-text report</summary>
+    <pre id="check-report-text"></pre>
+  </details>
+</section>
+<script src="<%= base %>/static/js/browser-check.js?v=<%= version %>" defer></script>
+<%- include('partials/foot') %>

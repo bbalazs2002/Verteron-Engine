@@ -12,6 +12,7 @@
 <header class="topbar">
   <a class="brand" href="<%= base %><%= user ? '/projects' : '/' %>"><img src="<%= base %>/static/brand/verteron-mark.svg" alt="" width="22" height="22"><span>VERTERON</span></a>
   <nav>
+    <a href="<%= base %>/browser-check">Browser check</a>
     <% if (user) { %>
       <a href="<%= base %>/projects">Projects</a>
       <a href="<%= base %>/account">Account</a>

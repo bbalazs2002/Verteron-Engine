@@ -1,4 +1,4 @@
-// Server-rendered pages (EJS): landing, sign-in, registration, projects, account.
+// Server-rendered pages (EJS): landing, browser check, sign-in, registration, projects, account.
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
@@ -37,6 +37,11 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext): Promise
     app.get("/", async (request, reply) => {
         if (request.auth) return reply.redirect(url("/projects"));
         return reply.view("landing.ejs", page(request, { title: "Verteron Engine" }));
+    });
+
+    // Whether the visitor's browser can run the editor (WebGPU, WebAssembly threads, ...): checked client-side.
+    app.get("/browser-check", async (request, reply) => {
+        return reply.view("browser-check.ejs", page(request, { title: "Browser check" }));
     });
 
     // --- Sign-in and registration ---------------------------------------------------------------------

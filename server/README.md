@@ -1,6 +1,6 @@
 # Verteron app service
 
-Web pages (accounts, projects), the project API and the editor page. Node.js 26.15.1 (pinned, see below), TypeScript, Fastify,
+Web pages (accounts, projects, browser check), the project API and the editor page. Node.js 26.15.1 (pinned, see below), TypeScript, Fastify,
 EJS, PostgreSQL. Design: [docs/Architecture.md](../docs/Architecture.md) sections 12–13 and 15.
 
 ## Develop

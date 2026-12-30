@@ -14,7 +14,7 @@ const minify = process.env.VERTERON_DEV !== "1";
 
 await rm(path.join(out, "js"), { recursive: true, force: true });
 await build({
-    entryPoints: { site: "client/site.ts", "editor-bridge": "client/editor/bridge.ts" },
+    entryPoints: { site: "client/site.ts", "editor-bridge": "client/editor/bridge.ts", "browser-check": "client/browserCheck/main.ts" },
     absWorkingDir: root,
     outdir: path.join(out, "js"),
     bundle: true,
