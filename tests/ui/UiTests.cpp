@@ -128,6 +128,9 @@ TEST_F(UiTest, OpaqueBackgroundsBecomeOccluders) {
 }
 
 TEST(UiFont, BakesLatinGlyphsAndLaysOutText) {
+#ifdef __EMSCRIPTEN__
+    GTEST_SKIP() << "the source tree is not visible from the WebAssembly tests (the native build covers this)";
+#endif
     std::ifstream file(VT_UI_FONT_FILE, std::ios::binary);
     ASSERT_TRUE(file) << VT_UI_FONT_FILE;
     const std::vector<u8> ttf((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
