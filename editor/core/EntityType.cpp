@@ -5,6 +5,7 @@
 #include "animation/AnimationComponents.h"
 #include "core/GeometryEditor.h"
 #include "physics/PhysicsComponents.h"
+#include "scene/Particles.h"
 #include "scene/SceneComponents.h"
 #include "ui/UiComponents.h"
 
@@ -22,6 +23,9 @@ std::string BaseType(const World& world, Entity e, bool hasChildren, const Geome
         case LightType::Spot: return "Spot light";
         default: return "Point light";
         }
+    }
+    if (world.Has<ParticleEmitter>(e)) {
+        return "Particle emitter";
     }
     if (world.Has<UiRect>(e)) {
         if (world.Has<UiButton>(e)) {

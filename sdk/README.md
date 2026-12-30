@@ -86,7 +86,8 @@ Input panel: name, button or axis, description, keys and mouse) describes every 
 by name in the module body (`vt::Action g_jump = game.Action("Jump")`) and reads them in systems (`Pressed()`,
 `Down()`, `Value()`). Keys and the mouse can also be read directly
 (`vt::KeyPressed`, `vt::MouseDelta`, `vt::MousePressed`, ...); `vt::LockPointer(true)` hides the pointer for
-first-person cameras. Library parts
+first-person cameras. Particles (SDK 0.7.0): `vt::ParticleEmitter` (rate, burst, lifetime, speed, cone,
+acceleration, sizes, colours, additive or alpha blending); the GPU simulates and draws them. Library parts
 that need compiled code (`std::string`, `std::to_string`, `std::unordered_map`, iostreams, threads, files)
 are not available; the build names the function and suggests a replacement. `ctx.ParallelEach<A, B>(fn)`
 spreads a query over the engine's worker threads: `fn` may only change the components it is given and may

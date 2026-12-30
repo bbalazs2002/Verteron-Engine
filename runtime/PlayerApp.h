@@ -93,6 +93,8 @@ private:
     ScenePhysics m_scenePhysics; // the scene file's gravity and global forces
     InputMap m_inputMap; // settings/input.vtinput of the package (empty: no input action fires)
     std::vector<CurveDraw> m_curveDraws;
+    ParticleSync m_particleSync;
+    std::vector<ParticleEmitterDraw> m_particleDraws;
     UiFont m_uiFont;
     UiPointer m_uiPointer;
     UiInputState m_uiInput;

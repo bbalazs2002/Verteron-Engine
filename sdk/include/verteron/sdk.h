@@ -34,7 +34,7 @@
 #include "verteron/abi.h"
 
 #define VT_SDK_VERSION_MAJOR 0
-#define VT_SDK_VERSION_MINOR 6
+#define VT_SDK_VERSION_MINOR 7
 #define VT_SDK_VERSION_PATCH 0
 
 namespace vt {
@@ -281,6 +281,32 @@ struct UiSlider {
     bool changed = false;  // true in the frames the user moved it
 };
 static_assert(sizeof(UiSlider) == 64 && alignof(UiSlider) == 4, "vt::UiSlider must match the engine's layout");
+
+// GPU particles (SDK 0.7.0, docs/Architecture.md 6.5): billboards spawned at the node, `rate` per second while
+// `emitting`, plus `burst` once (the engine resets it to 0: e.g. `emitter.burst = 50` for an explosion). They move
+// along the node's +Y axis spread over a cone, accelerate (world space), and fade from the start to the end size
+// and colour over their lifetime. The GPU simulates and draws them; they live in world space.
+struct ParticleEmitter {
+    float rate = 30.0f;
+    uint32_t burst = 0;
+    uint32_t maxParticles = 500; // live at once (1..65536)
+    float lifetimeMin = 1.0f;
+    float lifetimeMax = 2.0f;
+    float speedMin = 1.0f;
+    float speedMax = 2.0f;
+    float spreadDegrees = 25.0f; // half angle around +Y (180: every direction)
+    float shapeRadius = 0.0f;    // spawn within this sphere
+    vec3 acceleration{0.0f, -1.0f, 0.0f};
+    float drag = 0.0f;
+    float startSize = 0.25f;
+    float endSize = 0.05f;
+    vec4 startColor{1.0f, 0.6f, 0.2f, 1.0f}; // linear, alpha
+    vec4 endColor{1.0f, 0.15f, 0.02f, 0.0f};
+    uint32_t blend = 0; // 0 additive, 1 alpha
+    bool emitting = true;
+};
+static_assert(sizeof(ParticleEmitter) == 100 && alignof(ParticleEmitter) == 4,
+              "vt::ParticleEmitter must match the engine's layout");
 
 // Physics (docs/Architecture.md 6.4). An entity with a Collider takes part in the simulation; without a
 // RigidBody it is static. Same layouts as the engine's components.
@@ -1047,6 +1073,7 @@ VT_SDK_ENGINE_COMPONENT(vt::UiPanel, "vt::UiPanel");
 VT_SDK_ENGINE_COMPONENT(vt::UiText, "vt::UiText");
 VT_SDK_ENGINE_COMPONENT(vt::UiButton, "vt::UiButton");
 VT_SDK_ENGINE_COMPONENT(vt::UiSlider, "vt::UiSlider");
+VT_SDK_ENGINE_COMPONENT(vt::ParticleEmitter, "vt::ParticleEmitter");
 
 // Declares a game component and its fields (inspector, saving, hot reload). Use at global namespace scope.
 #define VT_COMPONENT(Type, VersionNumber, ...)                                                                         \

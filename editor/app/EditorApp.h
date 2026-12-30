@@ -80,6 +80,8 @@ private:
     // The project's input bindings (settings/input.vtinput).
     void LoadInputMapFile();
     void ScanInputUsage(); // where src/ uses the input actions (the Input panel)
+    // Particle emitters of this frame for the renderer; true if the viewport must render (they moved).
+    bool UpdateParticles(VisibilityView view, f32 delta);
     bool WriteInputMapFile();
     // The Camera Preview panel's image, in its own submit after the frame's main one.
     void RenderCameraPreview(const ViewportFrame& frame);
@@ -119,6 +121,10 @@ private:
     u64 m_inputMapWritten = 0;               // the input map revision last read or written
     u64 m_geometryRevision = ~0ull;
     std::vector<CurveDraw> m_curveDraws;
+    ParticleSync m_particleSync;
+    std::vector<ParticleEmitterDraw> m_particleDraws;
+    EditorMode m_particleMode = EditorMode::Edit;
+    bool m_particlesShown = false;
     UiFont m_uiFont;           // the game UI's font
     UiInputState m_uiInput;    // game UI state between Play frames
     UiDrawList m_uiDraws;      // as last handed to the renderer

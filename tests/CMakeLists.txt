@@ -40,6 +40,7 @@ add_executable(tests_core
     animation/AnimationTests.cpp
     ui/UiTests.cpp
     input/InputTests.cpp
+    scene/ParticleTests.cpp
 )
 target_link_libraries(tests_core PRIVATE vt::core vt::module vt::script vt::physics vt_stb GTest::gtest_main)
 target_compile_definitions(tests_core PRIVATE VT_UI_FONT_FILE="${PROJECT_SOURCE_DIR}/editor/assets/fonts/Inter-Regular.ttf")

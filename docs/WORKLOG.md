@@ -47,7 +47,7 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M5 — game code (SDK, compiler, hot reload) | done; manual browser check open |
 | M6 — export and deployment | released in v0.1.0; first deployment open |
 | M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done |
-| M8 — game features | in progress: Jolt physics released in v0.3.0 (module ABI 5, SDK 0.4.0); keyframe animation released in v0.4.0 (ABI 6, SDK 0.5.0); game UI basics, scene physics settings and keyboard/mouse input released in v0.5.0 (ABI 7, SDK 0.6.0); next: simple GPU particles; then 1.0.0 (a finished game can be made with it) |
+| M8 — game features | done: Jolt physics (v0.3.0, ABI 5, SDK 0.4.0), keyframe animation (v0.4.0, ABI 6, SDK 0.5.0), game UI basics, scene physics settings and keyboard/mouse input (v0.5.0, ABI 7, SDK 0.6.0), simple GPU particles (SDK 0.7.0, unreleased); next: 1.0.0 (a finished game can be made with it) |
 | M9 | not started (Architecture 20) |
 | M10 — collection point (to be split later) | not started, discuss first: game UI touch and gamepad input; CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
@@ -166,7 +166,12 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   description, + Key capture, + Mouse, axis scale), usage count from scanning src/ (string literals, places in a
   tooltip), any action removable with a confirmation when the code uses it, "asked for by the code, not defined"
   list with Define; undoable and live in Play. A smarter usage scanner (C++ analysis instead of string literals) is listed
-  as a development opportunity (Architecture 22). Every editor window opens from the Window menu (sorted), and
+  as a development opportunity (Architecture 22).
+- Simple GPU particles (Architecture 6.5): `ParticleEmitter` component (rate, burst, lifetime and speed ranges,
+  cone, shape radius, acceleration, drag, start/end size and colour, additive/alpha); `ParticleSync` decides the
+  spawns on the CPU; `ParticleRenderer` simulates (one compute dispatch per emitter, PCG random) and draws
+  camera-facing quads into HDR after the forward pass; editor Create > Particle emitter, Edit mode previews the
+  selected emitters, Play runs all; the demo's sun has flares; SDK 0.7.0 `vt::ParticleEmitter`. Every editor window opens from the Window menu (sorted), and
   only there.
 
 ## Findings worth remembering

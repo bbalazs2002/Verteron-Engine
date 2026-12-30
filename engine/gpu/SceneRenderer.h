@@ -6,13 +6,14 @@
 // SceneSync/LightSync and hand the results over.
 //
 // Frame: Update() (uploads, batches, shadow plan) -> Render() -> submit -> AfterSubmit(). Render records:
-//   compute: changed curves and surfaces (GpuGeometry), transform propagation, shadow setup, light
+//   compute: changed curves and surfaces (GpuGeometry), transform propagation, particle simulation, shadow setup, light
 //            clusters, culling (shadow views + early camera)
 //   shadow tiles
 //   ui occluders: the UI layer first, its opaque rectangles into the depth at the near plane (SetUiDraws)
 //   forward (early): what was visible last frame, into HDR + depth
 //   compute: Hi-Z pyramid from that depth, late occlusion culling
 //   forward (late): what became visible this frame
+//   particles (simulated in the first compute pass; ParticleEmitterDraws set with SetParticleDraws)
 //   curve lines (CurveDraws set with SetCurveDraws)
 //   tone mapping into the target
 //   game ui: the UI quads over the tone-mapped image
@@ -34,6 +35,7 @@
 #include "gpu/GpuScene.h"
 #include "gpu/HiZPyramid.h"
 #include "gpu/LightClusters.h"
+#include "gpu/ParticleRenderer.h"
 #include "gpu/ShadowRenderer.h"
 #include "gpu/ToneMapper.h"
 #include "gpu/UiRenderer.h"
@@ -88,6 +90,11 @@ public:
         m_uiOcclude = occlude;
     }
     UiRenderer& Ui() { return *m_ui; }
+    // The particle emitters of this frame (scene/Particles.h): uploads their parameters now; the next Render
+    // advances the particles by the draws' delta and draws them (a later Render without new draws only draws).
+    void SetParticleDraws(std::span<const ParticleEmitterDraw> draws) { m_particles->Prepare(draws, m_frameUniforms); }
+    // Drops every particle (Play stopped, a new scene).
+    void ResetParticles() { m_particles->Reset(); }
     // The curves the next Render draws as lines.
     void SetCurveDraws(std::span<const CurveDraw> draws) { m_curveDraws.assign(draws.begin(), draws.end()); }
     ConemapLibrary& Conemaps() { return *m_conemaps; }
@@ -137,6 +144,7 @@ private:
     std::unique_ptr<ToneMapper> m_tone;
     std::unique_ptr<GpuGeometry> m_geometry;
     std::unique_ptr<CurveLineRenderer> m_lines;
+    std::unique_ptr<ParticleRenderer> m_particles;
     std::vector<CurveDraw> m_curveDraws;
     std::unique_ptr<UiRenderer> m_ui;
     UiDrawList m_uiDraws;

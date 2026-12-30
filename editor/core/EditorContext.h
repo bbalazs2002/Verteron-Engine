@@ -79,6 +79,8 @@ public:
     // A camera at the editor camera's eye, looking the same way (inactive if the scene already has an active
     // camera, so the game keeps its view).
     Entity CreateCamera(Entity parent);
+    // A ParticleEmitter (scene/Particles.h) with its defaults; selected, so it previews at once.
+    Entity CreateParticleEmitter(Entity parent, glm::vec3 position = glm::vec3(0.0f));
     Entity InstantiateModel(const AssetCatalog::Model& model, Entity parent, glm::vec3 position = glm::vec3(0.0f));
     // A shape with a Collider (and a dynamic RigidBody, except the ground) using the Cube / Sphere
     // prototype's mesh when the catalog has one.

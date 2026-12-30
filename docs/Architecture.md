@@ -1,6 +1,6 @@
 # Verteron Engine — Architektúra
 
-> Állapot: **2026-12-30**, v0.4.0 után. A fejezetek elején az **Állapot** sor mondja meg, mi készült el és mi
+> Állapot: **2026-12-30**, v0.5.0 után. A fejezetek elején az **Állapot** sor mondja meg, mi készült el és mi
 > terv még; a részletes haladás és a nyitott tételek a [WORKLOG.md](WORKLOG.md)-ben vannak.
 > Referencia: `reference/ConeStepMapping_thesis` (*thesis*), `reference/Geommod_Beadendo_2` (*Geommod*).
 > Nyelv: ez a terv magyar; a dokumentáció, a kódkommentek, a felület szövegei, a mappák és a fájlok nevei
@@ -405,8 +405,26 @@ tesszelációs eljárások fölött.
 
 ### 6.5 Egyéb GPU-rendszerek
 
-Kész: fényklaszterezés, mélységpiramis, kúptérkép-generálás, görbe- és felületkiértékelés. Tervben:
-részecskék, skinning.
+Kész: fényklaszterezés, mélységpiramis, kúptérkép-generálás, görbe- és felületkiértékelés, egyszerű
+részecskék. Tervben: skinning; a fejlett, Jolttal csatolt szimulációk az M9-ben (6.4).
+
+**Egyszerű GPU-részecskék** (M8; `scene/Particles`, `gpu/ParticleRenderer`, `shaders/particles/`):
+
+- **Komponens:** `ParticleEmitter` (ráta/s, egyszeri `burst`, `maxParticles` ≤ 65536, élettartam- és
+  sebességtartomány, kúp a csomópont +Y tengelye körül, kibocsátó gömb sugara, világtérbeli gyorsulás,
+  közegellenállás, kezdő/záró méret és szín, additív vagy alfa keverés, `emitting`). A részecskék világtérben
+  élnek; a legújabb a legrégebbit írja felül (gyűrű).
+- **CPU** (`ParticleSync`): kibocsátónként csak azt dönti el, hány részecske születik a képkockában (a
+  törtrész átvitelével) és hol (gyűrűkurzor); a `burst`-öt elfogyasztja (nullázza).
+- **GPU:** egy közös részecske-tárpuffer, kibocsátónként egy szelet; a paraméterek 256 bájtos uniform
+  helyeken (dinamikus offset). Szimuláció az első compute menetben (kibocsátónként egy dispatch, részecskénként
+  egy szál: születés PCG-hash véletlenekkel a képkockán belül szétszórva, majd gyorsulás, közegellenállás,
+  mozgás); rajzolás a forward után, a görbevonalak előtt a HDR képbe: részecskénként kamera felé forduló
+  négyzet, puha korong, premultiplikált szín, mélységteszttel, írás nélkül. Új elrendezés (kibocsátó jön,
+  megy vagy átméreteződik) üres pufferrel indul. Egy képkocka második renderje (Camera Preview) csak rajzol.
+- **Szerkesztő:** *Create > Particle emitter* (az Outliner menüjében is). Edit módban csak a kijelölt kibocsátók
+  futnak előnézetként (a többi nem látszik, így a tétlen szerkesztő tétlen marad), Play-ben mind, Pause
+  megállítja, Play és Stop üresen indul. A játékkód `vt::ParticleEmitter`-ként éri el (SDK 0.7.0).
 
 ---
 
@@ -1102,7 +1120,7 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M5 — Játékkód | SDK, fordító, modulbetöltő, hot reload | kész (kézi ellenőrzés hátra) |
 | M6 — Export és telepítés | lejátszó, export, release-folyamat | kiadva (v0.1.0); első telepítés hátra |
 | M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész |
-| M8 — Játékfunkciók | fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, billentyűzet- és egérbemenet a játékkódnak, egyszerű GPU-részecskék; utána az 1.0.0 kiadás, amellyel már kész játék készíthető | folyamatban (fizika, animáció, a játék UI alapjai és a billentyűzet-/egérbemenet kész; hátra: GPU-részecskék) |
+| M8 — Játékfunkciók | fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, billentyűzet- és egérbemenet a játékkódnak, egyszerű GPU-részecskék; utána az 1.0.0 kiadás, amellyel már kész játék készíthető | kész: fizika, animáció, a játék UI alapjai, billentyűzet-/egérbemenet, egyszerű GPU-részecskék (az 1.0.0 kiadás előtt) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
 | M10 — Gyűjtőhely (később több részre bontjuk) | a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 

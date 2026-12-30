@@ -14,6 +14,7 @@
 #include "physics/PhysicsComponents.h"
 #include "scene/CameraView.h"
 #include "scene/ModelInstance.h"
+#include "scene/Particles.h"
 #include "scene/SceneComponents.h"
 
 namespace vt::editor {
@@ -286,6 +287,16 @@ Entity EditorContext::CreateCamera(Entity parent) {
             camera.active = !hasActive;
             world.Add(e, camera);
             world.Get<LocalTransform>(e)->rotation = glm::normalize(rotation);
+        },
+        parent, position);
+}
+
+Entity EditorContext::CreateParticleEmitter(Entity parent, glm::vec3 position) {
+    return CreateWith(
+        "Create Particle emitter",
+        [](World& world, Entity e) {
+            world.Add(e, Name{"Particle emitter"});
+            world.Add(e, ParticleEmitter{});
         },
         parent, position);
 }

@@ -28,6 +28,7 @@ SceneRenderer::SceneRenderer(GpuResources& resources, ShaderCompiler& shaders, c
     m_tone = std::make_unique<ToneMapper>(resources, shaders, outputFormat);
     m_geometry = std::make_unique<GpuGeometry>(resources, shaders, *m_meshes);
     m_lines = std::make_unique<CurveLineRenderer>(resources, shaders, kHdrFormat, kDepthFormat);
+    m_particles = std::make_unique<ParticleRenderer>(resources, shaders, kHdrFormat, kDepthFormat);
     m_ui = std::make_unique<UiRenderer>(resources, shaders, outputFormat, kDepthFormat);
 
     wgpu::BufferDescriptor uniforms;
@@ -44,6 +45,7 @@ SceneRenderer::~SceneRenderer() {
     m_resources.Retire(std::move(m_depth));
     m_resources.Retire(std::move(m_frameUniforms));
     m_ui.reset();
+    m_particles.reset();
     m_lines.reset();
     m_geometry.reset(); // releases its meshes from the pool
     m_tone.reset();
@@ -60,7 +62,7 @@ SceneRenderer::~SceneRenderer() {
 bool SceneRenderer::IsValid() const {
     return m_scene->IsValid() && m_drawQueue->IsValid() && m_shadows->IsValid() && m_conemaps->IsValid() &&
            m_forward->IsValid() && m_tone->IsValid() && m_ui->IsValid() && m_clusters->IsValid() && m_hiz->IsValid() &&
-           m_geometry->IsValid() && m_lines->IsValid();
+           m_geometry->IsValid() && m_lines->IsValid() && m_particles->IsValid();
 }
 
 void SceneRenderer::EnsureTargets(u32 width, u32 height) {
@@ -115,6 +117,7 @@ std::vector<RenderPassInfo> SceneRenderer::DescribePasses() const {
     return {
         {"Geometry evaluation", true, "changed curves (64) and surfaces (8x8) only", true},
         {"Transform propagation", true, "per hierarchy level, workgroup 64", true},
+        {"Particle simulation", true, "per emitter, one invocation per particle, workgroup 64", m_particles->HasDraws()},
         {"Shadow setup", true, "cascades, spot and cube-face views, workgroup 32", shadows},
         {"Light clusters", true, "16x9x24 clusters, workgroup 64", lights},
         {"Culling (early)", true, shadows ? "frustum + last frame's visibility, workgroup 64" : "camera only, workgroup 64", true},
@@ -124,6 +127,7 @@ std::vector<RenderPassInfo> SceneRenderer::DescribePasses() const {
         {"Hi-Z build", true, "depth pyramid, workgroup 8x8", occlusion},
         {"Culling (late)", true, "occlusion against Hi-Z, workgroup 64", occlusion},
         {"Forward (late)", false, "newly visible instances", occlusion},
+        {"Particles", false, "camera-facing quads, additive or alpha, depth-tested", m_particles->HasDraws()},
         {"Curve lines", false, "instanced quads, constant pixel width", !m_curveDraws.empty()},
         {"Tone mapping", false, "exposure, ACES fit, output format", true},
         {"Game UI", false, "rounded rectangles and SDF text, premultiplied alpha", !m_uiDraws.Empty()},
@@ -150,6 +154,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
         m_geometry->Evaluate(compute);
         m_scene->Propagate(compute);
+        m_particles->Simulate(compute);
         if (shadows) {
             m_shadows->Setup(compute);
         }
@@ -217,6 +222,24 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         pass.label = "forward late";
         const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&pass);
         m_forward->Render(render, *m_drawQueue, *m_meshes, m_drawQueue->LateView());
+        render.End();
+    }
+    if (m_particles->HasDraws()) {
+        wgpu::RenderPassColorAttachment particleColor;
+        particleColor.view = m_hdrView;
+        particleColor.loadOp = wgpu::LoadOp::Load;
+        particleColor.storeOp = wgpu::StoreOp::Store;
+        wgpu::RenderPassDepthStencilAttachment particleDepth;
+        particleDepth.view = m_depthView;
+        particleDepth.depthReadOnly = true;
+        particleDepth.depthClearValue = 1.0f; // unused (read-only), but the browser binding rejects the NaN default
+        wgpu::RenderPassDescriptor particlePass;
+        particlePass.label = "particles";
+        particlePass.colorAttachmentCount = 1;
+        particlePass.colorAttachments = &particleColor;
+        particlePass.depthStencilAttachment = &particleDepth;
+        const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&particlePass);
+        m_particles->Render(render);
         render.End();
     }
     if (m_lines->HasDraws()) {

@@ -18,6 +18,7 @@
 #include "scene/CameraView.h"
 #include "scene/SceneComponents.h"
 #include "platform/PlatformServices.h"
+#include "scene/Particles.h"
 #include "scene/SceneSerializer.h"
 
 #if VT_PLATFORM_WEB
@@ -424,6 +425,9 @@ void PlayerApp::RenderFrame(const FrameInfo& frame, f32 delta) {
 
     CollectCurveDraws(*m_world, true, m_curveDraws);
     m_renderer->SetCurveDraws(m_curveDraws);
+    // Particles: the emitters spawn for this frame's step (bursts are consumed); the GPU simulates and draws.
+    m_particleSync.Update(*m_world, delta, VisibilityView::Game, true, m_particleDraws);
+    m_renderer->SetParticleDraws(m_particleDraws);
     const glm::vec2 screen(static_cast<f32>(view.width), static_cast<f32>(view.height));
     BuildUiDraws(*m_world, LayoutUi(*m_world, screen, VisibilityView::Game), screen, &m_uiFont, m_uiDraws);
     m_renderer->SetUiDraws(m_uiDraws, true);

@@ -296,6 +296,10 @@ void OutlinerPanel::DrawContextMenu(EditorContext& context, Entity entity) {
         if (ImGui::MenuItem("Directional Light")) {
             context.CreateLight(LightType::Directional, entity);
         }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Particle emitter")) {
+            context.CreateParticleEmitter(entity);
+        }
         ImGui::EndMenu();
     }
     if (entity.IsNull()) {

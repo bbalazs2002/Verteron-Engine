@@ -674,6 +674,9 @@ void EditorShell::DrawMenus() {
         if (ImGui::MenuItem("Camera")) {
             c.CreateCamera(parent);
         }
+        if (ImGui::MenuItem("Particle emitter")) {
+            c.CreateParticleEmitter(parent, at);
+        }
         if (ImGui::MenuItem("Group")) {
             c.CreateEmpty("Group", parent, at);
         }

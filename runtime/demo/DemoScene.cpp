@@ -11,6 +11,7 @@
 #include "geometry/PrimitiveShapes.h"
 #include "geometry/curves/Interpolation.h"
 #include "render/Conemap.h"
+#include "scene/Particles.h"
 #include "scene/SceneComponents.h"
 
 namespace vt {
@@ -304,6 +305,24 @@ void DemoScene::BuildEntities(World& world, const AssetCatalog& catalog) const {
     sunLight.castShadows = true;
     world.Add(sun, sunLight);
     spin(sun, {0, 1, 0}, 0.3f);
+    // Solar flares: glowing GPU particles rising from the sun's surface (additive, HDR colours above 1).
+    const Entity flares = node("Sun Flares", {0, 0, 0}, 1.0f, sun);
+    ParticleEmitter flare;
+    flare.rate = 90.0f;
+    flare.maxParticles = 400;
+    flare.lifetimeMin = 0.8f;
+    flare.lifetimeMax = 2.2f;
+    flare.speedMin = 0.2f;
+    flare.speedMax = 0.7f;
+    flare.spreadDegrees = 180.0f;
+    flare.shapeRadius = 0.55f;
+    flare.acceleration = {0.0f, 0.35f, 0.0f};
+    flare.drag = 0.4f;
+    flare.startSize = 0.4f;
+    flare.endSize = 0.05f;
+    flare.startColor = {4.0f, 2.0f, 0.5f, 1.0f};
+    flare.endColor = {1.6f, 0.3f, 0.05f, 0.0f};
+    world.Add(flares, flare);
     // Key light from above with cascaded shadows onto the ground plane.
     const Entity key = node("Key Light", {0, 0, 0}, 1.0f, kNullEntity);
     world.Get<LocalTransform>(key)->rotation =

@@ -305,6 +305,36 @@ void EditorApp::LoadProject() {
     m_nextAutosave = m_now + m_autosaveSeconds;
 }
 
+bool EditorApp::UpdateParticles(VisibilityView view, f32 delta) {
+    // Play and Stop start from no particles; Edit mode previews the selected emitters only (the others are not
+    // drawn, so an idle editor stays idle); Pause keeps them still.
+    const EditorMode mode = m_context->Mode();
+    const bool restart = (mode == EditorMode::Edit) != (m_particleMode == EditorMode::Edit);
+    m_particleMode = mode;
+    if (restart) {
+        m_particleSync.Clear();
+        m_renderer->ResetParticles();
+    }
+    const f32 step = mode == EditorMode::Pause ? 0.0f : delta;
+    if (mode == EditorMode::Edit) {
+        const Selection& selection = m_context->GetSelection();
+        m_particleSync.Update(*m_world, step, view, false, [&](Entity e) { return selection.Contains(e); },
+                              m_particleDraws);
+    } else {
+        m_particleSync.Update(*m_world, step, view, mode == EditorMode::Play, m_particleDraws);
+    }
+    if (m_particleDraws.empty() && !m_particlesShown) {
+        return false;
+    }
+    m_particlesShown = !m_particleDraws.empty();
+    m_renderer->SetParticleDraws(m_particleDraws);
+    const bool moving = step > 0.0f && !m_particleDraws.empty();
+    if (moving) {
+        RequestRedraw(1); // they move: keep the viewport rendering
+    }
+    return moving || m_particleDraws.empty(); // also one more render when the last emitter went away
+}
+
 void EditorApp::ScanInputUsage() {
     m_context->SetInputUsage(ScanProjectInputUsage(kProjectRoot));
 }
@@ -749,6 +779,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
         m_curveDraws = std::move(curveDraws);
         m_renderer->SetCurveDraws(m_curveDraws);
     }
+    const bool particlesActive = UpdateParticles(view, frame.deltaSeconds);
 
     // The game UI: always in Play mode, in Edit mode while View > Game UI is on. Only the game view lets the UI
     // occlude the scene (the editor's own camera sees the scene behind it).
@@ -769,7 +800,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     ViewportFrame viewportFrame;
     viewportFrame.seconds = static_cast<f32>(frame.timeSeconds);
     viewportFrame.delta = frame.deltaSeconds;
-    viewportFrame.sceneChanged = sceneChanged || geometryChanged || curvesChanged || uiChanged;
+    viewportFrame.sceneChanged = sceneChanged || geometryChanged || curvesChanged || uiChanged || particlesActive;
     viewportFrame.lightsChanged = lightsChanged;
     if (m_viewport->Render(encoder, *m_context, viewportFrame)) {
         RequestRedraw(2); // the UI shows the new image next frame; statistics follow

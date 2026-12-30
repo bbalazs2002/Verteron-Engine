@@ -31,6 +31,7 @@
 #include "animation/Animator.h"
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
+#include "scene/Particles.h"
 #include "scene/SceneComponents.h"
 
 namespace vt::editor {
@@ -345,6 +346,10 @@ TEST_F(EditorFixture, UiPresetsNestInUiParents) {
     EXPECT_EQ(world.GetConst<Parent>(button)->entity, panel);
     EXPECT_TRUE(world.Has<UiButton>(button));
     EXPECT_EQ(world.GetConst<UiText>(button)->text.View(), "Button");
+    const Entity emitter = context.CreateParticleEmitter(kNullEntity, {1.0f, 0.0f, 0.0f});
+    ASSERT_TRUE(world.Has<ParticleEmitter>(emitter));
+    EXPECT_EQ(EntityTypeName(world, emitter, false, nullptr), "Particle emitter");
+    EXPECT_TRUE(context.GetSelection().Contains(emitter)); // previews at once
     const Entity slider = context.CreateUiElement(UiPreset::Slider, Find("Sun")); // not a UI parent: a root
     EXPECT_FALSE(world.Has<Parent>(slider));
     context.UndoLast();
