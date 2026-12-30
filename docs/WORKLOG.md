@@ -49,7 +49,7 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
 | M4 — Server and persistence | implemented (2026-12-28); browser-only parts need a manual check (see below) |
 | M5 — Game code (SDK, hot reload, compiler service) | implemented (2026-12-28); the in-browser build flow needs a manual check (see below) |
 | M6 — Export and deployment | released in v0.1.0 (player, game export, `HOSTING.md`, `vt export`, game view); next: first deployment |
-| M7 — Advanced GPU: curves and surfaces (Geommod) | G1–G5 released in v0.2.0 with SDK 0.3.0 ([CurvesAndSurfaces.md](CurvesAndSurfaces.md)); next: 0.2.n review and fix releases |
+| M7 — Advanced GPU: curves and surfaces (Geommod) | G1–G5 released in v0.2.0 with SDK 0.3.0 ([CurvesAndSurfaces.md](CurvesAndSurfaces.md)); review fixes released in v0.2.1; next: further 0.2.n review and fix releases |
 
 ### M7 checklist — curves and surfaces ([CurvesAndSurfaces.md](CurvesAndSurfaces.md))
 
@@ -121,6 +121,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   the maximize button sits on each panel's tab between the title and the close button (and restores on the
   maximized window's title bar), replacing the toolbar buttons; the top bar's wordmark (editor and website) uses
   Verteron Display, the logo's titling face (titles only, not running text).
+- [x] Release `v0.2.1` (the SDK stays 0.3.0): the demo panels, the 0.2.1 fixes, the user proposals and
+  their review above, and the website's `/browser-check` page.
 - [ ] Manual browser check of the local folder (File > Open local folder, Chromium) with a native IDE: the
   feature exists since M4 (two-way mirroring, `vt build` / CMake for the IDE) but was never tried by hand.
 - [ ] Later (to be discussed, CurvesAndSurfaces 12): more parametrizations (control polygon, Foley–Nielson,
@@ -601,6 +603,9 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   SDK 0.2.0 (`vt export`).
 - v0.2.0 (2026-12-29): M7 curves and surfaces (G1–G5: NURBS core, GPU evaluation, editing, sweeps,
   path following), with SDK 0.3.0 (module ABI 4 curve queries). 0.2.n fix releases follow.
+- v0.2.1 (2026-12-30): editor review fixes (demo mode shows the project features, file manager, no
+  selection in Play, Monaco loading screen), full screen and maximize a panel, hiding (`Visibility`), Tabler
+  icons, the Verteron Display wordmark, the website's `/browser-check` page; the SDK stays 0.3.0.
 - SDK: push a tag `sdk-vX.Y.Z` (= `sdk/VERSION` = the `VT_SDK_VERSION_*` macros in `sdk.h`);
   `.github/workflows/sdk-release.yml` packages, smoke-tests and publishes `verteron-sdk-X.Y.Z.tar.gz`/`.zip`.
 

@@ -2,6 +2,25 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.2.1: editor review fixes
+
+- Demo mode shows the project features, disabled and with an explanation: the File menu's project
+  items, a sample project in *Content Browser > Files*, a read-only *Code Editor* preview and an
+  *Uploads* panel.
+- Fixes from the review: no selection in Play mode; a file manager in *Content Browser > Files* (folder
+  tree, new folder, rename, cut / copy / paste, duplicate, delete, drag to move, *All files*); a loading
+  screen while the code editor (Monaco) loads; pan and dolly follow the camera speed; files that are not
+  text open as a description; *View > Icons* (was *Light icons*).
+- Full screen (top bar button, *View > Full screen*, Shift+F11) and maximize a panel over the work area
+  (Shift+Space, *Window > Maximize* or the button on each panel's tab).
+- Hiding: the Outliner's eye hides an entity in the editor only; *Details > Hidden in game* hides it in
+  Play mode and exported games (new `Visibility` component).
+- Icons instead of button labels (a Tabler Icons subset), each with a tooltip; the wordmark uses
+  Verteron Display, the logo's titling face.
+- Website: a `/browser-check` page that checks what the editor needs (WebGPU and the rest).
+- The SDK stays [0.3.0](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.3.0).
+- No new settings, volumes or migrations: updating from 0.2.0 needs no input.
+
 ## New in 0.2.0: curves and surfaces (M7)
 
 - Curve and surface assets (`.vtcurve`, `.vtsurface` under `assets/`): Bezier, B-spline and NURBS
