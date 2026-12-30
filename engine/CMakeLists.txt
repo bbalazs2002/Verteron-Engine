@@ -117,6 +117,8 @@ endif()
 add_library(vt_physics STATIC physics/PhysicsScene.cpp)
 add_library(vt::physics ALIAS vt_physics)
 target_link_libraries(vt_physics PUBLIC vt_core PRIVATE Jolt)
+# Jolt is built without RTTI: UBSan's vptr check (asan preset) would need its typeinfo, so it is off here.
+target_compile_options(vt_physics PRIVATE -fno-sanitize=vptr)
 vt_target_warnings(vt_physics)
 
 # vt_module: loader for relocatable user modules (own heap per module, full unload).
