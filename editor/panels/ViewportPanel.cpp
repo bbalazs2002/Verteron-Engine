@@ -95,6 +95,12 @@ void ViewportPanel::OnGui(EditorContext& context) {
     }
     // The image is the interaction surface: hovered = this window and no popup/overlay above it.
     const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_None) && ImGui::IsItemHovered();
+    // The game UI's pointer, in the viewport image's pixels (the image is drawn 1:1).
+    UiPointer pointer;
+    pointer.position = glm::vec2(ImGui::GetIO().MousePos.x - m_origin.x, ImGui::GetIO().MousePos.y - m_origin.y);
+    pointer.inside = hovered;
+    pointer.down = ImGui::IsMouseDown(ImGuiMouseButton_Left) && (hovered || context.GameUiPointer().down);
+    context.SetGameUiPointer(pointer);
     // Content Browser drops land at the orbit pivot (in front of the camera).
     context.AcceptAssetDrop(kNullEntity, context.Camera().Pivot());
 

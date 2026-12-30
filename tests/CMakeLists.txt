@@ -38,8 +38,10 @@ add_executable(tests_core
     script/GameCodeTests.cpp
     physics/PhysicsSceneTests.cpp
     animation/AnimationTests.cpp
+    ui/UiTests.cpp
 )
 target_link_libraries(tests_core PRIVATE vt::core vt::module vt::script vt::physics vt_stb GTest::gtest_main)
+target_compile_definitions(tests_core PRIVATE VT_UI_FONT_FILE="${PROJECT_SOURCE_DIR}/editor/assets/fonts/Inter-Regular.ttf")
 vt_target_warnings(tests_core)
 
 if(EMSCRIPTEN)

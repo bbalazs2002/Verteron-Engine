@@ -216,6 +216,20 @@ TEST_F(EditorFixture, AnimationKeysAreUndoableAndFollowNamePaths) {
     context.SetAnimation(nullptr);
 }
 
+TEST_F(EditorFixture, UiPresetsNestInUiParents) {
+    const Entity panel = context.CreateUiElement(UiPreset::Panel, kNullEntity);
+    ASSERT_TRUE(world.Has<UiRect>(panel));
+    EXPECT_TRUE(world.Has<UiPanel>(panel));
+    const Entity button = context.CreateUiElement(UiPreset::Button, panel);
+    EXPECT_EQ(world.GetConst<Parent>(button)->entity, panel);
+    EXPECT_TRUE(world.Has<UiButton>(button));
+    EXPECT_EQ(world.GetConst<UiText>(button)->text.View(), "Button");
+    const Entity slider = context.CreateUiElement(UiPreset::Slider, Find("Sun")); // not a UI parent: a root
+    EXPECT_FALSE(world.Has<Parent>(slider));
+    context.UndoLast();
+    EXPECT_FALSE(world.IsAlive(slider));
+}
+
 TEST_F(EditorFixture, ReparentKeepsWorldTransformAndRejectsCycles) {
     const Entity planet = Find("Planet 3");
     const Entity orbit = Find("Orbit 3");

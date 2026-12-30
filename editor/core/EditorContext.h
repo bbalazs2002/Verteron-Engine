@@ -30,6 +30,7 @@
 #include "render/FrameUniforms.h"
 #include "scene/Hierarchy.h"
 #include "scene/SceneComponents.h"
+#include "ui/UiSystem.h"
 
 namespace vt::editor {
 
@@ -75,6 +76,8 @@ public:
     // A shape with a Collider (and a dynamic RigidBody, except the ground) using the Cube / Sphere
     // prototype's mesh when the catalog has one.
     Entity CreatePhysicsObject(PhysicsPreset preset, Entity parent, glm::vec3 position = glm::vec3(0.0f));
+    // A game UI element at the screen centre, or inside `parent` if that is a UI element too.
+    Entity CreateUiElement(UiPreset preset, Entity parent);
     // A new curve or surface asset (GeometryEditor) and an entity that shows it; null if no geometry editor
     // is set or the asset could not be made.
     Entity CreateCurve(CurvePreset preset, Entity parent, glm::vec3 position = glm::vec3(0.0f));
@@ -137,6 +140,13 @@ public:
     bool GameViewActive() const { return m_gameView && m_mode != EditorMode::Edit && m_gameCamera.has_value(); }
     bool ShowLightIcons() const { return m_showLightIcons; }
     void SetShowLightIcons(bool show) { m_showLightIcons = show; }
+    // The game UI in the viewport (View > Game UI); Play mode always shows it in the game view.
+    bool ShowGameUi() const { return m_showGameUi; }
+    void SetShowGameUi(bool show) { m_showGameUi = show; }
+    // The pointer over the viewport image in its pixels (the Viewport panel sets it every frame); the game UI
+    // runs from it in Play mode.
+    const UiPointer& GameUiPointer() const { return m_uiPointer; }
+    void SetGameUiPointer(const UiPointer& pointer) { m_uiPointer = pointer; }
 
     // ---- Services from the application (may be null in tests) ----
     IViewportRenderer* Viewport() { return m_viewport; }
@@ -189,6 +199,8 @@ private:
     InterfaceScale m_uiScale;
     bool m_showGrid = true;
     bool m_showLightIcons = true;
+    bool m_showGameUi = true;
+    UiPointer m_uiPointer;
     bool m_gameView = true;
     std::optional<ActiveCamera> m_gameCamera;
     IViewportRenderer* m_viewport = nullptr;

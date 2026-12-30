@@ -166,6 +166,11 @@ bool PlayerApp::CreateRenderer() {
     m_resources = std::make_unique<GpuResources>(device, m_gpu.Queue());
     m_shaders = std::make_unique<ShaderCompiler>(device, m_shaderSource);
     m_renderer = std::make_unique<SceneRenderer>(*m_resources, *m_shaders, m_shadingModel, m_gpu.SurfaceFormat());
+    if (const std::optional<std::vector<u8>> font = ReadBinary(kUiFontPath); font && m_uiFont.Load(*font)) {
+        m_renderer->Ui().SetFont(m_uiFont);
+    } else {
+        VT_LOG_WARN("player: the UI font {} could not be loaded; UI text is not drawn", kUiFontPath);
+    }
     if (!m_renderer->IsValid()) {
         return false;
     }
@@ -328,6 +333,14 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
         m_game->Host().SetPhysics(m_physics.get());
     }
     if (m_frameIndex > 0 || m_manifest) {
+        // UI input before the game code, which reads the buttons' `clicked` and the sliders' `changed`.
+        const glm::vec2 screen(static_cast<f32>(m_gpu.Width()), static_cast<f32>(m_gpu.Height()));
+        UpdateUiInput(*m_world, LayoutUi(*m_world, screen, VisibilityView::Game), m_uiPointer, m_uiInput);
+        m_uiPressUnseen = false;
+        if (m_uiReleasePending) {
+            m_uiPointer.down = false;
+            m_uiReleasePending = false;
+        }
         UpdateSpin(*m_world, delta);
         UpdatePathFollowers(*m_world, m_geometry, delta);
     }
@@ -383,6 +396,9 @@ void PlayerApp::RenderFrame(const FrameInfo& frame, f32 delta) {
 
     CollectCurveDraws(*m_world, true, m_curveDraws);
     m_renderer->SetCurveDraws(m_curveDraws);
+    const glm::vec2 screen(static_cast<f32>(view.width), static_cast<f32>(view.height));
+    BuildUiDraws(*m_world, LayoutUi(*m_world, screen, VisibilityView::Game), screen, &m_uiFont, m_uiDraws);
+    m_renderer->SetUiDraws(m_uiDraws, true);
     m_renderer->Update(*m_sync, *m_lightSync, m_materials, lightsChanged, view);
     if (!m_loggedScene) {
         m_loggedScene = true;
@@ -423,7 +439,26 @@ void PlayerApp::OnEvent(const Event& event) {
                 if (m_game) {
                     m_game->Host().SetKeyDown(e.keyCode, e.pressed);
                 }
+            } else if constexpr (std::is_same_v<T, MouseMoveEvent>) {
+                m_uiPointer.position = {e.x, e.y};
+                m_uiPointer.inside = true;
+            } else if constexpr (std::is_same_v<T, MouseButtonEvent>) {
+                if (e.button == MouseButton::Left) {
+                    m_uiPointer.position = {e.x, e.y};
+                    m_uiPointer.inside = true;
+                    if (e.pressed) {
+                        m_uiPointer.down = true;
+                        m_uiPressUnseen = true;
+                    } else if (m_uiPressUnseen) {
+                        m_uiReleasePending = true; // press and release within one frame: the UI sees both
+                    } else {
+                        m_uiPointer.down = false;
+                    }
+                }
             } else if constexpr (std::is_same_v<T, FocusEvent>) {
+                if (!e.focused) {
+                    m_uiPointer.down = false;
+                }
                 if (m_game && !e.focused) {
                     m_game->Host().ClearKeys(); // no key stays held while the page is in the background
                 }

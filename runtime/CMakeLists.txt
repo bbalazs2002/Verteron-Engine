@@ -28,6 +28,9 @@ if(EMSCRIPTEN)
         -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency
         -sEXIT_RUNTIME=0
         -sSTACK_SIZE=1MB # Jolt needs more than the 64 KB default
+        # The game UI's font (ui/UiFont.h, kUiFontPath): Inter, the editor's interface face (one copy in the repo;
+        # the editor reads it from its own /editor/fonts).
+        "--embed-file=${PROJECT_SOURCE_DIR}/editor/assets/fonts/Inter-Regular.ttf@/engine/fonts/Inter-Regular.ttf"
         # The shell writes the downloaded game package to /game.pak before main().
         "-sEXPORTED_RUNTIME_METHODS=FS,addRunDependency,removeRunDependency"
         $<$<CONFIG:Debug>:-sASSERTIONS=2>

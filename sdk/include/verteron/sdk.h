@@ -34,7 +34,7 @@
 #include "verteron/abi.h"
 
 #define VT_SDK_VERSION_MAJOR 0
-#define VT_SDK_VERSION_MINOR 5
+#define VT_SDK_VERSION_MINOR 6
 #define VT_SDK_VERSION_PATCH 0
 
 namespace vt {
@@ -231,6 +231,56 @@ struct Animator {
     bool playing = true; // Once clears it at the end; a stopped Animator still holds its pose at `time`
 };
 static_assert(sizeof(Animator) == 20 && alignof(Animator) == 4, "vt::Animator must match the engine's layout");
+
+// Game UI (docs/Architecture.md 10): screen-space elements drawn over the scene. An entity with a UiRect is a UI
+// element (placed in its parent UiRect, or in the screen; the screen is 1080 UI pixels tall); UiPanel, UiButton
+// and UiSlider draw its background, UiText its label. The engine runs the buttons and sliders before the game's
+// systems: read `clicked` / `changed` in an Update system. Colours are linear RGBA.
+enum class UiAlign : uint32_t { Left = 0, Center = 1, Right = 2 };
+struct UiRect {
+    vec2 anchor{0.5f, 0.5f}; // point of the parent rectangle (0,0 top left .. 1,1 bottom right)
+    vec2 pivot{0.5f, 0.5f};  // own point placed there
+    vec2 offset{0.0f, 0.0f}; // UI pixels, +y down
+    vec2 size{200.0f, 60.0f};
+    int32_t layer = 0;       // higher on top
+};
+static_assert(sizeof(UiRect) == 36 && alignof(UiRect) == 4, "vt::UiRect must match the engine's layout");
+struct UiPanel {
+    vec4 color{0.02f, 0.025f, 0.04f, 0.85f};
+    float cornerRadius = 8.0f;
+};
+static_assert(sizeof(UiPanel) == 20 && alignof(UiPanel) == 4, "vt::UiPanel must match the engine's layout");
+struct UiText {
+    String<128> text; // UTF-8, one line
+    vec4 color{0.95f, 0.96f, 0.98f, 1.0f};
+    float size = 32.0f; // line height in UI pixels
+    uint32_t align = 1; // UiAlign
+};
+static_assert(sizeof(UiText) == 152 && alignof(UiText) == 4, "vt::UiText must match the engine's layout");
+struct UiButton {
+    vec4 color{0.10f, 0.13f, 0.20f, 1.0f};
+    vec4 hoverColor{0.16f, 0.20f, 0.30f, 1.0f};
+    vec4 pressedColor{0.91f, 0.36f, 0.02f, 1.0f};
+    float cornerRadius = 8.0f;
+    bool interactable = true;
+    bool hovered = false; // set by the engine
+    bool pressed = false;
+    bool clicked = false; // true for one frame after a click
+    uint32_t clicks = 0;
+};
+static_assert(sizeof(UiButton) == 60 && alignof(UiButton) == 4, "vt::UiButton must match the engine's layout");
+struct UiSlider {
+    float value = 0.5f;
+    float min = 0.0f;
+    float max = 1.0f;
+    vec4 trackColor{0.10f, 0.13f, 0.20f, 1.0f};
+    vec4 fillColor{0.91f, 0.36f, 0.02f, 1.0f};
+    vec4 handleColor{0.95f, 0.96f, 0.98f, 1.0f};
+    bool interactable = true;
+    bool dragging = false; // set by the engine
+    bool changed = false;  // true in the frames the user moved it
+};
+static_assert(sizeof(UiSlider) == 64 && alignof(UiSlider) == 4, "vt::UiSlider must match the engine's layout");
 
 // Physics (docs/Architecture.md 6.4). An entity with a Collider takes part in the simulation; without a
 // RigidBody it is static. Same layouts as the engine's components.
@@ -907,6 +957,11 @@ VT_SDK_ENGINE_COMPONENT(vt::PathFollower, "vt::PathFollower");
 VT_SDK_ENGINE_COMPONENT(vt::RigidBody, "vt::RigidBody");
 VT_SDK_ENGINE_COMPONENT(vt::Collider, "vt::Collider");
 VT_SDK_ENGINE_COMPONENT(vt::Animator, "vt::Animator");
+VT_SDK_ENGINE_COMPONENT(vt::UiRect, "vt::UiRect");
+VT_SDK_ENGINE_COMPONENT(vt::UiPanel, "vt::UiPanel");
+VT_SDK_ENGINE_COMPONENT(vt::UiText, "vt::UiText");
+VT_SDK_ENGINE_COMPONENT(vt::UiButton, "vt::UiButton");
+VT_SDK_ENGINE_COMPONENT(vt::UiSlider, "vt::UiSlider");
 
 // Declares a game component and its fields (inspector, saving, hot reload). Use at global namespace scope.
 #define VT_COMPONENT(Type, VersionNumber, ...)                                                                         \

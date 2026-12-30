@@ -78,7 +78,10 @@ components `vt::RigidBody` and `vt::Collider` (box, sphere, capsule, trigger) an
 contacts that began or ended during the last physics update); the engine steps the simulation after the
 game's systems. Animation (SDK 0.5.0, module ABI 6): the component `vt::Animator` (clip, wrap, time, speed,
 playing) and `vt::FindAnimation(name)` / `vt::AnimationDuration(clip)`; clips are `.vtanim` files under
-`assets/`, made in the editor's Animation panel; the engine applies them after the game's systems. Library parts
+`assets/`, made in the editor's Animation panel; the engine applies them after the game's systems. Game UI
+(SDK 0.6.0, module ABI 6): the components `vt::UiRect`, `vt::UiPanel`, `vt::UiText`, `vt::UiButton` (read
+`clicked`) and `vt::UiSlider` (read `value`, `changed`); the engine runs the buttons and sliders before the
+game's systems and draws the UI over the scene. Library parts
 that need compiled code (`std::string`, `std::to_string`, `std::unordered_map`, iostreams, threads, files)
 are not available; the build names the function and suggests a replacement. `ctx.ParallelEach<A, B>(fn)`
 spreads a query over the engine's worker threads: `fn` may only change the components it is given and may

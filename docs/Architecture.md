@@ -1,6 +1,6 @@
 # Verteron Engine — Architektúra
 
-> Állapot: **2026-12-30**, v0.3.0 után. A fejezetek elején az **Állapot** sor mondja meg, mi készült el és mi
+> Állapot: **2026-12-30**, v0.4.0 után. A fejezetek elején az **Állapot** sor mondja meg, mi készült el és mi
 > terv még; a részletes haladás és a nyitott tételek a [WORKLOG.md](WORKLOG.md)-ben vannak.
 > Referencia: `reference/ConeStepMapping_thesis` (*thesis*), `reference/Geommod_Beadendo_2` (*Geommod*).
 > Nyelv: ez a terv magyar; a dokumentáció, a kódkommentek, a felület szövegei, a mappák és a fájlok nevei
@@ -618,8 +618,29 @@ old fel, a gyökérből kilépni nem lehet. Körkörös include-ot jelez.
 
 ## 10. Játék UI rendszer
 
-**Állapot:** tervben (M8). Canvasba renderelt, retained-mode widget-fa: flexbox-szerű elrendezés, MSDF
-szöveg, saját pass, egér-, érintés- és gamepad-navigáció, C++ API.
+**Állapot:** alapeszközök kész (M8); képek, elrendező konténerek (sor, oszlop, rács), több soros szöveg,
+szövegbevitel, érintés- és gamepad-navigáció később.
+
+- **Komponensek** (`engine/ui`, a jelenet része, ECS-ben): `UiRect` (horgony, pivot, eltolás, méret, réteg),
+  `UiPanel` (lekerekített, színes téglalap), `UiText` (egysoros UTF-8 szöveg, igazítás), `UiButton` (állapotszínek;
+  `hovered`, `pressed`, egy képkockányi `clicked`, `clicks`), `UiSlider` (vízszintes; `value`, `changed`). A
+  `UiRect` a szülő `UiRect`-jébe kerül (`Parent`), különben a képernyőbe. Egység: UI-pixel, a képernyő 1080
+  UI-pixel magas, így az elrendezés minden felbontáson ugyanúgy néz ki. A `Visibility` (rejtett a játékban)
+  az egész részfát elrejti.
+- **Rendszer** (`UiSystem`, CPU, GPU-független): elrendezés (szülő előbb, testvérek réteg és létrehozás
+  szerint), bemenet (a legfelső panel, gomb vagy csúszka kapja az egeret; a szöveg átengedi) a játékkód
+  előtt, majd rajzlista: négyszögek és takarók.
+- **Betűkészlet:** TrueType (Inter) betöltéskor SDF-atlaszba sütve (stb_truetype; ASCII, Latin-1, Latin
+  Extended-A, pl. ő, ű), így egy atlasz minden méretben éles.
+- **Renderelés: a UI réteg fut elsőként.** A `SceneRenderer` a 3D passok előtt az átlátszatlan panelek és
+  gombok belső téglalapját a közeli síkra írja a mélységbe (*UI occluders*, csak mélység). A mögöttük lévő
+  jelenetet így a korai mélységteszt eldobja, a Hi-Z takarási culling pedig a teljesen kitakart objektumokat
+  ki sem rajzolja. A UI színei a tónusleképezés után kerülnek a kimenetre (*Game UI*: lekerekített téglalapok
+  és SDF-glifák, premultiplikált alfával), így a tone curve nem torzítja őket.
+- **Szerkesztő:** *Create > UI* (Panel, Text, Button, Slider); *View > Game UI* (Edit módban is látszik);
+  Play módban a viewport egere hajtja. Takarás csak a játéknézetben (a szerkesztő kamerája mögé lát).
+- **Játékkód** (SDK 0.6.0, ABI 6 változatlan): `vt::UiRect`, `vt::UiPanel`, `vt::UiText`, `vt::UiButton`,
+  `vt::UiSlider`.
 
 ---
 
@@ -1016,7 +1037,7 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M5 — Játékkód | SDK, fordító, modulbetöltő, hot reload | kész (kézi ellenőrzés hátra) |
 | M6 — Export és telepítés | lejátszó, export, release-folyamat | kiadva (v0.1.0); első telepítés hátra |
 | M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész |
-| M8 — Játékfunkciók | ebben a sorrendben: fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, egyszerű GPU-részecskék; utána az 1.0.0 kiadás | folyamatban (fizika és animáció kész; következik a játék UI) |
+| M8 — Játékfunkciók | ebben a sorrendben: fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, egyszerű GPU-részecskék; utána az 1.0.0 kiadás | folyamatban (fizika, animáció és a játék UI alapjai kész; következnek a GPU-részecskék) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
 | M10 — Objektumreprezentációk és -szerkesztés | CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 

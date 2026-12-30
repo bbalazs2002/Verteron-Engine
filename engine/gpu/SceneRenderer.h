@@ -9,11 +9,13 @@
 //   compute: changed curves and surfaces (GpuGeometry), transform propagation, shadow setup, light
 //            clusters, culling (shadow views + early camera)
 //   shadow tiles
+//   ui occluders: the UI layer first, its opaque rectangles into the depth at the near plane (SetUiDraws)
 //   forward (early): what was visible last frame, into HDR + depth
 //   compute: Hi-Z pyramid from that depth, late occlusion culling
 //   forward (late): what became visible this frame
 //   curve lines (CurveDraws set with SetCurveDraws)
 //   tone mapping into the target
+//   game ui: the UI quads over the tone-mapped image
 
 #include <memory>
 #include <optional>
@@ -34,6 +36,7 @@
 #include "gpu/LightClusters.h"
 #include "gpu/ShadowRenderer.h"
 #include "gpu/ToneMapper.h"
+#include "gpu/UiRenderer.h"
 #include "render/FrameUniforms.h"
 #include "render/MaterialTable.h"
 #include "render/RenderPassInfo.h"
@@ -77,6 +80,14 @@ public:
     // Curves and surfaces: Sync it with the GeometryLibrary before Update.
     GpuGeometry& Geometry() { return *m_geometry; }
     const GpuGeometry& Geometry() const { return *m_geometry; }
+    // The game UI the next Render draws: `occlude` writes its opaque rectangles into the depth before the 3D
+    // passes (the UI layer renders first, so the scene behind it is skipped); the quads go over the tone-mapped
+    // image. An empty list draws no UI.
+    void SetUiDraws(const UiDrawList& draws, bool occlude) {
+        m_uiDraws = draws;
+        m_uiOcclude = occlude;
+    }
+    UiRenderer& Ui() { return *m_ui; }
     // The curves the next Render draws as lines.
     void SetCurveDraws(std::span<const CurveDraw> draws) { m_curveDraws.assign(draws.begin(), draws.end()); }
     ConemapLibrary& Conemaps() { return *m_conemaps; }
@@ -127,6 +138,9 @@ private:
     std::unique_ptr<GpuGeometry> m_geometry;
     std::unique_ptr<CurveLineRenderer> m_lines;
     std::vector<CurveDraw> m_curveDraws;
+    std::unique_ptr<UiRenderer> m_ui;
+    UiDrawList m_uiDraws;
+    bool m_uiOcclude = false;
     wgpu::Buffer m_frameUniforms;
     wgpu::Texture m_hdr;
     wgpu::TextureView m_hdrView;

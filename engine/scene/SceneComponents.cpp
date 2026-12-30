@@ -3,6 +3,7 @@
 #include "animation/AnimationComponents.h"
 #include "ecs/ComponentRegistry.h"
 #include "physics/PhysicsComponents.h"
+#include "ui/UiComponents.h"
 
 namespace vt {
 
@@ -20,6 +21,7 @@ void RegisterSceneComponents(ComponentRegistry& registry) {
     registry.Register<Visibility>();
     RegisterPhysicsComponents(registry);
     RegisterAnimationComponents(registry);
+    RegisterUiComponents(registry);
 }
 
 } // namespace vt

@@ -25,6 +25,18 @@ inline const char* PhysicsPresetName(PhysicsPreset preset) {
     return "Physics object";
 }
 
+// Create > UI: game UI elements (ui/UiComponents.h).
+enum class UiPreset : u8 { Panel, Text, Button, Slider };
+inline const char* UiPresetName(UiPreset preset) {
+    switch (preset) {
+    case UiPreset::Panel: return "Panel";
+    case UiPreset::Text: return "Text";
+    case UiPreset::Button: return "Button";
+    case UiPreset::Slider: return "Slider";
+    }
+    return "UI element";
+}
+
 // The viewport's view modes in menu order; `group` starts a new separated group in menus.
 struct ViewModeEntry {
     RenderDebugMode mode;

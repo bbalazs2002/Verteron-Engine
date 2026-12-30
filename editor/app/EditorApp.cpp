@@ -103,6 +103,16 @@ bool EditorApp::CreateEditor() {
                              options)) {
         return false;
     }
+    // The game UI's font: Inter from the editor's own fonts.
+    {
+        NativeFileReader reader;
+        const std::optional<std::string> ttf = reader.ReadText("/editor/fonts/Inter-Regular.ttf");
+        if (ttf && m_uiFont.Load(std::span<const u8>(reinterpret_cast<const u8*>(ttf->data()), ttf->size()))) {
+            m_renderer->Ui().SetFont(m_uiFont);
+        } else {
+            VT_LOG_WARN("editor: the game UI font could not be loaded; UI text is not drawn");
+        }
+    }
     m_viewport = std::make_unique<ViewportRenderer>(*m_resources, *m_shaders, *m_renderer, *m_sync, *m_lights,
                                                     m_materials, m_gpu.SurfaceFormat());
     if (!m_viewport->IsValid()) {
@@ -593,6 +603,13 @@ bool EditorApp::Frame(const FrameInfo& frame) {
         m_physics->Sync(*m_world);
         m_gameCode->SetPhysics(m_physics.get());
     }
+    if (m_context->Mode() == EditorMode::Play) {
+        // The game UI from the pointer over the viewport, before the game code (it reads `clicked`, `changed`).
+        const glm::vec2 screen(static_cast<f32>(m_viewport->Width()), static_cast<f32>(m_viewport->Height()));
+        UpdateUiInput(*m_world, LayoutUi(*m_world, screen, VisibilityView::Game), m_context->GameUiPointer(), m_uiInput);
+    } else if (m_context->Mode() == EditorMode::Edit) {
+        m_uiInput = {};
+    }
     m_gameCode->Tick(frame.deltaSeconds);
     m_context->Tick(frame.deltaSeconds);
     if (m_context->Mode() == EditorMode::Edit && m_physics) {
@@ -652,11 +669,26 @@ bool EditorApp::Frame(const FrameInfo& frame) {
         m_renderer->SetCurveDraws(m_curveDraws);
     }
 
+    // The game UI: always in Play mode, in Edit mode while View > Game UI is on. Only the game view lets the UI
+    // occlude the scene (the editor's own camera sees the scene behind it).
+    UiDrawList uiDraws;
+    if (m_context->Mode() != EditorMode::Edit || m_context->ShowGameUi()) {
+        const glm::vec2 screen(static_cast<f32>(m_viewport->Width()), static_cast<f32>(m_viewport->Height()));
+        BuildUiDraws(*m_world, LayoutUi(*m_world, screen, view), screen, &m_uiFont, uiDraws);
+    }
+    const bool uiOccluding = m_context->GameViewActive();
+    const bool uiChanged = !(uiDraws == m_uiDraws) || uiOccluding != m_uiOccluding;
+    if (uiChanged) {
+        m_uiDraws = std::move(uiDraws);
+        m_uiOccluding = uiOccluding;
+        m_renderer->SetUiDraws(m_uiDraws, m_uiOccluding);
+    }
+
     const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
     ViewportFrame viewportFrame;
     viewportFrame.seconds = static_cast<f32>(frame.timeSeconds);
     viewportFrame.delta = frame.deltaSeconds;
-    viewportFrame.sceneChanged = sceneChanged || geometryChanged || curvesChanged;
+    viewportFrame.sceneChanged = sceneChanged || geometryChanged || curvesChanged || uiChanged;
     viewportFrame.lightsChanged = lightsChanged;
     if (m_viewport->Render(encoder, *m_context, viewportFrame)) {
         RequestRedraw(2); // the UI shows the new image next frame; statistics follow

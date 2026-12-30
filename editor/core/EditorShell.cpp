@@ -650,6 +650,14 @@ void EditorShell::DrawMenus() {
             }
             ImGui::EndMenu();
         }
+        if (ImGui::BeginMenu("UI")) {
+            for (const UiPreset preset : {UiPreset::Panel, UiPreset::Text, UiPreset::Button, UiPreset::Slider}) {
+                if (ImGui::MenuItem(UiPresetName(preset))) {
+                    c.CreateUiElement(preset, parent);
+                }
+            }
+            ImGui::EndMenu();
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Point light")) {
             c.CreateLight(LightType::Point, parent, at);
@@ -677,6 +685,9 @@ void EditorShell::DrawMenus() {
         }
         if (ImGui::MenuItem("Icons", nullptr, c.ShowLightIcons())) {
             c.SetShowLightIcons(!c.ShowLightIcons());
+        }
+        if (ImGui::MenuItem("Game UI", nullptr, c.ShowGameUi())) {
+            c.SetShowGameUi(!c.ShowGameUi());
         }
         EndBarMenu();
     }

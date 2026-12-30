@@ -16,6 +16,8 @@
 #include "scene/CurveDraws.h"
 #include "scene/PathFollowing.h"
 #include "scene/SweepSync.h"
+#include "ui/UiFont.h"
+#include "ui/UiSystem.h"
 #include "app/ViewportRenderer.h"
 #include "app/WebProjectHost.h"
 #include "asset/AssetCatalog.h"
@@ -108,6 +110,10 @@ private:
     std::unique_ptr<PhysicsScene> m_physics; // exists while playing (made on the first Play frame)
     u64 m_geometryRevision = ~0ull;
     std::vector<CurveDraw> m_curveDraws;
+    UiFont m_uiFont;           // the game UI's font
+    UiInputState m_uiInput;    // game UI state between Play frames
+    UiDrawList m_uiDraws;      // as last handed to the renderer
+    bool m_uiOccluding = false;
     DemoScene m_demo;
 
     EngineShaderSource m_shaderSource;

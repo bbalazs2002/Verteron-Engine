@@ -208,6 +208,42 @@ Entity EditorContext::CreatePhysicsObject(PhysicsPreset preset, Entity parent, g
         parent, position);
 }
 
+Entity EditorContext::CreateUiElement(UiPreset preset, Entity parent) {
+    const std::string name = UiPresetName(preset);
+    const Entity uiParent = m_world.IsAlive(parent) && m_world.Has<UiRect>(parent) ? parent : kNullEntity;
+    return CreateWith(
+        "Create " + name,
+        [preset, name](World& world, Entity e) {
+            world.Add(e, Name{name});
+            UiRect rect;
+            switch (preset) {
+            case UiPreset::Panel:
+                rect.size = glm::vec2(420.0f, 260.0f);
+                world.Add(e, UiPanel{});
+                break;
+            case UiPreset::Text:
+                rect.size = glm::vec2(320.0f, 60.0f);
+                world.Add(e, UiText{});
+                break;
+            case UiPreset::Button: {
+                rect.size = glm::vec2(240.0f, 64.0f);
+                world.Add(e, UiButton{});
+                UiText label;
+                label.text = "Button";
+                label.size = 28.0f;
+                world.Add(e, label);
+                break;
+            }
+            case UiPreset::Slider:
+                rect.size = glm::vec2(320.0f, 32.0f);
+                world.Add(e, UiSlider{});
+                break;
+            }
+            world.Add(e, rect);
+        },
+        uiParent, glm::vec3(0.0f));
+}
+
 Entity EditorContext::CreateLight(LightType type, Entity parent, glm::vec3 position) {
     static const char* const kNames[] = {"Directional Light", "Point Light", "Spot Light"};
     const char* name = kNames[static_cast<u32>(type)];

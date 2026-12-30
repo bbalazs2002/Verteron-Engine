@@ -28,6 +28,7 @@ SceneRenderer::SceneRenderer(GpuResources& resources, ShaderCompiler& shaders, c
     m_tone = std::make_unique<ToneMapper>(resources, shaders, outputFormat);
     m_geometry = std::make_unique<GpuGeometry>(resources, shaders, *m_meshes);
     m_lines = std::make_unique<CurveLineRenderer>(resources, shaders, kHdrFormat, kDepthFormat);
+    m_ui = std::make_unique<UiRenderer>(resources, shaders, outputFormat, kDepthFormat);
 
     wgpu::BufferDescriptor uniforms;
     uniforms.label = "frame uniforms";
@@ -42,6 +43,7 @@ SceneRenderer::~SceneRenderer() {
     m_resources.Retire(std::move(m_hdr));
     m_resources.Retire(std::move(m_depth));
     m_resources.Retire(std::move(m_frameUniforms));
+    m_ui.reset();
     m_lines.reset();
     m_geometry.reset(); // releases its meshes from the pool
     m_tone.reset();
@@ -57,7 +59,7 @@ SceneRenderer::~SceneRenderer() {
 
 bool SceneRenderer::IsValid() const {
     return m_scene->IsValid() && m_drawQueue->IsValid() && m_shadows->IsValid() && m_conemaps->IsValid() &&
-           m_forward->IsValid() && m_tone->IsValid() && m_clusters->IsValid() && m_hiz->IsValid() &&
+           m_forward->IsValid() && m_tone->IsValid() && m_ui->IsValid() && m_clusters->IsValid() && m_hiz->IsValid() &&
            m_geometry->IsValid() && m_lines->IsValid();
 }
 
@@ -117,12 +119,14 @@ std::vector<RenderPassInfo> SceneRenderer::DescribePasses() const {
         {"Light clusters", true, "16x9x24 clusters, workgroup 64", lights},
         {"Culling (early)", true, shadows ? "frustum + last frame's visibility, workgroup 64" : "camera only, workgroup 64", true},
         {"Shadow tiles", false, "Depth32Float atlas, indirect draws", shadows},
+        {"UI occluders", false, "opaque UI rectangles into the depth (near plane)", m_uiOcclude && !m_uiDraws.occluders.empty()},
         {"Forward (early)", false, "rgba16float HDR + Depth32Float", true},
         {"Hi-Z build", true, "depth pyramid, workgroup 8x8", occlusion},
         {"Culling (late)", true, "occlusion against Hi-Z, workgroup 64", occlusion},
         {"Forward (late)", false, "newly visible instances", occlusion},
         {"Curve lines", false, "instanced quads, constant pixel width", !m_curveDraws.empty()},
         {"Tone mapping", false, "exposure, ACES fit, output format", true},
+        {"Game UI", false, "rounded rectangles and SDF text, premultiplied alpha", !m_uiDraws.Empty()},
     };
 }
 
@@ -141,6 +145,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
                         IsLitDebugMode(view.debugMode) ? ToneCurve::AcesFit : ToneCurve::Clamp);
 
     m_lines->Prepare(m_curveDraws, *m_geometry, m_frameUniforms);
+    m_ui->Prepare(m_uiDraws, view.width, view.height, m_uiOcclude);
     {
         const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
         m_geometry->Evaluate(compute);
@@ -158,6 +163,23 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         m_shadows->Render(encoder, *m_drawQueue, *m_meshes);
     }
 
+    // The UI layer first: opaque UI rectangles take the near plane in the depth, so the 3D passes below skip the
+    // scene behind them (early depth test, and the Hi-Z culls what they hide completely).
+    const bool uiOccluders = m_ui->HasOccluders();
+    if (uiOccluders) {
+        wgpu::RenderPassDepthStencilAttachment uiDepth;
+        uiDepth.view = m_depthView;
+        uiDepth.depthLoadOp = wgpu::LoadOp::Clear;
+        uiDepth.depthStoreOp = wgpu::StoreOp::Store;
+        uiDepth.depthClearValue = 1.0f;
+        wgpu::RenderPassDescriptor uiPass;
+        uiPass.label = "ui occluders";
+        uiPass.depthStencilAttachment = &uiDepth;
+        const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&uiPass);
+        m_ui->RenderOccluders(render);
+        render.End();
+    }
+
     // Early pass: what was visible last frame (everything in the frustum without occlusion culling).
     wgpu::RenderPassColorAttachment color;
     color.view = m_hdrView;
@@ -167,7 +189,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
                         static_cast<f64>(view.clearColor.b), static_cast<f64>(view.clearColor.a)};
     wgpu::RenderPassDepthStencilAttachment depth;
     depth.view = m_depthView;
-    depth.depthLoadOp = wgpu::LoadOp::Clear;
+    depth.depthLoadOp = uiOccluders ? wgpu::LoadOp::Load : wgpu::LoadOp::Clear;
     depth.depthStoreOp = wgpu::StoreOp::Store;
     depth.depthClearValue = 1.0f;
     wgpu::RenderPassDescriptor pass;
@@ -220,6 +242,19 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         m_statisticsRequested = false;
     }
     m_tone->Render(encoder, m_hdrView, target);
+    if (m_ui->HasQuads()) {
+        wgpu::RenderPassColorAttachment uiColor;
+        uiColor.view = target;
+        uiColor.loadOp = wgpu::LoadOp::Load;
+        uiColor.storeOp = wgpu::StoreOp::Store;
+        wgpu::RenderPassDescriptor uiPass;
+        uiPass.label = "game ui";
+        uiPass.colorAttachmentCount = 1;
+        uiPass.colorAttachments = &uiColor;
+        const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&uiPass);
+        m_ui->RenderQuads(render);
+        render.End();
+    }
 }
 
 void SceneRenderer::AfterSubmit() {
