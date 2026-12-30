@@ -2,6 +2,37 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.5.0: game UI and input (M8, part 3)
+
+- Game UI basics: new components `UiRect`, `UiPanel`, `UiText`, `UiButton` and `UiSlider`, laid out in
+  1080-tall UI pixels; buttons and sliders take the pointer before the game code runs; text uses an SDF font
+  baked from Inter. The UI layer renders first: opaque UI rectangles write the depth before the 3D passes, so
+  the scene hidden behind them is skipped. Editor: *Create > UI*, *View > Game UI*; the viewport pointer
+  drives the UI in Play mode.
+- Keyboard and mouse input: the project's input map (`settings/input.vtinput`, exported with the game)
+  describes every action (name, button or axis, description, key and mouse bindings, axis scale). New
+  projects and `vt new` get a starter map. Game code asks for actions by name (`game.Action("Jump")`,
+  `Pressed()`, `Down()`, `Value()`), can read keys and the mouse directly (`vt::KeyPressed`,
+  `vt::MouseDelta`, `vt::MousePressed`, ...) and lock the pointer for first-person cameras
+  (`vt::LockPointer`). The player feeds its events into the same input state.
+- Editor: new *Input* panel: every action is edited the same way (rename, kind, description, key capture,
+  mouse inputs, axis scale), shows how many places in `src/` use its name, can be removed (with a warning
+  when the code still uses it), and names the code asks for but the map lacks are listed with *Define*;
+  undoable and live in Play.
+- Scene physics settings: gravity (direction and strength) and global forces (acceleration or force mode)
+  are saved in the scene; edited in the new *Physics* panel, undoable, live in Play and restored on Stop;
+  exported games apply them too. Older scenes get the default gravity.
+- Editor fixes: Ctrl/Cmd+C/V/X in text fields; Outliner groups (*Create > Group*, Ctrl+G; dragging a
+  selected entity moves the whole selection); the entity's type in the Details header; a *Camera Preview*
+  panel (selected or active camera) and *Create > Camera*; nothing can be selected in Play or Pause, and
+  Play clears the selection; every editor window opens from the *Window* menu (sorted by title), and only
+  there.
+- Game code: the [SDK 0.6.0](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.6.0)
+  (module ABI 7) adds the UI components (`vt::UiRect`, `vt::UiPanel`, `vt::UiText`, `vt::UiButton`,
+  `vt::UiSlider`), `vt::Action`, the direct key and mouse queries, `vt::Key` and `vt::LockPointer`;
+  modules built with older SDKs keep working.
+- No new settings, volumes or migrations: updating from 0.4.0 needs no input.
+
 ## New in 0.4.0: keyframe animation (M8, part 2)
 
 - Animation clips: `.vtanim` files under `assets/`. A clip animates any numeric component field

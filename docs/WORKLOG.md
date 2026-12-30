@@ -47,7 +47,7 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M5 — game code (SDK, compiler, hot reload) | done; manual browser check open |
 | M6 — export and deployment | released in v0.1.0; first deployment open |
 | M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done |
-| M8 — game features | in progress: Jolt physics released in v0.3.0 (module ABI 5, SDK 0.4.0); keyframe animation released in v0.4.0 (ABI 6, SDK 0.5.0); game UI basics and keyboard/mouse input done (SDK 0.6.0, ABI 7, unreleased); next: simple GPU particles; then 1.0.0 (a finished game can be made with it) |
+| M8 — game features | in progress: Jolt physics released in v0.3.0 (module ABI 5, SDK 0.4.0); keyframe animation released in v0.4.0 (ABI 6, SDK 0.5.0); game UI basics, scene physics settings and keyboard/mouse input released in v0.5.0 (ABI 7, SDK 0.6.0); next: simple GPU particles; then 1.0.0 (a finished game can be made with it) |
 | M9 | not started (Architecture 20) |
 | M10 — collection point (to be split later) | not started, discuss first: game UI touch and gamepad input; CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
@@ -218,3 +218,4 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
 | v0.2.2 | 2026-12-30 | curve and surface parametrization, engine version dialog on /projects, movable and resizable code editor window; SDK stays 0.3.0 |
 | v0.3.0 | 2026-12-30 | M8 part 1: Jolt physics (rigid bodies, colliders, Create > Physics, collider outlines); SDK 0.4.0 (module ABI 5) |
 | v0.4.0 | 2026-12-30 | M8 part 2: keyframe animation (`.vtanim` clips, Animator component, Animation panel); SDK 0.5.0 (module ABI 6) |
+| v0.5.0 | 2026-12-30 | M8 part 3: game UI basics (UI layer renders first), keyboard and mouse input (input map, Input panel), scene physics settings, editor fixes, every window in the Window menu; SDK 0.6.0 (module ABI 7) |
