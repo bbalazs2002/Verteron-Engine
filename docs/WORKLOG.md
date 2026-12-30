@@ -53,8 +53,6 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 ### Open items
 
 - [ ] 0.2.n: review the existing features end to end and fix what is found, before new work.
-- [ ] Release the parametrization, the engine version dialog on /projects and the movable code editor
-      window (next 0.2.n).
 - [ ] First deployment through the Installer; manual browser check of the export.
 - [ ] Manual browser checks (real browser with a GPU): local folder with a native IDE (File > Open local
       folder, two-way mirroring, `vt build` / CMake); Monaco; dropzone; ZIP export; hidden-tab autosave;
@@ -179,3 +177,4 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
 | v0.1.0 | 2026-12-29 | M6 export; SDK 0.2.0 |
 | v0.2.0 | 2026-12-29 | M7 curves and surfaces (G1–G5); SDK 0.3.0 |
 | v0.2.1 | 2026-12-30 | editor review fixes, full screen and maximize, hiding, icons, Verteron Display wordmark, `/browser-check`; SDK stays 0.3.0 |
+| v0.2.2 | 2026-12-30 | curve and surface parametrization, engine version dialog on /projects, movable and resizable code editor window; SDK stays 0.3.0 |

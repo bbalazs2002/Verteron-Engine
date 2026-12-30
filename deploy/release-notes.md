@@ -2,6 +2,21 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.2.2: parametrization, engine version dialog, movable code editor
+
+- Curve and surface parametrization: parameter spacing (uniform, chord length, centripetal with an
+  exponent, Foley–Nielson, arc length or manual intervals) for curves and for each surface direction,
+  and an optional parameter domain, set in the Details panel. Files gain the optional fields
+  `exponent`, `intervals` and `domain`; older files still load.
+- Projects page: *Change engine version* in each project's menu opens a dialog listing the engine
+  versions the server hosts. Compatible upgrades happen at once; a breaking upgrade asks first and
+  keeps the latest save as the system save; moving to an older engine is refused with an explanation
+  (API: `PUT /api/projects/:id/engine`).
+- The built-in code editor window moves by its title bar, resizes from every edge and corner and has a
+  full screen button (or double-click the title bar); its buttons are icons with tooltips.
+- The SDK stays [0.3.0](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.3.0).
+- No new settings, volumes or migrations: updating from 0.2.1 needs no input.
+
 ## New in 0.2.1: editor review fixes
 
 - Demo mode shows the project features, disabled and with an explanation: the File menu's project
