@@ -290,7 +290,21 @@ void EditorTheme::DrawWordmark(ImDrawList* draw, ImVec2 origin, f32 height, ImU3
             points[i] = ImVec2(origin.x + p[0] * height, origin.y + p[1] * height);
         }
         if (shape.fill) {
-            draw->AddConcavePolyFilled(points, count, color);
+            // Own triangulation (ImGui's concave fill gives up on the N's long curved edge), without
+            // anti-aliasing inside, then a thin anti-aliased outline for smooth edges.
+            const int indices = shape.triangleCount * 3;
+            draw->PrimReserve(indices, count);
+            const ImVec2 uv = draw->_Data->TexUvWhitePixel;
+            const auto base = static_cast<ImDrawIdx>(draw->_VtxCurrentIdx);
+            for (int i = 0; i < count; ++i) {
+                draw->PrimWriteVtx(points[i], uv, color);
+            }
+            for (int t = 0; t < shape.triangleCount; ++t) {
+                for (const u8 index : wordmark::kTriangles[shape.triangles + t]) {
+                    draw->PrimWriteIdx(static_cast<ImDrawIdx>(base + index));
+                }
+            }
+            draw->AddPolyline(points, count, color, 1.0f, ImDrawFlags_Closed);
         } else {
             draw->AddPolyline(points, count, color, wordmark::kStroke * height,
                               ImDrawFlags_JoinMiter | (shape.closed ? ImDrawFlags_Closed : ImDrawFlags_None)); // the logo: miter, butt

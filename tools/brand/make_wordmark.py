@@ -117,6 +117,42 @@ def subpaths(d):
     return result
 
 
+def triangulate(points):
+    """Ear clipping of a simple polygon (either winding): triangles as index triples. Strict tests, so
+    nearly collinear vertices on a curved edge do not block every ear."""
+    area = sum(points[i][0] * points[(i + 1) % len(points)][1] - points[(i + 1) % len(points)][0] * points[i][1]
+               for i in range(len(points)))
+    sign = 1.0 if area > 0 else -1.0
+    left = list(range(len(points)))
+    triangles = []
+
+    def cross(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    def inside(p, a, b, c):
+        return sign * cross(a, b, p) > 1e-9 and sign * cross(b, c, p) > 1e-9 and sign * cross(c, a, p) > 1e-9
+
+    while len(left) > 3:
+        for k in range(len(left)):
+            i0, i1, i2 = left[k - 1], left[k], left[(k + 1) % len(left)]
+            a, b, c = points[i0], points[i1], points[i2]
+            turn = sign * cross(a, b, c)
+            if turn < -1e-9:
+                continue  # reflex
+            if abs(turn) <= 1e-9:
+                left.pop(k)  # collinear: no triangle, drop the vertex
+                break
+            if any(inside(points[j], a, b, c) for j in left if j not in (i0, i1, i2)):
+                continue
+            triangles.append((i0, i1, i2))
+            left.pop(k)
+            break
+        else:
+            raise SystemExit("triangulation failed")
+    triangles.append(tuple(left))
+    return triangles
+
+
 def main():
     svg = open(SOURCE, encoding="utf-8").read()
     group = re.search(r'<g fill="none" stroke="#f1f5f9" stroke-width="([\d.]+)"[^>]*>(.*?)</g>', svg, re.S)
@@ -148,10 +184,12 @@ def main():
         "namespace vt::editor::wordmark {",
         "",
         "struct Shape {",
-        "    bool fill;   // a filled polygon (may be concave); otherwise a stroked polyline",
-        "    bool closed; // the polyline closes",
-        "    u16 first;   // index of the first point in kPoints",
+        "    bool fill;      // a filled polygon (its outline, and triangles in kTriangles); otherwise a polyline",
+        "    bool closed;    // the polyline closes",
+        "    u16 first;      // index of the first point in kPoints",
         "    u16 count;",
+        "    u16 triangles;  // fills: index of the first triangle in kTriangles (indices relative to `first`)",
+        "    u16 triangleCount;",
         "};",
         "",
         f"inline constexpr f32 kWidth = {((right - left) / height):.5f}f;  // width / height",
@@ -160,12 +198,18 @@ def main():
         "inline constexpr f32 kPoints[][2] = {",
     ]
     table = []
+    triangles = []
     first = 0
     for fill, closed, points in shapes:
         row = ", ".join(f"{{{(px - left) / height:.4f}f, {(py - top) / height:.4f}f}}" for px, py in points)
         lines.append(f"    {row},")
-        table.append(f"    {{{'true' if fill else 'false'}, {'true' if closed else 'false'}, {first}, {len(points)}}},")
+        tris = triangulate(points) if fill else []
+        table.append(f"    {{{'true' if fill else 'false'}, {'true' if closed else 'false'}, {first}, {len(points)}, "
+                     f"{len(triangles)}, {len(tris)}}},")
+        triangles.extend(tris)
         first += len(points)
+    lines += ["};", "", "inline constexpr u8 kTriangles[][3] = {"]
+    lines += [f"    {{{a}, {b}, {c}}}," for a, b, c in triangles]
     lines += ["};", "", "inline constexpr Shape kShapes[] = {"] + table + ["};", "", "} // namespace vt::editor::wordmark", ""]
     open(TARGET, "w", encoding="utf-8").write("\n".join(lines))
     print(f"{len(shapes)} shapes, {first} points, width {(right - left) / height:.3f}")
