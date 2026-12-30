@@ -24,6 +24,7 @@
 #include "panels/CodeEditorPanel.h"
 #include "panels/FileManagerView.h"
 #include "platform/PlatformServices.h"
+#include "physics/PhysicsComponents.h"
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
 #include "scene/SceneComponents.h"
@@ -155,6 +156,21 @@ TEST_F(EditorFixture, CreateDeleteAndDuplicate) {
     context.UndoLast();
     EXPECT_TRUE(world.IsAlive(orbit));
     EXPECT_EQ(ParentOf(world, Find("Planet 2")), orbit);
+}
+
+TEST_F(EditorFixture, PhysicsPresetsMakeCollidersAndBodies) {
+    catalog.AddPrototype({"Cube", 3, 1});
+    const Entity ground = context.CreatePhysicsObject(PhysicsPreset::Ground, kNullEntity);
+    ASSERT_NE(world.GetConst<Collider>(ground), nullptr);
+    EXPECT_EQ(world.GetConst<RigidBody>(ground), nullptr); // static
+    EXPECT_EQ(world.GetConst<MeshRenderer>(ground)->mesh, 3u);
+    EXPECT_GT(world.GetConst<LocalTransform>(ground)->scale.x, 1.0f);
+    const Entity ball = context.CreatePhysicsObject(PhysicsPreset::Ball, kNullEntity);
+    EXPECT_EQ(world.GetConst<Collider>(ball)->shape, static_cast<u32>(ColliderShape::Sphere));
+    EXPECT_EQ(world.GetConst<RigidBody>(ball)->motion, static_cast<u32>(BodyMotion::Dynamic));
+    EXPECT_EQ(world.GetConst<MeshRenderer>(ball), nullptr); // no Sphere prototype in this catalog
+    context.UndoLast();
+    EXPECT_FALSE(world.IsAlive(ball));
 }
 
 TEST_F(EditorFixture, ReparentKeepsWorldTransformAndRejectsCycles) {

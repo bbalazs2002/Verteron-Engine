@@ -324,6 +324,12 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
             VT_LOG_ERROR("game: {}", error); // the game's systems stop; the scene keeps rendering
         }
     }
+    if (m_frameIndex > 0 || m_manifest) {
+        if (!m_physics) {
+            m_physics = std::make_unique<PhysicsScene>();
+        }
+        m_physics->Update(*m_world, delta); // after the game code: it sees this frame's moves and forces
+    }
     RenderFrame(frame, delta);
     return true;
 }

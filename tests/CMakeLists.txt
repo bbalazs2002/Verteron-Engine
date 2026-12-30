@@ -36,8 +36,9 @@ add_executable(tests_core
     module/ModuleLoaderTests.cpp
     script/ScriptHostTests.cpp
     script/GameCodeTests.cpp
+    physics/PhysicsSceneTests.cpp
 )
-target_link_libraries(tests_core PRIVATE vt::core vt::module vt::script vt_stb GTest::gtest_main)
+target_link_libraries(tests_core PRIVATE vt::core vt::module vt::script vt::physics vt_stb GTest::gtest_main)
 vt_target_warnings(tests_core)
 
 if(EMSCRIPTEN)

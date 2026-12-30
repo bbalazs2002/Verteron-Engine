@@ -9,6 +9,7 @@
 
 #include "core/EditorTheme.h"
 #include "core/IconsVerteron.h"
+#include "physics/PhysicsComponents.h"
 #include "scene/SceneComponents.h"
 
 namespace vt::editor {
@@ -101,6 +102,7 @@ void ViewportPanel::OnGui(EditorContext& context) {
         HandleCamera(context, hovered); // the game camera is the game's to move
     }
     if (context.ShowLightIcons()) {
+        DrawColliders(context);
         DrawSceneIcons(context);
     }
     DrawControlPoints(context);
@@ -523,6 +525,105 @@ bool ViewportPanel::DrawPointGizmo(EditorContext& context) {
     }
     m_pointGizmoWasUsing = using_;
     return true;
+}
+
+void ViewportPanel::DrawColliders(EditorContext& context) {
+    World& world = context.GetWorld();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->PushClipRect(m_origin, ImVec2(m_origin.x + m_size.x, m_origin.y + m_size.y), true);
+    const f32 s = EditorTheme::Scale();
+    world.Select<const Collider>().EachWithEntity([&](Entity e, const Collider& collider) {
+        if (HiddenNow(context, e)) {
+            return;
+        }
+        const glm::mat4 matrix = WorldMatrix(world, e);
+        // The shape in world space as the physics scene builds it: the node's rotation and position, the
+        // absolute world scale applied to the shape's dimensions.
+        const glm::vec3 axisX(matrix[0]);
+        const glm::vec3 axisY(matrix[1]);
+        const glm::vec3 axisZ(matrix[2]);
+        const glm::vec3 scale(glm::length(axisX), glm::length(axisY), glm::length(axisZ));
+        if (scale.x <= 0.0f || scale.y <= 0.0f || scale.z <= 0.0f) {
+            return;
+        }
+        const glm::vec3 ux = axisX / scale.x;
+        const glm::vec3 uy = axisY / scale.y;
+        const glm::vec3 uz = axisZ / scale.z;
+        const glm::vec3 centre = glm::vec3(matrix * glm::vec4(collider.offset, 1.0f));
+        const bool selected = context.GetSelection().Contains(e);
+        const ImU32 color = selected ? Palette::Rgb(0x34d399, 255) : Palette::Rgb(0x34d399, collider.trigger ? 70 : 110);
+        const f32 width = (selected ? 1.5f : 1.0f) * s;
+        auto line = [&](const glm::vec3& a, const glm::vec3& b) {
+            const std::optional<ImVec2> pa = Project(a);
+            const std::optional<ImVec2> pb = Project(b);
+            if (pa && pb) {
+                draw->AddLine(*pa, *pb, color, width);
+            }
+        };
+        auto circle = [&](const glm::vec3& c, const glm::vec3& u, const glm::vec3& v, f32 r) {
+            constexpr int kSegments = 32;
+            glm::vec3 previous = c + u * r;
+            for (int i = 1; i <= kSegments; ++i) {
+                const f32 a = 6.2831853f * static_cast<f32>(i) / kSegments;
+                const glm::vec3 next = c + (u * std::cos(a) + v * std::sin(a)) * r;
+                line(previous, next);
+                previous = next;
+            }
+        };
+        switch (static_cast<ColliderShape>(collider.shape)) {
+        case ColliderShape::Box: {
+            const glm::vec3 half = 0.5f * collider.size * scale;
+            glm::vec3 corners[8];
+            for (int i = 0; i < 8; ++i) {
+                corners[i] = centre + ux * ((i & 1) ? half.x : -half.x) + uy * ((i & 2) ? half.y : -half.y) +
+                             uz * ((i & 4) ? half.z : -half.z);
+            }
+            for (int i = 0; i < 8; ++i) {
+                for (const int bit : {1, 2, 4}) {
+                    if ((i & bit) == 0) {
+                        line(corners[i], corners[i | bit]);
+                    }
+                }
+            }
+            break;
+        }
+        case ColliderShape::Sphere: {
+            const f32 r = collider.radius * std::max({scale.x, scale.y, scale.z});
+            circle(centre, ux, uy, r);
+            circle(centre, uy, uz, r);
+            circle(centre, uz, ux, r);
+            break;
+        }
+        case ColliderShape::Capsule: {
+            const f32 r = collider.radius * std::max(scale.x, scale.z);
+            const f32 h = 0.5f * collider.height * scale.y;
+            const glm::vec3 top = centre + uy * h;
+            const glm::vec3 bottom = centre - uy * h;
+            circle(top, ux, uz, r);
+            circle(bottom, ux, uz, r);
+            for (const glm::vec3& side : {ux, -ux, uz, -uz}) {
+                line(top + side * r, bottom + side * r);
+            }
+            // The caps: half circles over the ends.
+            for (const glm::vec3& across : {ux, uz}) {
+                constexpr int kSegments = 16;
+                for (int end = 0; end < 2; ++end) {
+                    const glm::vec3 c = end == 0 ? top : bottom;
+                    const glm::vec3 out = end == 0 ? uy : -uy;
+                    glm::vec3 previous = c + across * r;
+                    for (int i = 1; i <= kSegments; ++i) {
+                        const f32 a = 3.14159265f * static_cast<f32>(i) / kSegments;
+                        const glm::vec3 next = c + (across * std::cos(a) + out * std::sin(a)) * r;
+                        line(previous, next);
+                        previous = next;
+                    }
+                }
+            }
+            break;
+        }
+        }
+    });
+    draw->PopClipRect();
 }
 
 void ViewportPanel::DrawSceneIcons(EditorContext& context) {

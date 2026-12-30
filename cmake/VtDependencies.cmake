@@ -43,6 +43,34 @@ endif()
 add_library(vt_stb INTERFACE)
 target_include_directories(vt_stb SYSTEM INTERFACE "${stb_SOURCE_DIR}")
 
+# Jolt Physics: rigid bodies (Architecture 6.4). Only the library: no samples, tests, GPU compute backends,
+# debug renderer or profiler; portable instruction sets (SSE4.2 natively, plain WASM on the web); its own
+# warnings do not fail our build.
+set(JOLT_OPTIONS
+    USE_ASSERTS=OFF DOUBLE_PRECISION=OFF GENERATE_DEBUG_SYMBOLS=OFF OVERRIDE_CXX_FLAGS=OFF
+    CROSS_PLATFORM_DETERMINISTIC=OFF INTERPROCEDURAL_OPTIMIZATION=OFF FLOATING_POINT_EXCEPTIONS_ENABLED=OFF
+    USE_AVX=OFF USE_AVX2=OFF USE_AVX512=OFF USE_LZCNT=OFF USE_TZCNT=OFF USE_F16C=OFF USE_FMADD=OFF
+    USE_WASM_SIMD=OFF ENABLE_ALL_WARNINGS=OFF DEBUG_RENDERER_IN_DEBUG_AND_RELEASE=OFF
+    PROFILER_IN_DEBUG_AND_RELEASE=OFF ENABLE_OBJECT_STREAM=OFF ENABLE_INSTALL=OFF JPH_USE_DX12=OFF
+    JPH_USE_VK=OFF JPH_USE_MTL=OFF JPH_USE_CPU_COMPUTE=OFF CPP_RTTI_ENABLED=OFF CPP_EXCEPTIONS_ENABLED=OFF)
+foreach(option IN LISTS JOLT_OPTIONS)
+    string(REPLACE "=" ";" pair "${option}")
+    list(GET pair 0 name)
+    list(GET pair 1 value)
+    set(${name} ${value} CACHE BOOL "" FORCE)
+endforeach()
+FetchContent_Declare(JoltPhysics
+    GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git
+    GIT_TAG v5.7.0
+    GIT_SHALLOW ON
+    SOURCE_SUBDIR Build)
+FetchContent_MakeAvailable(JoltPhysics)
+if(TARGET Jolt)
+    # Jolt's headers are third-party: SYSTEM keeps their warnings out of our targets.
+    get_target_property(VT_JOLT_INCLUDES Jolt INTERFACE_INCLUDE_DIRECTORIES)
+    set_target_properties(Jolt PROPERTIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${VT_JOLT_INCLUDES}")
+endif()
+
 # Dear ImGui (docking branch) and ImGuizmo: the editor UI (Architecture 12). Built only with the editor.
 if(VT_BUILD_EDITOR)
     FetchContent_Declare(imgui

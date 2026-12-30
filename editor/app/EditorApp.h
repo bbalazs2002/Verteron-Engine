@@ -9,6 +9,7 @@
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "physics/PhysicsScene.h"
 #include "project/ProjectAssets.h"
 #include "project/ProjectGeometry.h"
 #include "scene/CurveDraws.h"
@@ -102,6 +103,7 @@ private:
     AssetCatalog m_catalog;
     GeometryLibrary m_geometry; // curves and surfaces (demo and project)
     std::unique_ptr<SweepSync> m_sweeps;
+    std::unique_ptr<PhysicsScene> m_physics; // exists while playing (made on the first Play frame)
     u64 m_geometryRevision = ~0ull;
     std::vector<CurveDraw> m_curveDraws;
     DemoScene m_demo;

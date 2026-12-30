@@ -12,7 +12,7 @@ endif()
 
 # The player: exported games (game.pak) and the engine demo (PlayerApp.h).
 add_executable(verteron_runtime main.cpp PlayerApp.cpp)
-target_link_libraries(verteron_runtime PRIVATE vt_core vt_platform vt_gpu vt_project vt_script vt_demo)
+target_link_libraries(verteron_runtime PRIVATE vt_core vt_platform vt_gpu vt_project vt_script vt_demo vt_physics)
 target_include_directories(verteron_runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 vt_target_warnings(verteron_runtime)
 
@@ -27,6 +27,7 @@ if(EMSCRIPTEN)
         -Wno-pthreads-mem-growth
         -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency
         -sEXIT_RUNTIME=0
+        -sSTACK_SIZE=1MB # Jolt needs more than the 64 KB default
         # The shell writes the downloaded game package to /game.pak before main().
         "-sEXPORTED_RUNTIME_METHODS=FS,addRunDependency,removeRunDependency"
         $<$<CONFIG:Debug>:-sASSERTIONS=2>

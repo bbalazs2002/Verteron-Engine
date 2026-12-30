@@ -349,10 +349,23 @@ tesszelációs eljárások fölött.
 
 ### 6.4 Fizika
 
-**Állapot:** tervben (M8–M9). Stabil, aszinkron `IPhysicsWorld` homlokzat (`RaycastAsync`, kontaktesemények
-a következő képkockában). Merevtestek: **Jolt** (CPU, többszálú; tudatos kivétel a GPU-first alól, mert kevés,
-elágazó logikájú testre a CPU hatékonyabb). Kiegészítő GPU-modulok `IGpuSimulation` mögött: részecskék, ruha,
-puha testek, tömeges szimulációk (XPBD vagy AVBD), kétirányú csatolással a Jolthoz.
+**Állapot:** merevtestek folyamatban (M8 első része); a GPU-modulok az M9-ben. Merevtestek: **Jolt** v5.7.0
+(CPU; tudatos kivétel a GPU-first alól, mert kevés, elágazó logikájú testre a CPU hatékonyabb).
+- `vt_physics`: `PhysicsScene` az `IPhysicsWorld` homlokzat mögött (a Jolt típusai nem látszanak ki); a
+  komponensek (`RigidBody`: statikus / kinematikus / dinamikus, tömeg, súrlódás, rugalmasság, csillapítás,
+  gravitációs szorzó, folytonos ütközésvizsgálat, alvás; `Collider`: doboz, gömb, kapszula, eltolás, trigger) a
+  `vt_core`-ban, így a szerkesztő Jolt nélkül is ismeri őket.
+- Életciklus: a játék indulásakor jön létre (szerkesztő: Play, lejátszó: indulás), Stopkor megszűnik. Minden
+  frissítés: szinkron az ECS-sel (új, törölt, módosult beállítású vagy átméretezett test újraépül; kívülről
+  mozgatott csomópont teleportálja a testét; a kinematikus test a csomópontját követi), fix 60 Hz-es lépés
+  (legfeljebb 4 lépés frissítésenként), majd a mozgó dinamikus testek pózának visszaírása a `LocalTransform`-ba
+  (szülő alatt is). A test a világskálát létrehozáskor veszi át.
+- Lekérdezések: `Raycast` (a triggereket átlépi; szinkron, a CPU-s Joltnál nincs szükség aszinkronra),
+  kontaktesemények (kezdet, vég) az utolsó frissítésből, erő, forgatónyomaték, impulzus, sebesség, gravitáció.
+- A Jolt egyszálú job systemje a hívó szálon fut; a többszálú illesztés a motor job systeméhez később.
+- Szerkesztő: *Create > Physics* (Ground, Box, Ball), az ütközőformák körvonala a viewportban.
+- Kiegészítő GPU-modulok `IGpuSimulation` mögött (M9): részecskék, ruha, puha testek, tömeges szimulációk
+  (XPBD vagy AVBD), kétirányú csatolással a Jolthoz.
 
 ### 6.5 Egyéb GPU-rendszerek
 
@@ -974,10 +987,12 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M4 — Perzisztencia | szerver, hitelesítés, mentések, feltöltés, munkamappa, Monaco | kész (kézi böngészős ellenőrzés hátra) |
 | M5 — Játékkód | SDK, fordító, modulbetöltő, hot reload | kész (kézi ellenőrzés hátra) |
 | M6 — Export és telepítés | lejátszó, export, release-folyamat | kiadva (v0.1.0); első telepítés hátra |
-| M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész (kézi böngészős ellenőrzés hátra) |
-| M8 — Játékfunkciók | játék UI, fizika (Jolt), animáció, részecskék | tervben |
+| M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész |
+| M8 — Játékfunkciók | ebben a sorrendben: fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, egyszerű GPU-részecskék; utána az 1.0.0 kiadás | folyamatban (fizika) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
 | M10 — Objektumreprezentációk és -szerkesztés | CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
+
+Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M9 és az M10 az 1.0 után jön.
 
 ---
 

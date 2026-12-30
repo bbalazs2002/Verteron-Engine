@@ -14,6 +14,17 @@ enum class EditorMode : u8 { Edit, Play, Paused };
 enum class GizmoTool : u8 { Select, Move, Rotate, Scale };
 enum class GizmoSpace : u8 { World, Local };
 
+// Create > Physics: a static ground slab, a dynamic box, a dynamic ball.
+enum class PhysicsPreset : u8 { Ground, Box, Ball };
+inline const char* PhysicsPresetName(PhysicsPreset preset) {
+    switch (preset) {
+    case PhysicsPreset::Ground: return "Ground";
+    case PhysicsPreset::Box: return "Box";
+    case PhysicsPreset::Ball: return "Ball";
+    }
+    return "Physics object";
+}
+
 // The viewport's view modes in menu order; `group` starts a new separated group in menus.
 struct ViewModeEntry {
     RenderDebugMode mode;

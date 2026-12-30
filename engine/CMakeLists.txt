@@ -52,6 +52,7 @@ add_library(vt_core STATIC
     scene/PathFollowing.cpp
     scene/SweepSync.cpp
     scene/SceneComponents.cpp
+    physics/PhysicsComponents.cpp
     ecs/EntitySnapshot.cpp
 )
 add_library(vt::core ALIAS vt_core)
@@ -111,6 +112,12 @@ if(VT_GPU_ENABLED)
     target_link_libraries(vt_project PUBLIC vt_gpu vt_core)
     vt_target_warnings(vt_project)
 endif()
+
+# vt_physics: rigid bodies with Jolt (Architecture 6.4) behind IPhysicsWorld; the components live in vt_core.
+add_library(vt_physics STATIC physics/PhysicsScene.cpp)
+add_library(vt::physics ALIAS vt_physics)
+target_link_libraries(vt_physics PUBLIC vt_core PRIVATE Jolt)
+vt_target_warnings(vt_physics)
 
 # vt_module: loader for relocatable user modules (own heap per module, full unload).
 add_library(vt_module STATIC

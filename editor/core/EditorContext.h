@@ -71,6 +71,9 @@ public:
                                glm::vec3 position = glm::vec3(0.0f));
     Entity CreateLight(LightType type, Entity parent, glm::vec3 position = glm::vec3(0.0f));
     Entity InstantiateModel(const AssetCatalog::Model& model, Entity parent, glm::vec3 position = glm::vec3(0.0f));
+    // A shape with a Collider (and a dynamic RigidBody, except the ground) using the Cube / Sphere
+    // prototype's mesh when the catalog has one.
+    Entity CreatePhysicsObject(PhysicsPreset preset, Entity parent, glm::vec3 position = glm::vec3(0.0f));
     // A new curve or surface asset (GeometryEditor) and an entity that shows it; null if no geometry editor
     // is set or the asset could not be made.
     Entity CreateCurve(CurvePreset preset, Entity parent, glm::vec3 position = glm::vec3(0.0f));

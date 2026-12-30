@@ -32,6 +32,8 @@ private:
     void HandleSelection(EditorContext& context, bool hovered);
     void DrawGizmo(EditorContext& context);
     void DrawSceneIcons(EditorContext& context);
+    // Collider outlines (Collider components): faint for all, bright for the selection.
+    void DrawColliders(EditorContext& context);
     // Control polygon and point handles of the primary selection's curve or surface (fills m_handles).
     void DrawControlPoints(EditorContext& context);
     // Moves the selected control points with the gizmo; returns true if it handled the gizmo this frame.

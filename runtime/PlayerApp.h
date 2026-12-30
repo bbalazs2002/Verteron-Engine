@@ -19,6 +19,7 @@
 
 #include "core/jobs/JobSystem.h"
 #include "demo/DemoScene.h"
+#include "physics/PhysicsScene.h"
 #include "ecs/ComponentRegistry.h"
 #include "ecs/World.h"
 #include "gpu/GpuContext.h"
@@ -83,6 +84,7 @@ private:
     std::unique_ptr<ProjectGeometry> m_projectGeometry;
     GeometryLibrary m_geometry;
     std::unique_ptr<SweepSync> m_sweeps;
+    std::unique_ptr<PhysicsScene> m_physics;
     std::vector<CurveDraw> m_curveDraws;
     AssetCatalog m_catalog;
     DemoScene m_demo;

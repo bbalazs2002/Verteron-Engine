@@ -642,6 +642,14 @@ void EditorShell::DrawMenus() {
                 ImGui::EndMenu();
             }
         }
+        if (ImGui::BeginMenu("Physics")) {
+            for (const PhysicsPreset preset : {PhysicsPreset::Ground, PhysicsPreset::Box, PhysicsPreset::Ball}) {
+                if (ImGui::MenuItem(PhysicsPresetName(preset))) {
+                    c.CreatePhysicsObject(preset, parent, at);
+                }
+            }
+            ImGui::EndMenu();
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Point light")) {
             c.CreateLight(LightType::Point, parent, at);

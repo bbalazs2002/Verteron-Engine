@@ -22,7 +22,7 @@ target_include_directories(vt_editor_core PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/ge
 
 if(EMSCRIPTEN)
     add_executable(verteron_editor app/main.cpp app/EditorApp.cpp app/ViewportRenderer.cpp app/WebProjectHost.cpp)
-    target_link_libraries(verteron_editor PRIVATE vt_editor_core vt_gpu vt_project vt_demo)
+    target_link_libraries(verteron_editor PRIVATE vt_editor_core vt_gpu vt_project vt_demo vt_physics)
     vt_target_warnings(verteron_editor)
     set_target_properties(verteron_editor PROPERTIES OUTPUT_NAME "index" SUFFIX ".html"
                           RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/editor")
@@ -33,6 +33,7 @@ if(EMSCRIPTEN)
         -Wno-pthreads-mem-growth
         -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency
         -sEXIT_RUNTIME=0
+        -sSTACK_SIZE=1MB # Jolt needs more than the 64 KB default
         # The project bridge (server/client/editor) fills /project before main() and reads it on save.
         "-sEXPORTED_RUNTIME_METHODS=FS,addRunDependency,removeRunDependency"
         # Fonts and the brand mark under /editor (the demo assets come with vt_demo under /assets).

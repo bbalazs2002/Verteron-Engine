@@ -8,6 +8,7 @@
 #include "core/DemoProject.h"
 #include "core/Log.h"
 #include "geometry/curves/Nurbs.h"
+#include "physics/PhysicsComponents.h"
 #include "scene/ModelInstance.h"
 #include "scene/SceneComponents.h"
 
@@ -172,6 +173,37 @@ Entity EditorContext::CreateFromPrototype(const AssetCatalog::Prototype& prototy
         [prototype](World& world, Entity e) {
             world.Add(e, Name{prototype.name});
             world.Add(e, MeshRenderer{prototype.mesh, prototype.material, true});
+        },
+        parent, position);
+}
+
+Entity EditorContext::CreatePhysicsObject(PhysicsPreset preset, Entity parent, glm::vec3 position) {
+    const char* const prototypeName = preset == PhysicsPreset::Ball ? "Sphere" : "Cube";
+    std::optional<AssetCatalog::Prototype> prototype;
+    for (const AssetCatalog::Prototype& p : m_catalog.Prototypes()) {
+        if (p.name == prototypeName) {
+            prototype = p;
+        }
+    }
+    const std::string name = PhysicsPresetName(preset);
+    return CreateWith(
+        "Create " + name,
+        [preset, prototype, name](World& world, Entity e) {
+            world.Add(e, Name{name});
+            if (prototype) {
+                world.Add(e, MeshRenderer{prototype->mesh, prototype->material, true});
+            }
+            Collider collider;
+            if (preset == PhysicsPreset::Ball) {
+                collider.shape = static_cast<u32>(ColliderShape::Sphere);
+                collider.radius = 0.5f; // the Sphere prototype's radius
+            }
+            world.Add(e, collider);
+            if (preset == PhysicsPreset::Ground) {
+                world.Get<LocalTransform>(e)->scale = glm::vec3(20.0f, 0.5f, 20.0f); // static: no RigidBody
+            } else {
+                world.Add(e, RigidBody{});
+            }
         },
         parent, position);
 }
