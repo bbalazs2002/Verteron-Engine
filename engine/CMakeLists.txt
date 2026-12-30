@@ -53,6 +53,12 @@ add_library(vt_core STATIC
     scene/SweepSync.cpp
     scene/SceneComponents.cpp
     physics/PhysicsComponents.cpp
+    animation/AnimationClip.cpp
+    animation/AnimationFile.cpp
+    animation/AnimationLibrary.cpp
+    animation/AnimationComponents.cpp
+    animation/Animator.cpp
+    project/ProjectAnimations.cpp
     ecs/EntitySnapshot.cpp
 )
 add_library(vt::core ALIAS vt_core)

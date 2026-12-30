@@ -1,6 +1,6 @@
 #pragma once
 
-// Names of the assets components refer to (mesh primitives, materials, curves) and the models that can be
+// Names of the assets components refer to (mesh primitives, materials, curves, animation clips) and the models that can be
 // instantiated.
 // The editor's inspector shows pickers from it and the Content Browser lists it; the owner of the GPU
 // data (the application) fills it in and releases the models.
@@ -62,6 +62,13 @@ public:
     const std::vector<Entry>& Curves() const { return m_curves; }
     void RemoveCurveName(u32 curve) { std::erase_if(m_curves, [&](const Entry& e) { return e.id == curve; }); }
 
+    // Animation clips (AnimationLibrary ids, 0 = none), e.g. "assets/animations/Door.vtanim".
+    void SetAnimationName(u32 clip, std::string name) { Set(m_animations, clip, std::move(name)); }
+    std::string_view AnimationName(u32 clip) const { return Find(m_animations, clip); }
+    std::optional<u32> FindAnimation(std::string_view name) const { return FindByName(m_animations, name); }
+    const std::vector<Entry>& Animations() const { return m_animations; }
+    void RemoveAnimationName(u32 clip) { std::erase_if(m_animations, [&](const Entry& e) { return e.id == clip; }); }
+
     // The entries of any kind (the inspector's asset pickers).
     const std::vector<Entry>& Entries(AssetKind kind) const {
         static const std::vector<Entry> none;
@@ -69,6 +76,7 @@ public:
         case AssetKind::Mesh: return m_meshes;
         case AssetKind::Material: return m_materials;
         case AssetKind::Curve: return m_curves;
+        case AssetKind::Animation: return m_animations;
         case AssetKind::None: break;
         }
         return none;
@@ -83,6 +91,7 @@ public:
         m_meshes.clear();
         m_materials.clear();
         m_curves.clear();
+        m_animations.clear();
         m_models.clear();
         m_prototypes.clear();
     }
@@ -117,6 +126,7 @@ private:
     std::vector<Entry> m_meshes;
     std::vector<Entry> m_materials;
     std::vector<Entry> m_curves;
+    std::vector<Entry> m_animations;
     std::vector<Model> m_models;
     std::vector<Prototype> m_prototypes;
 };

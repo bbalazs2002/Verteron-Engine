@@ -1,5 +1,6 @@
 #include "scene/SceneComponents.h"
 
+#include "animation/AnimationComponents.h"
 #include "ecs/ComponentRegistry.h"
 #include "physics/PhysicsComponents.h"
 
@@ -18,6 +19,7 @@ void RegisterSceneComponents(ComponentRegistry& registry) {
     registry.Register<PathFollower>();
     registry.Register<Visibility>();
     RegisterPhysicsComponents(registry);
+    RegisterAnimationComponents(registry);
 }
 
 } // namespace vt

@@ -55,6 +55,8 @@ ScriptHost::ScriptHost(World& world, JobSystem* jobs) : m_world(world), m_jobs(j
     m_host.bodyVelocity = &BodyVelocity;
     m_host.physicsContacts = &PhysicsContacts;
     m_host.physicsGravity = &PhysicsGravity;
+    m_host.animationFind = &AnimationFind;
+    m_host.animationDuration = &AnimationDuration;
 }
 
 ScriptHost::~ScriptHost() {
@@ -603,6 +605,26 @@ void ScriptHost::PhysicsGravity(void* context, const f32* value, f32* out) {
     if (out != nullptr) {
         WriteVec3(out, self.m_physics->Gravity());
     }
+}
+
+// ---- ABI 6: animation clips (read-only; the library does not change while game code runs) ----
+
+u32 ScriptHost::AnimationFind(void* context, const char* name) {
+    const AnimationLibrary* animations = Self(context).m_animations;
+    if (animations == nullptr || name == nullptr) {
+        return 0;
+    }
+    char buffer[512]; // no std::string: see CurveFind
+    const usize length = ::strnlen(name, sizeof(buffer) - 1);
+    std::memcpy(buffer, name, length);
+    buffer[length] = '\0';
+    return animations->Find(std::string_view(buffer, length)).value_or(0);
+}
+
+f32 ScriptHost::AnimationDuration(void* context, u32 clip) {
+    const AnimationLibrary* animations = Self(context).m_animations;
+    const AnimationAsset* asset = animations != nullptr ? animations->Get(clip) : nullptr;
+    return asset != nullptr ? asset->clip.duration : 0.0f;
 }
 
 } // namespace vt

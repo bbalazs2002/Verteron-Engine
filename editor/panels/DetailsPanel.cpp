@@ -266,7 +266,7 @@ bool DetailsPanel::DrawField(EditorContext& context, const FieldInfo& field, u8*
             const AssetCatalog& catalog = context.Catalog();
             const auto& entries = catalog.Entries(a.asset);
             const std::string_view currentName = catalog.AssetName(a.asset, static_cast<u32>(value));
-            const bool optional = a.asset == AssetKind::Curve; // curve id 0 means "none"
+            const bool optional = a.asset == AssetKind::Curve || a.asset == AssetKind::Animation; // id 0 means "none"
             const std::string preview = currentName.empty() ? (optional && value == 0 ? std::string("(none)") : "#" + std::to_string(value))
                                                             : std::string(currentName);
             if (ImGui::BeginCombo("##v", preview.c_str())) {

@@ -47,7 +47,7 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M5 — game code (SDK, compiler, hot reload) | done; manual browser check open |
 | M6 — export and deployment | released in v0.1.0; first deployment open |
 | M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done |
-| M8 — game features | in progress: Jolt physics released in v0.3.0 (rigid bodies, colliders, Play mode, Create > Physics, collider outlines; module ABI 5, SDK 0.4.0); next: keyframe animation, game UI basics, simple GPU particles; then 1.0.0 |
+| M8 — game features | in progress: Jolt physics released in v0.3.0 (module ABI 5, SDK 0.4.0); keyframe animation done (`.vtanim`, Animator, Animation panel; ABI 6, SDK 0.5.0 unreleased); next: game UI basics, simple GPU particles; then 1.0.0 |
 | M9 | not started (Architecture 20) |
 | M10 — object representations and editing | not started, discuss first: CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
@@ -136,10 +136,14 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   file fields `exponent`, `intervals`, `domain`.
 
 
-**M8 — game features (Architecture 6.4, 20).**
+**M8 — game features (Architecture 5.8, 6.4, 20).**
 - Physics: Jolt v5.7.0 in `vt_physics` (`PhysicsScene` behind `IPhysicsWorld`); `RigidBody` and `Collider`
   in `vt_core`; ECS sync, fixed 60 Hz steps, write-back under parents, raycast, contacts, forces; editor Play
   mode, *Create > Physics*, collider outlines; module ABI 5 / SDK 0.4.0 physics calls.
+- Animation: `engine/animation` (clips of reflected-field tracks, step / linear / smooth, quaternions on the
+  short arc; `.vtanim` via `ProjectAnimations`; `Animator` component and system after the game code, before
+  physics); editor *Animation* panel (Animate, preview time, Key transform / Key field, track timeline,
+  undoable clip edits); ABI 6 / SDK 0.5.0 `vt::Animator`, `vt::FindAnimation`, `vt::AnimationDuration`.
 
 ## Findings worth remembering
 

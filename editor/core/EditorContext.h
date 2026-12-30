@@ -16,6 +16,7 @@
 #include "core/EditorEvents.h"
 #include "core/EditorTypes.h"
 #include "core/EntityCommands.h"
+#include "core/AnimationEditor.h"
 #include "core/GeometryEditor.h"
 #include "core/InterfaceScale.h"
 #include "core/ProjectFiles.h"
@@ -85,6 +86,9 @@ public:
     // Curves and surfaces (null in tests that do not need them).
     void SetGeometry(GeometryEditor* geometry) { m_geometry = geometry; }
     GeometryEditor* Geometry() { return m_geometry; }
+    // Animation clips (null in tests that do not need them).
+    void SetAnimation(AnimationEditor* animation) { m_animation = animation; }
+    AnimationEditor* Animation() { return m_animation; }
     // Drop target for Content Browser payloads (models and shapes): creates the dropped asset.
     void AcceptAssetDrop(Entity parent, glm::vec3 position);
     void DeleteSelection();
@@ -190,6 +194,7 @@ private:
     IViewportRenderer* m_viewport = nullptr;
     ProjectSession* m_project = nullptr;
     GeometryEditor* m_geometry = nullptr;
+    AnimationEditor* m_animation = nullptr;
     std::string m_projectRoot;
     u64 m_projectFilesRevision = 0;
     std::unique_ptr<ProjectFiles> m_files;

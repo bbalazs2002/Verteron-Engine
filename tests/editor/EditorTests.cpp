@@ -25,6 +25,7 @@
 #include "panels/FileManagerView.h"
 #include "platform/PlatformServices.h"
 #include "physics/PhysicsComponents.h"
+#include "animation/Animator.h"
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
 #include "scene/SceneComponents.h"
@@ -171,6 +172,48 @@ TEST_F(EditorFixture, PhysicsPresetsMakeCollidersAndBodies) {
     EXPECT_EQ(world.GetConst<MeshRenderer>(ball), nullptr); // no Sphere prototype in this catalog
     context.UndoLast();
     EXPECT_FALSE(world.IsAlive(ball));
+}
+
+TEST_F(EditorFixture, AnimationKeysAreUndoableAndFollowNamePaths) {
+    AnimationLibrary library;
+    AnimationEditor animation(library, catalog);
+    context.SetAnimation(&animation);
+    const Entity door = context.CreateEmpty("Door", kNullEntity);
+    const Entity hinge = context.CreateEmpty("Hinge", door, glm::vec3(1, 0, 0));
+    const Entity twin = context.CreateEmpty("Twin", door);
+    EXPECT_EQ(AnimationEditor::PathFrom(world, door, hinge), std::optional<std::string>("Hinge"));
+    EXPECT_EQ(AnimationEditor::PathFrom(world, door, door), std::optional<std::string>(""));
+    EXPECT_FALSE(AnimationEditor::PathFrom(world, hinge, door)); // not below
+    context.Rename(twin, "Hinge");
+    EXPECT_FALSE(AnimationEditor::PathFrom(world, door, hinge)); // two siblings named Hinge
+    context.Rename(twin, "Twin");
+
+    const u32 clip = animation.CreateClip();
+    ASSERT_NE(clip, 0u);
+    EXPECT_EQ(catalog.FindAsset(AssetKind::Animation, *animation.ClipName(clip)), clip);
+    Animator animator;
+    animator.clip = clip;
+    context.EditComponent(door, animator, false, "Add Animator");
+    EXPECT_EQ(AnimationEditor::AnimatorOf(world, hinge), door);
+
+    AnimationClip keyed = library.Get(clip)->clip;
+    std::string error;
+    const ComponentId transform = registry.IdOf<LocalTransform>();
+    ASSERT_TRUE(AnimationEditor::AddKey(world, keyed, door, hinge, transform, "position", 0.0f, error)) << error;
+    world.Get<LocalTransform>(hinge)->position = glm::vec3(1, 2, 0);
+    ASSERT_TRUE(AnimationEditor::AddKey(world, keyed, door, hinge, transform, "position", 1.0f, error)) << error;
+    EXPECT_FALSE(AnimationEditor::AddKey(world, keyed, door, hinge, transform, "nothing", 1.0f, error));
+    context.Execute(animation.MakeEdit(clip, keyed, "Key", false));
+    ASSERT_EQ(library.Get(clip)->clip.tracks.size(), 1u);
+    EXPECT_EQ(library.Get(clip)->clip.tracks[0].target, "Hinge");
+
+    ApplyClip(world, door, library.Get(clip)->clip, 0.5f); // the panel's preview
+    EXPECT_NEAR(world.Get<LocalTransform>(hinge)->position.y, 1.0f, 1e-5f);
+    context.UndoLast();
+    EXPECT_TRUE(library.Get(clip)->clip.tracks.empty());
+    context.RedoLast();
+    EXPECT_EQ(library.Get(clip)->clip.tracks.size(), 1u);
+    context.SetAnimation(nullptr);
 }
 
 TEST_F(EditorFixture, ReparentKeepsWorldTransformAndRejectsCycles) {
@@ -320,7 +363,20 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     context.SetViewport(&viewport);
     PanelRegistry panels;
     RegisterBuiltinPanels(panels, log);
-    EXPECT_EQ(panels.Entries().size(), 9u);
+    EXPECT_EQ(panels.Entries().size(), 10u);
+    // The Animation panel with a keyed clip on the selection.
+    AnimationLibrary clips;
+    AnimationEditor animation(clips, catalog);
+    context.SetAnimation(&animation);
+    const u32 clip = animation.CreateClip();
+    AnimationClip keyed = clips.Get(clip)->clip;
+    std::string error;
+    ASSERT_TRUE(AnimationEditor::AddKey(world, keyed, Find("Planet 1"), Find("Planet 1"), registry.IdOf<LocalTransform>(),
+                                        "position", 0.5f, error)) << error;
+    ASSERT_TRUE(clips.Update(clip, keyed));
+    Animator animator;
+    animator.clip = clip;
+    world.Add(Find("Planet 1"), animator);
     for (const char* id : {"settings", "uploads"}) { // closed by default; drawn here too
         ASSERT_NE(panels.Find(id), nullptr) << id;
         panels.Find(id)->open = true;
@@ -364,6 +420,7 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     }
     panels.Clear();
     context.SetViewport(nullptr);
+    context.SetAnimation(nullptr);
     ImGui_ImplNullRender_Shutdown();
     ImGui_ImplNullPlatform_Shutdown();
     ImGui::DestroyContext();

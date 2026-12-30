@@ -18,6 +18,7 @@
 #include "core/Log.h"
 #include "panels/BuiltinPanels.h"
 #include "platform/PlatformServices.h"
+#include "animation/Animator.h"
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
 #include "scene/SceneComponents.h"
@@ -112,8 +113,11 @@ bool EditorApp::CreateEditor() {
     m_context = std::make_unique<EditorContext>(*m_world, m_catalog);
     m_context->SetViewport(m_viewport.get());
     m_context->SetGeometry(m_geometryEditor.get());
+    m_animationEditor = std::make_unique<AnimationEditor>(m_animations, m_catalog);
+    m_context->SetAnimation(m_animationEditor.get());
     m_context->AddSystem([](World& world, f32 delta) { UpdateSpin(world, delta); });
     m_context->AddSystem([this](World& world, f32 delta) { UpdatePathFollowers(world, m_geometry, delta); });
+    m_context->AddSystem([this](World& world, f32 delta) { UpdateAnimators(world, m_animations, delta); });
     // Physics last: it sees what the game code and the systems above moved this frame.
     m_context->AddSystem([this](World& world, f32 delta) {
         if (m_physics) {
@@ -149,6 +153,7 @@ bool EditorApp::CreateEditor() {
     m_shell = std::make_unique<EditorShell>(*m_context, m_panels);
     m_gameCode = std::make_unique<GameCodeController>(*m_context, m_catalog);
     m_gameCode->SetGeometry(&m_geometry);
+    m_gameCode->SetAnimations(&m_animations);
     m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }});
     if (bridge) {
         OpenProject(*bridge);
@@ -222,6 +227,8 @@ void EditorApp::OpenProject(const BridgeInfo& info) {
     m_projectAssets = std::make_unique<ProjectAssets>(*m_resources, m_gpu.Device(), *m_uploader, m_catalog, kProjectRoot);
     m_projectGeometry = std::make_unique<ProjectGeometry>(m_geometry, m_renderer->Geometry(), m_catalog, kProjectRoot);
     m_geometryEditor->SetProject(m_projectGeometry.get());
+    m_projectAnimations = std::make_unique<ProjectAnimations>(m_animations, m_catalog, kProjectRoot);
+    m_animationEditor->SetProject(m_projectAnimations.get());
     m_context->SetProject(m_project.get());
     m_context->SetProjectRoot(kProjectRoot);
     m_context->SetFileChangeHandler([this](const FileChangeSet& changes) {
@@ -252,6 +259,7 @@ void EditorApp::LoadProject() {
     const ProjectAssetsResult assets = m_projectAssets->LoadAll(*m_world);
     (void)assets;
     m_projectGeometry->LoadAll(); // before the scene, which refers to the curves and surfaces by name
+    m_projectAnimations->LoadAll(); // likewise the clips
     // The game module first: the scene may hold its components.
     m_gameCode->LoadFromProject(kProjectRoot);
     if (!LoadProjectScene()) {
@@ -340,6 +348,9 @@ std::vector<std::string> EditorApp::WrittenProjectFiles() {
         for (std::string& path : m_projectGeometry->WriteDirty(&failed)) {
             paths.push_back(std::move(path));
         }
+        for (std::string& path : m_projectAnimations->WriteDirty(&failed)) {
+            paths.push_back(std::move(path));
+        }
         if (!failed.empty()) {
             m_context->SetStatus("Could not write " + failed.front());
         }
@@ -393,6 +404,10 @@ void EditorApp::ApplyChangedFiles(const std::vector<std::string>& paths) {
     if (!geometry.loaded.empty()) {
         m_context->SetStatus("Reloaded " + geometry.loaded.front() + (geometry.loaded.size() > 1 ? " and more" : ""));
     }
+    const ProjectAnimationsResult clips = m_projectAnimations->Update(paths);
+    if (!clips.loaded.empty()) {
+        m_context->SetStatus("Reloaded " + clips.loaded.front() + (clips.loaded.size() > 1 ? " and more" : ""));
+    }
     if (assets.remapped) {
         // Undo entries hold the old GPU ids of the replaced model.
         m_context->Undo().Clear();
@@ -432,6 +447,7 @@ void EditorApp::ProcessProjectEvents() {
             m_gameCode->Unload();
             m_projectAssets->ReleaseAll();
             m_projectGeometry->ReleaseAll();
+            m_projectAnimations->ReleaseAll();
             m_context->Undo().Clear();
             LoadProject();
             m_context->SetStatus("Save restored");
@@ -780,6 +796,11 @@ void EditorApp::Shutdown() {
         m_projectGeometry.reset();
     }
     m_geometry.Clear();
+    if (m_projectAnimations) {
+        m_projectAnimations->ReleaseAll();
+        m_projectAnimations.reset();
+    }
+    m_animations.Clear();
     m_project.reset();
     m_gameCode.reset(); // before the world and context it acts on
     m_context.reset();
@@ -787,6 +808,10 @@ void EditorApp::Shutdown() {
         m_geometryEditor->SetProject(nullptr);
     }
     m_geometryEditor.reset();
+    if (m_animationEditor) {
+        m_animationEditor->SetProject(nullptr);
+    }
+    m_animationEditor.reset();
     m_sweeps.reset(); // releases the sweep meshes while the mesh pool is alive
     m_viewport.reset();
     m_brandView = nullptr;

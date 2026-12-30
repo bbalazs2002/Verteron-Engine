@@ -122,8 +122,8 @@ struct Camera {
 static_assert(sizeof(Camera) == 16 && alignof(Camera) == 4, "game code sees vt::Camera with this layout (sdk.h)");
 
 class ComponentRegistry;
-// Registers every component above and the physics components (physics/PhysicsComponents.h): the editor
-// and the player know the same scene types.
+// Registers every component above, the physics components (physics/PhysicsComponents.h) and the Animator
+// (animation/AnimationComponents.h): the editor and the player know the same scene types.
 void RegisterSceneComponents(ComponentRegistry& registry);
 
 } // namespace vt

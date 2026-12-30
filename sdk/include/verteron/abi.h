@@ -17,7 +17,7 @@
 
 #include <stdint.h>
 
-#define VT_MODULE_ABI_VERSION 5u
+#define VT_MODULE_ABI_VERSION 6u
 
 #ifdef __cplusplus
 #define VT_MODULE_EXPORT extern "C" __attribute__((used, visibility("default")))
@@ -161,9 +161,9 @@ typedef struct VtModuleHost {
 
     // ---- ABI 3 ----
     // Calls fn(user, chunk) for every chunk of the query (arguments as for queryBegin), spread over the
-    // engine's worker threads, and returns when every call has finished. Inside fn only log, keyDown and
-    // (ABI 4) the curve queries may be called; any other host function, or a trap in one of the calls, ends
-    // the calling system with an error. Returns the number of chunks.
+    // engine's worker threads, and returns when every call has finished. Inside fn only log, keyDown, (ABI 4)
+    // the curve queries and (ABI 6) the animation queries may be called; any other host function, or a trap in
+    // one of the calls, ends the calling system with an error. Returns the number of chunks.
     uint32_t (*queryParallel)(void* context, const uint32_t* components, uint32_t count, uint32_t writeMask,
                               VtChunkFn fn, void* user);
 
@@ -197,6 +197,14 @@ typedef struct VtModuleHost {
     uint32_t (*physicsContacts)(void* context, uint32_t first, VtContact* out, uint32_t capacity);
     // Gravity (3 floats): sets it if value is not null, then writes the current one to out if not null.
     void (*physicsGravity)(void* context, const float* value, float* out);
+
+    // ---- ABI 6 ----
+    // Animation clips (docs/Architecture.md 5.8), by the id that vt::Animator::clip holds. Read-only; allowed
+    // inside parallel calls.
+    // The id of the clip asset with this name (a project path such as "assets/animations/Door.vtanim"), 0 if none.
+    uint32_t (*animationFind)(void* context, const char* name);
+    // The clip's duration in seconds; 0 if the clip does not exist.
+    float (*animationDuration)(void* context, uint32_t clip);
 } VtModuleHost;
 
 #ifdef __cplusplus

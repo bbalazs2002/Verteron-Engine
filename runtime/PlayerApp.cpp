@@ -13,6 +13,7 @@
 #include "asset/GamePackage.h"
 #include "core/Log.h"
 #include "core/serialization/Json.h"
+#include "animation/Animator.h"
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
 #include "scene/SceneComponents.h"
@@ -194,6 +195,10 @@ bool PlayerApp::StartContent() {
     for (const std::string& failed : m_projectGeometry->LoadAll().failed) {
         VT_LOG_WARN("player: {} could not be read", failed);
     }
+    m_projectAnimations = std::make_unique<ProjectAnimations>(m_animations, m_catalog, kPlayerProjectRoot);
+    for (const std::string& failed : m_projectAnimations->LoadAll().failed) {
+        VT_LOG_WARN("player: {} could not be read", failed);
+    }
     if (m_manifest->module.empty()) {
         return StartGame();
     }
@@ -210,6 +215,7 @@ bool PlayerApp::StartContent() {
     m_loader = std::make_unique<ModuleLoader>(HeapFor(MemoryTag::UserModule), m_jobs.get());
     m_game = std::make_unique<GameCode>(*m_world, *m_loader, m_jobs.get());
     m_game->Host().SetGeometry(&m_geometry);
+    m_game->Host().SetAnimations(&m_animations);
     std::string error;
     if (!m_game->BeginLoad(*module, "game", error)) {
         Fail("The game code could not be loaded: " + error);
@@ -331,6 +337,9 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
             VT_LOG_ERROR("game: {}", error); // the game's systems stop; the scene keeps rendering
         }
     }
+    if (m_frameIndex > 0 || m_manifest) {
+        UpdateAnimators(*m_world, m_animations, delta); // after the game code (it may start or seek clips)
+    }
     if (m_physics) {
         m_physics->Update(*m_world, delta); // after the game code: it sees this frame's moves and forces
     }
@@ -435,6 +444,11 @@ void PlayerApp::Shutdown() {
         m_projectGeometry->ReleaseAll();
         m_projectGeometry.reset();
     }
+    if (m_projectAnimations) {
+        m_projectAnimations->ReleaseAll();
+        m_projectAnimations.reset();
+    }
+    m_animations.Clear();
     m_sweeps.reset(); // releases the sweep meshes while the mesh pool is alive
     m_geometry.Clear();
     if (m_uploader) {

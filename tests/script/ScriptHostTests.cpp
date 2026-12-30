@@ -139,6 +139,21 @@ TEST_F(ScriptHostTest, CurveQueriesAnswerFromTheLibrary) {
     host.SetGeometry(nullptr);
 }
 
+TEST_F(ScriptHostTest, AnimationQueriesFindClips) {
+    EXPECT_EQ(api.animationFind(api.context, "assets/animations/Door.vtanim"), 0u); // no library yet
+    AnimationLibrary animations;
+    AnimationClip clip;
+    clip.duration = 2.5f;
+    const u32 id = animations.Add("assets/animations/Door.vtanim", clip);
+    host.SetAnimations(&animations);
+    EXPECT_EQ(api.animationFind(api.context, "assets/animations/Door.vtanim"), id);
+    EXPECT_EQ(api.animationFind(api.context, "assets/animations/Missing.vtanim"), 0u);
+    EXPECT_EQ(api.animationFind(api.context, nullptr), 0u);
+    EXPECT_FLOAT_EQ(api.animationDuration(api.context, id), 2.5f);
+    EXPECT_FLOAT_EQ(api.animationDuration(api.context, id + 1), 0.0f);
+    host.SetAnimations(nullptr);
+}
+
 TEST_F(ScriptHostTest, PhysicsCallsReachTheSimulation) {
     RegisterSceneComponents(registry);
     // Without a simulation every call answers "nothing".

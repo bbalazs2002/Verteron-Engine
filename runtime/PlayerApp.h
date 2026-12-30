@@ -31,6 +31,7 @@
 #include "platform/Application.h"
 #include "project/GameManifest.h"
 #include "project/ProjectAssets.h"
+#include "project/ProjectAnimations.h"
 #include "project/ProjectGeometry.h"
 #include "scene/CurveDraws.h"
 #include "scene/PathFollowing.h"
@@ -83,6 +84,8 @@ private:
     std::unique_ptr<ProjectAssets> m_projectAssets;
     std::unique_ptr<ProjectGeometry> m_projectGeometry;
     GeometryLibrary m_geometry;
+    std::unique_ptr<ProjectAnimations> m_projectAnimations;
+    AnimationLibrary m_animations;
     std::unique_ptr<SweepSync> m_sweeps;
     std::unique_ptr<PhysicsScene> m_physics;
     std::vector<CurveDraw> m_curveDraws;

@@ -34,7 +34,7 @@
 #include "verteron/abi.h"
 
 #define VT_SDK_VERSION_MAJOR 0
-#define VT_SDK_VERSION_MINOR 4
+#define VT_SDK_VERSION_MINOR 5
 #define VT_SDK_VERSION_PATCH 0
 
 namespace vt {
@@ -218,6 +218,19 @@ struct PathFollower {
     bool orient = true; // -Z along the curve
 };
 static_assert(sizeof(PathFollower) == 16 && alignof(PathFollower) == 4, "vt::PathFollower must match the engine's layout");
+
+// Keyframe animation (docs/Architecture.md 5.8). A clip is an asset (a .vtanim file under assets/, made in the
+// editor's Animation panel); the Animator plays it on its entity and the entity's named descendants every frame
+// of the game. Start, stop and seek it by setting the fields (find a clip with vt::FindAnimation).
+enum class AnimationWrap : uint32_t { Once = 0, Loop = 1, PingPong = 2 };
+struct Animator {
+    uint32_t clip = 0;  // clip id, 0 = none
+    uint32_t wrap = 1;  // AnimationWrap
+    float time = 0.0f;  // playback position in seconds (PingPong: 0 .. 2 x duration, the second half backwards)
+    float speed = 1.0f; // playback rate (negative: backwards)
+    bool playing = true; // Once clears it at the end; a stopped Animator still holds its pose at `time`
+};
+static_assert(sizeof(Animator) == 20 && alignof(Animator) == 4, "vt::Animator must match the engine's layout");
 
 // Physics (docs/Architecture.md 6.4). An entity with a Collider takes part in the simulation; without a
 // RigidBody it is static. Same layouts as the engine's components.
@@ -585,6 +598,16 @@ void ForEachContact(Fn&& fn) {
     }
 }
 
+// Animation clips (ABI 6). Allowed inside parallel queries.
+// The id of the clip asset with this name (e.g. "assets/animations/Door.vtanim"), 0 if there is none.
+inline uint32_t FindAnimation(const char* name) {
+    return detail::Host().animationFind(detail::Host().context, name);
+}
+// The clip's duration in seconds (0 if the clip does not exist).
+inline float AnimationDuration(uint32_t clip) {
+    return detail::Host().animationDuration(detail::Host().context, clip);
+}
+
 // ------------------------------------------------------------------------------------------------
 // Queries and systems
 // ------------------------------------------------------------------------------------------------
@@ -883,6 +906,7 @@ VT_SDK_ENGINE_COMPONENT(vt::CurveSweep, "vt::CurveSweep");
 VT_SDK_ENGINE_COMPONENT(vt::PathFollower, "vt::PathFollower");
 VT_SDK_ENGINE_COMPONENT(vt::RigidBody, "vt::RigidBody");
 VT_SDK_ENGINE_COMPONENT(vt::Collider, "vt::Collider");
+VT_SDK_ENGINE_COMPONENT(vt::Animator, "vt::Animator");
 
 // Declares a game component and its fields (inspector, saving, hot reload). Use at global namespace scope.
 #define VT_COMPONENT(Type, VersionNumber, ...)                                                                         \

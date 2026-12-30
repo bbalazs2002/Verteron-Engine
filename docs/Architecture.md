@@ -1,6 +1,6 @@
 # Verteron Engine — Architektúra
 
-> Állapot: **2026-12-30**, v0.2.2 után. A fejezetek elején az **Állapot** sor mondja meg, mi készült el és mi
+> Állapot: **2026-12-30**, v0.3.0 után. A fejezetek elején az **Állapot** sor mondja meg, mi készült el és mi
 > terv még; a részletes haladás és a nyitott tételek a [WORKLOG.md](WORKLOG.md)-ben vannak.
 > Referencia: `reference/ConeStepMapping_thesis` (*thesis*), `reference/Geommod_Beadendo_2` (*Geommod*).
 > Nyelv: ez a terv magyar; a dokumentáció, a kódkommentek, a felület szövegei, a mappák és a fájlok nevei
@@ -303,6 +303,7 @@ hivatkozásaihoz), `ProjectAssets` / `ProjectGeometry` (a projekt `assets/` mapp
 | OBJ + MTL (alapértelmezett) | indexelt háló + Blinn-Phong anyag (`MaterialDesc`), zártság-ellenőrzés | kész |
 | PNG, JPG (stb_image) | magasságtérkép → kúptérkép-réteg (MTL `disp`) | kész |
 | `.vtcurve`, `.vtsurface` | görbe és felület ([8](#8-geometria-görbék-felületek-solidmesh)) | kész |
+| `.vtanim` | animációs klip ([5.8](#58-kulcskockás-animáció)) | kész |
 | glTF 2.0, színtextúrák (KTX2 / Basis) | | tervben |
 
 MTL → anyag: `Ka`, `Kd`/`map_Kd`, `Ks`, `Ns`, `d`/`Tr`, `Ke`; `disp -bm <mélység> -s <u> <v> <w>` →
@@ -312,6 +313,29 @@ domborzat (cone step vagy linear search).
 
 A thesis `CommandQueue` / `ICommand` mintája aréna-foglalással (dupla puffer, szálbiztos `Push`); a
 szerkesztőben `IUndoableCommand` (`Undo`, `MergeWith`) és `UndoStack` (256 lépés).
+
+### 5.8 Kulcskockás animáció
+
+**Állapot:** kész (M8). Csontváz-animáció (skinning) a glTF-fel együtt később.
+
+- **Klip** (`engine/animation`): `AnimationClip` = hossz + sávok. Egy sáv egy reflektált komponensmezőt
+  animál: cél (a gyerekek `Name`-útvonala az animált entitástól, pl. `Arm/Hand`; üres = maga az entitás),
+  komponens és mező neve, interpoláció (step, lineáris, sima = köbös Hermite Catmull–Rom érintőkkel),
+  kulcsonként 1–4 float. Animálható: `f32`, `vec2–4`, `quat` (a rövidebb íven, normalizálva), valamint
+  `bool`, `i32`, `u32` (mindig lépcsős). Így bármely motor- vagy játékkomponens mezője animálható, a
+  reflexión keresztül.
+- **Asset:** `.vtanim` JSON (`verteron.animation`, 1. verzió, kulcs = `[idő, érték...]`), az `assets/` alatt;
+  a `ProjectAnimations` tölti be az `AnimationLibrary`-be és nevezi el a katalógusban (mint a görbéket).
+- **`Animator` komponens:** klip, ismétlés (Once, Loop, Ping pong), idő, sebesség, lejátszás. Az `Animator`
+  rendszer a játékban (Play mód, lejátszó) a játékkód után és a fizika előtt fut: lépteti az időt és
+  beírja a mintavételezett értékeket (a kinematikus testek így követik az animációt). A megállított
+  Animator tartja a pózát; a játékkód az `Animator` mezőivel indít, állít meg és tekeres
+  (SDK 0.5.0, ABI 6: `vt::Animator`, `vt::FindAnimation`, `vt::AnimationDuration`).
+- **Szerkesztő:** *Animation* panel a kijelölt entitás (vagy legközelebbi őse) Animatorához: *Animate*
+  (Animator és új klip), hossz, előnézeti idő (húzásra Edit módban beírja az értékeket a jelenetbe),
+  *Key transform* és *Key field* (kulcs az aktuális értékből az előnézeti időben), sávok interpolációval,
+  kulcsok egy kis idővonalon (kattintás = ugrás), kulcs és sáv törlése. A klipszerkesztés visszavonható;
+  a fájlok a projekt mentésekor íródnak ki.
 
 ---
 
@@ -349,7 +373,7 @@ tesszelációs eljárások fölött.
 
 ### 6.4 Fizika
 
-**Állapot:** merevtestek folyamatban (M8 első része); a GPU-modulok az M9-ben. Merevtestek: **Jolt** v5.7.0
+**Állapot:** merevtestek kész (M8 első része); a GPU-modulok az M9-ben. Merevtestek: **Jolt** v5.7.0
 (CPU; tudatos kivétel a GPU-first alól, mert kevés, elágazó logikájú testre a CPU hatékonyabb).
 - `vt_physics`: `PhysicsScene` az `IPhysicsWorld` homlokzat mögött (a Jolt típusai nem látszanak ki); a
   komponensek (`RigidBody`: statikus / kinematikus / dinamikus, tömeg, súrlódás, rugalmasság, csillapítás,
@@ -992,7 +1016,7 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M5 — Játékkód | SDK, fordító, modulbetöltő, hot reload | kész (kézi ellenőrzés hátra) |
 | M6 — Export és telepítés | lejátszó, export, release-folyamat | kiadva (v0.1.0); első telepítés hátra |
 | M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész |
-| M8 — Játékfunkciók | ebben a sorrendben: fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, egyszerű GPU-részecskék; utána az 1.0.0 kiadás | folyamatban (fizika) |
+| M8 — Játékfunkciók | ebben a sorrendben: fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, egyszerű GPU-részecskék; utána az 1.0.0 kiadás | folyamatban (fizika és animáció kész; következik a játék UI) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
 | M10 — Objektumreprezentációk és -szerkesztés | CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 

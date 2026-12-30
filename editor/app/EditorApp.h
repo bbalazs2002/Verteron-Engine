@@ -10,6 +10,7 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "physics/PhysicsScene.h"
+#include "project/ProjectAnimations.h"
 #include "project/ProjectAssets.h"
 #include "project/ProjectGeometry.h"
 #include "scene/CurveDraws.h"
@@ -102,6 +103,7 @@ private:
     BlinnPhongShadingModel m_shadingModel;
     AssetCatalog m_catalog;
     GeometryLibrary m_geometry; // curves and surfaces (demo and project)
+    AnimationLibrary m_animations; // animation clips (project, or made in memory)
     std::unique_ptr<SweepSync> m_sweeps;
     std::unique_ptr<PhysicsScene> m_physics; // exists while playing (made on the first Play frame)
     u64 m_geometryRevision = ~0ull;
@@ -117,6 +119,7 @@ private:
 
     std::shared_ptr<LogBuffer> m_log;
     std::unique_ptr<GeometryEditor> m_geometryEditor; // outlives the context (its undo commands refer to it)
+    std::unique_ptr<AnimationEditor> m_animationEditor; // likewise
     std::unique_ptr<EditorContext> m_context;
     PanelRegistry m_panels;
     std::unique_ptr<EditorShell> m_shell;
@@ -127,6 +130,7 @@ private:
     std::unique_ptr<ProjectUi> m_projectUi;
     std::unique_ptr<ProjectAssets> m_projectAssets;
     std::unique_ptr<ProjectGeometry> m_projectGeometry;
+    std::unique_ptr<ProjectAnimations> m_projectAnimations;
     std::unique_ptr<GameCodeController> m_gameCode; // the project's game module (Play, hot reload, builds)
     u64 m_savedRevision = 0;      // undo revision at the last save (or load)
     u64 m_savingRevision = 0;     // undo revision the running save captured

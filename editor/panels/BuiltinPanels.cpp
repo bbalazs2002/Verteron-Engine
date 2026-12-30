@@ -1,5 +1,6 @@
 #include "panels/BuiltinPanels.h"
 
+#include "panels/AnimationPanel.h"
 #include "panels/CodeEditorPanel.h"
 #include "panels/ComputePassesPanel.h"
 #include "panels/ContentBrowserPanel.h"
@@ -22,6 +23,7 @@ void RegisterBuiltinPanels(PanelRegistry& registry, std::shared_ptr<LogBuffer> l
     registry.Register<SettingsPanel>();
     registry.Register<CodeEditorPanel>();
     registry.Register<UploadsPanel>();
+    registry.Register<AnimationPanel>();
 }
 
 } // namespace vt::editor

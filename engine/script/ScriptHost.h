@@ -19,6 +19,7 @@
 #include <string_view>
 #include <vector>
 
+#include "animation/AnimationLibrary.h"
 #include "core/jobs/JobSystem.h"
 #include "ecs/World.h"
 #include "geometry/curves/GeometryLibrary.h"
@@ -67,6 +68,8 @@ public:
     void SetGeometry(const GeometryLibrary* geometry) { m_geometry = geometry; }
     // The running simulation (ABI 5); null while the game is not running: physics calls answer "nothing".
     void SetPhysics(IPhysicsWorld* physics) { m_physics = physics; }
+    // The animation clips (ABI 6 queries); null answers "no clip".
+    void SetAnimations(const AnimationLibrary* animations) { m_animations = animations; }
 
     // Keyboard state for the module (browser keyCode values).
     void SetKeyDown(u32 key, bool down);
@@ -108,6 +111,8 @@ private:
     static u32 QueryParallel(void* context, const u32* components, u32 count, u32 writeMask, VtChunkFn fn,
                              void* user);
     static u32 CurveFind(void* context, const char* name);
+    static u32 AnimationFind(void* context, const char* name);
+    static f32 AnimationDuration(void* context, u32 clip);
     static f32 CurveLength(void* context, u32 curve);
     static i32 CurveSample(void* context, u32 curve, f32 distance, f32* outPoint, f32* outTangent);
     static i32 CurveClosest(void* context, u32 curve, const f32* point, f32* outPoint, f32* outDistance);
@@ -135,6 +140,7 @@ private:
     JobSystem* m_jobs;
     const GeometryLibrary* m_geometry = nullptr;
     IPhysicsWorld* m_physics = nullptr;
+    const AnimationLibrary* m_animations = nullptr;
     VtModuleHost m_host{};
     VtFrame m_frame{}; // in engine memory (shared with the module), passed to systems
     std::vector<ComponentId> m_components;

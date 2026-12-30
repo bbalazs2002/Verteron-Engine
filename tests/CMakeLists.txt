@@ -37,6 +37,7 @@ add_executable(tests_core
     script/ScriptHostTests.cpp
     script/GameCodeTests.cpp
     physics/PhysicsSceneTests.cpp
+    animation/AnimationTests.cpp
 )
 target_link_libraries(tests_core PRIVATE vt::core vt::module vt::script vt::physics vt_stb GTest::gtest_main)
 vt_target_warnings(tests_core)
