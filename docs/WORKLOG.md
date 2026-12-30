@@ -62,7 +62,8 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 - [ ] Editor follow-ups: Profiler and WGSL Preview panels; project shaders (loading, hot reload); dropzone
       target areas drawn by ImGui (today an HTML overlay); upload pause and cancel.
 - [ ] Optional: link the editor shell's error page to `/browser-check` when served by the app service.
-- M10 (Architecture 20, 22; discuss first): SolidMesh and its closed-surface constraint; experimental curve
+- M10 (Architecture 20, 22; discuss first): CBT tessellation (compute model of the two tessellation
+  shader stages); SolidMesh and its closed-surface constraint; experimental curve
   and surface representations; row/column insertion on surfaces; surfaces from curves (loft, Coons)
   inheriting the parametrization; control point row/box selection.
 
