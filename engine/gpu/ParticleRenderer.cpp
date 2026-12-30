@@ -14,7 +14,7 @@ constexpr u32 kEmitterStride = 256; // minUniformBufferOffsetAlignment
 constexpr u32 kParticleBytes = 32;  // `Particle` in particles/particle_types.wgsl
 constexpr u32 kWorkgroup = 64;
 
-// Matches `Emitter` in engine/shaders/particles/particle_types.wgsl.
+// Matches `Emitter` in engine/shaders/particles/particle_types.wgsl (192 bytes).
 struct EmitterGpu {
     f32 world[16];
     f32 startColor[4];
@@ -26,7 +26,7 @@ struct EmitterGpu {
     u32 slice[4];        // first particle, capacity, spawn start, spawn count
     u32 ids[4];          // seed, blend
 };
-static_assert(sizeof(EmitterGpu) == 176 && sizeof(EmitterGpu) <= kEmitterStride);
+static_assert(sizeof(EmitterGpu) == 192 && sizeof(EmitterGpu) <= kEmitterStride);
 
 wgpu::BindGroupLayoutEntry UniformEntry(u32 binding, wgpu::ShaderStage stages, bool dynamic, u64 minSize) {
     wgpu::BindGroupLayoutEntry entry;

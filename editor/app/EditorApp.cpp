@@ -315,7 +315,7 @@ bool EditorApp::UpdateParticles(VisibilityView view, f32 delta) {
         m_particleSync.Clear();
         m_renderer->ResetParticles();
     }
-    const f32 step = mode == EditorMode::Pause ? 0.0f : delta;
+    const f32 step = mode == EditorMode::Paused ? 0.0f : delta;
     if (mode == EditorMode::Edit) {
         const Selection& selection = m_context->GetSelection();
         m_particleSync.Update(*m_world, step, view, false, [&](Entity e) { return selection.Contains(e); },
