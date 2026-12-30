@@ -2,6 +2,24 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.4.0: keyframe animation (M8, part 2)
+
+- Animation clips: `.vtanim` files under `assets/`. A clip animates any numeric component field
+  (position, rotation, scale, light intensity, colours, game components) of an entity and of its named
+  children (paths like `Arm/Hand`); step, linear or smooth interpolation; rotations take the short way;
+  booleans and integers step.
+- New `Animator` component: clip, wrap (Once, Loop, Ping pong), time, speed, playing. It runs in Play
+  mode and in exported games after the game code and before physics, so kinematic bodies follow
+  animations; a stopped Animator holds its pose.
+- Editor: new *Animation* panel: *Animate* (adds an Animator with a new clip), duration, preview time
+  (dragging it sets the animated values in the scene), *Key transform* / *Key field* from the current
+  values, tracks with interpolation and a small key timeline, delete key / track; undoable; clips are
+  saved with the project.
+- Game code: the [SDK 0.5.0](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.5.0)
+  (module ABI 6) adds `vt::Animator`, `vt::FindAnimation(name)` and `vt::AnimationDuration(clip)`;
+  modules built with older SDKs keep working.
+- No new settings, volumes or migrations: updating from 0.3.0 needs no input.
+
 ## New in 0.3.0: physics (M8, part 1)
 
 - [Jolt Physics](https://github.com/jrouwe/JoltPhysics) (v5.7.0) rigid bodies: new components
