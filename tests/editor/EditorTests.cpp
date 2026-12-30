@@ -981,6 +981,33 @@ TEST_F(EditorFixture, MaximizeAndFullScreen) {
     EXPECT_TRUE(shell.MaximizedPanel().empty());
     EXPECT_FALSE(shell.WantsContinuousRedraw());
 
+    // The button on the Viewport's tab, between the title and the close button.
+    ImGuiWindow* window = ImGui::FindWindowByName("###viewport");
+    ASSERT_NE(window, nullptr);
+    ASSERT_TRUE(window->DockIsActive);
+    ImGuiTabBar* bar = window->DockNode->TabBar;
+    ImGuiTabItem* tab = ImGui::TabBarFindTabByID(bar, window->TabId);
+    ASSERT_NE(tab, nullptr);
+    const ImVec2 pos = ImGui::TabBarGetTabPos(bar, tab);
+    const f32 size = ImGui::GetFontSize();
+    const f32 closeX = pos.x + tab->Width - ImGui::GetStyle().FramePadding.x - size;
+    const glm::vec2 button(closeX - 2.0f - size * 0.5f, (bar->BarRect.Min.y + bar->BarRect.Max.y) * 0.5f);
+    ui.MouseTo(button);
+    ui.Button(0, true);
+    ui.Button(0, false);
+    ui.Frame(2);
+    EXPECT_EQ(shell.MaximizedPanel(), "viewport");
+    // The same button on the maximized window's title bar restores it.
+    ImGuiWindow* top = ImGui::FindWindowByName("###maximized_viewport");
+    const ImRect title = top->TitleBarRect();
+    const f32 topCloseX = title.Max.x - ImGui::GetStyle().FramePadding.x - size;
+    ui.MouseTo(glm::vec2(topCloseX - 2.0f - size * 0.5f, title.GetCenter().y));
+    ui.Button(0, true);
+    ui.Button(0, false);
+    ui.Frame(2);
+    EXPECT_TRUE(shell.MaximizedPanel().empty());
+    EXPECT_TRUE(window->Active) << "the docked panel is back";
+
 #ifndef __EMSCRIPTEN__ // under Node.js there is no document to make full screen
     EXPECT_FALSE(platform::IsFullscreen());
     platform::SetFullscreen(true);

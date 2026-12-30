@@ -1,10 +1,14 @@
 #include "core/EditorTheme.h"
 
 #include "core/IconsVerteron.h"
+#include "core/VerteronWordmark.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <string>
+
+#include <imgui_internal.h>
 
 #include "asset/FileReader.h"
 #include "core/Log.h"
@@ -273,10 +277,61 @@ bool EditorTheme::ToolButton(const char* label, bool active, ImVec2 size) {
     return pressed;
 }
 
+f32 EditorTheme::WordmarkWidth(f32 height) {
+    return wordmark::kWidth * height;
+}
+
+void EditorTheme::DrawWordmark(ImDrawList* draw, ImVec2 origin, f32 height, ImU32 color) {
+    ImVec2 points[64];
+    for (const wordmark::Shape& shape : wordmark::kShapes) {
+        const int count = std::min<int>(shape.count, IM_ARRAYSIZE(points));
+        for (int i = 0; i < count; ++i) {
+            const f32* p = wordmark::kPoints[shape.first + i];
+            points[i] = ImVec2(origin.x + p[0] * height, origin.y + p[1] * height);
+        }
+        if (shape.fill) {
+            draw->AddConcavePolyFilled(points, count, color);
+        } else {
+            draw->AddPolyline(points, count, color, wordmark::kStroke * height,
+                              ImDrawFlags_JoinMiter | (shape.closed ? ImDrawFlags_Closed : ImDrawFlags_None)); // the logo: miter, butt
+        }
+    }
+}
+
+void EditorTheme::DrawIcon(ImDrawList* draw, const ImRect& rect, const char* icon, ImU32 color) {
+    // Centred by the glyph's own box, not by its advance and the line height: an icon is wider than a
+    // square button's inner area, and text centring would push it to the right and down.
+    ImFont* font = ImGui::GetFont();
+    const f32 size = ImGui::GetFontSize();
+    unsigned int codepoint = 0;
+    ImTextCharFromUtf8(&codepoint, icon, nullptr);
+    const ImFontGlyph* glyph = font->GetFontBaked(size)->FindGlyph(static_cast<ImWchar>(codepoint));
+    if (glyph == nullptr) {
+        return;
+    }
+    const ImVec2 centre = rect.GetCenter();
+    const ImVec2 pos(IM_ROUND(centre.x - (glyph->X0 + glyph->X1) * 0.5f), IM_ROUND(centre.y - (glyph->Y0 + glyph->Y1) * 0.5f));
+    const char* end = icon;
+    while (*end != '\0' && !(end[0] == '#' && end[1] == '#')) {
+        ++end;
+    }
+    draw->AddText(font, size, pos, color, icon, end);
+}
+
 bool EditorTheme::IconButton(const char* label, const char* tooltip, bool active, bool primary) {
-    // Square: as wide as it is tall (the icon's fixed advance plus the frame padding).
+    // Square (Play a little wider); the frame is a button without text, the icon is drawn centred on it.
     const f32 side = ImGui::GetFrameHeight();
-    const bool pressed = primary ? PrimaryButton(label, ImVec2(side * 1.25f, side)) : ToolButton(label, active, ImVec2(side, side));
+    const std::string id = std::string("##") + label;
+    const bool pressed = primary ? PrimaryButton(id.c_str(), ImVec2(side * 1.25f, side)) : ToolButton(id.c_str(), active, ImVec2(side, side));
+    const ImRect rect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+    const ImU32 color = primary ? Palette::Bg : active ? Palette::BeamHover : ImGui::GetColorU32(ImGuiCol_Text);
+    if (primary) {
+        ImGui::PushFont(g_fonts.uiBold, 0.0f);
+    }
+    DrawIcon(ImGui::GetWindowDrawList(), rect, label, ImGui::GetColorU32(color)); // GetColorU32: disabled alpha
+    if (primary) {
+        ImGui::PopFont();
+    }
     if (tooltip != nullptr && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort)) {
         ImGui::SetTooltip("%s", tooltip);
     }

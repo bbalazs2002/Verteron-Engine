@@ -625,10 +625,7 @@ void ViewportPanel::DrawHud(EditorContext& context) {
                                           : "Gizmo space: world (click for local; Ctrl while dragging snaps)")) {
             context.SetSpace(local ? GizmoSpace::World : GizmoSpace::Local);
         }
-        ImGui::SameLine();
-        if (EditorTheme::IconButton(ICON_VT_MAXIMIZE "##maximize", "Maximize the viewport (Shift+Space)")) {
-            context.Events().Post(MaximizePanelEvent{"viewport"});
-        }
+
     }
     EndPill();
 

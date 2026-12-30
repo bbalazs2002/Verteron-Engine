@@ -1,5 +1,7 @@
 #include "panels/OutlinerPanel.h"
 
+#include <imgui_internal.h>
+
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -131,9 +133,11 @@ void OutlinerPanel::DrawEye(EditorContext& context, Entity entity, bool hidden, 
     ImGui::PushStyleColor(ImGuiCol_Border, Palette::Rgb(0, 0));
     ImGui::PushStyleColor(ImGuiCol_Text, hidden ? Palette::Beam : Palette::TextDim);
     ImGui::BeginDisabled(context.Mode() != EditorMode::Edit);
-    if (ImGui::Button(hidden ? ICON_VT_HIDDEN "##eye" : ICON_VT_VISIBLE "##eye", ImVec2(size, size))) {
+    if (ImGui::Button("##eye", ImVec2(size, size))) {
         context.SetHiddenInEditor(entity, !hidden);
     }
+    EditorTheme::DrawIcon(ImGui::GetWindowDrawList(), ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()),
+                          hidden ? ICON_VT_HIDDEN : ICON_VT_VISIBLE, ImGui::GetColorU32(ImGuiCol_Text));
     ImGui::EndDisabled();
     ImGui::PopStyleColor(5);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort)) {

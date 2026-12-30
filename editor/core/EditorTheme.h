@@ -7,6 +7,8 @@
 
 #include <imgui.h>
 
+struct ImRect;
+
 #include "core/Base.h"
 
 namespace vt::editor {
@@ -71,6 +73,11 @@ public:
     static bool ToolButton(const char* label, bool active, ImVec2 size = ImVec2(0, 0));
     // A square button showing an icon (IconsVerteron.h; give the label a "##id" when the icon repeats) with a
     // tooltip that names the action and its shortcut. `primary`: the beam style (Play).
+    // The VERTERON wordmark in the logo's letters (VerteronWordmark.h), `height` = letter height.
+    static void DrawWordmark(ImDrawList* draw, ImVec2 origin, f32 height, ImU32 color);
+    static f32 WordmarkWidth(f32 height);
+    // Draws an icon (the text before any "##") centred on `rect` by the glyph's own bounds.
+    static void DrawIcon(ImDrawList* draw, const ImRect& rect, const char* icon, ImU32 color);
     static bool IconButton(const char* label, const char* tooltip, bool active = false, bool primary = false);
     // A full-width notice strip: a tag ("DEMO") and a wrapped, muted text (features shown but unavailable).
     static void Notice(const char* tag, const char* text);

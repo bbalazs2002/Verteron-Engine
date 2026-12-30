@@ -14,6 +14,8 @@
 #include "core/PanelRegistry.h"
 #include "core/ProjectUi.h"
 
+struct ImGuiWindow;
+
 namespace vt::editor {
 
 struct EditorActions {
@@ -57,6 +59,8 @@ public:
 private:
     void DispatchEvents();
     void DrawMaximized(PanelRegistry::Entry& entry);
+    // The maximize / restore button on a panel's tab or title bar, between the title and the close button.
+    void DrawHeaderButton(ImGuiWindow* window, std::string_view id, bool maximized);
     void HandleShortcuts();
     void DrawTopBar();
     void DrawMenus();
@@ -88,6 +92,8 @@ private:
     std::vector<FocusRequest> m_focusRequests;
     std::string m_maximized;      // id of the maximized panel
     bool m_focusMaximized = false; // give it the focus once, when maximized
+    std::string m_headerPress;     // panel whose header button the mouse went down on
+    std::string m_pendingMaximize; // toggled after the panels are drawn
     std::string m_focusedPanel;   // id of the panel that had the keyboard focus last frame (Shift+Space)
 };
 

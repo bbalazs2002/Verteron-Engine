@@ -108,8 +108,8 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   - full screen: the top bar's button, View > Full screen, Shift+F11 (Fullscreen API on the page;
     `platform::SetFullscreen`);
   - maximize a panel over the whole work area: Shift+Space on the focused panel, Window > Maximize, the
-    maximize buttons of the Viewport and the Code Editor (`MaximizePanelEvent`); the same again, or the
-    window's close button, restores;
+    button on the panel's tab (`MaximizePanelEvent`); the same again, or the window's close button,
+    restores;
   - hiding (`Visibility` component): the Outliner's eye hides an entity and its children in the editor
     only (one undo step), Details > *Hidden in game* hides it in Play mode and exported games; the
     renderer (`SceneSync::SetVisibilityView`), curve draws and viewport icons respect it; lights still
@@ -117,6 +117,10 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   - icons instead of button labels: Tabler Icons subset `VerteronIcons.ttf` (`tools/icons/build_icons.py`,
     `ICON_VT_*` in `IconsVerteron.h`) on the top bar, the viewport HUD, the Outliner, the file manager, the
     Code Editor and the Uploads panel, each with a tooltip.
+- [x] Review of the above (2026-12-30): icons centred on their buttons (they slid to the bottom right);
+  the maximize button sits on each panel's tab between the title and the close button (and restores on the
+  maximized window's title bar), replacing the toolbar buttons; the top bar's wordmark uses the logo's
+  letters (vector data from the logo SVG).
 - [ ] Manual browser check of the local folder (File > Open local folder, Chromium) with a native IDE: the
   feature exists since M4 (two-way mirroring, `vt build` / CMake for the IDE) but was never tried by hand.
 - [ ] Later (to be discussed, CurvesAndSurfaces 12): more parametrizations (control polygon, Foley–Nielson,

@@ -158,10 +158,7 @@ void CodeEditorPanel::DrawPreview(EditorContext& context) {
     ImGui::SameLine();
     DisabledIconButton(ICON_VT_BUILD "##build", "Build game code (Ctrl+B)");
     ImGui::SameLine();
-    if (EditorTheme::IconButton(ICON_VT_MAXIMIZE "##maximize", "Maximize the code editor (Shift+Space)")) {
-        context.Events().Post(MaximizePanelEvent{kId});
-    }
-    ImGui::SameLine();
+
     ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextDim);
     ImGui::TextUnformatted("read-only preview");
     ImGui::PopStyleColor();

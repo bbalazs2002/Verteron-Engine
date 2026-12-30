@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <optional>
+#include <cmath>
 
 #include <imgui_internal.h>
 #include <ImGuizmo.h>
@@ -18,9 +20,94 @@ namespace {
 
 constexpr const char* kDockspaceName = "VerteronDockspace";
 
-std::string WindowName(const PanelInfo& info) {
-    return std::string(info.title) + "###" + std::string(info.id);
+// Trailing spaces after the title leave room on the tab (or title bar) for the maximize button, between
+// the title and the close button. The id after ### keeps the layout independent of the title.
+std::string TitlePadding() {
+    const f32 space = std::max(ImGui::CalcTextSize(" ").x, 1.0f);
+    const int count = static_cast<int>(std::ceil((ImGui::GetFontSize() + 4.0f * EditorTheme::Scale()) / space));
+    return std::string(static_cast<usize>(std::clamp(count, 1, 16)), ' ');
 }
+
+std::string WindowName(const PanelInfo& info) {
+    return std::string(info.title) + TitlePadding() + "###" + std::string(info.id);
+}
+
+// Where the maximize button of a window goes: on its dock tab or its title bar, left of the close button.
+struct HeaderButton {
+    ImRect rect;
+    ImDrawList* draw = nullptr;
+    ImGuiWindow* owner = nullptr; // the window the tab or title bar belongs to (hover test)
+    bool shown = false;           // like the close button: on the selected or the hovered tab
+};
+
+std::optional<HeaderButton> HeaderButtonOf(ImGuiWindow* window) {
+    const ImGuiContext& g = *ImGui::GetCurrentContext();
+    const ImGuiStyle& style = g.Style;
+    const f32 size = g.FontSize;
+    const f32 gap = 2.0f * EditorTheme::Scale();
+    auto place = [&](const ImRect& header, ImGuiWindow* owner, ImDrawList* draw, bool shown) {
+        const f32 closeX = header.Max.x - style.FramePadding.x - size;
+        const f32 top = header.Min.y + (header.GetHeight() - size) * 0.5f;
+        HeaderButton button;
+        button.rect = ImRect(closeX - gap - size, top, closeX - gap, top + size);
+        button.owner = owner;
+        button.draw = draw;
+        button.shown = shown && button.rect.Min.x > header.Min.x + style.FramePadding.x;
+        return button;
+    };
+    if (window->DockIsActive) {
+        ImGuiDockNode* node = window->DockNode;
+        if (node == nullptr || node->TabBar == nullptr || node->IsHiddenTabBar() || node->HostWindow == nullptr) {
+            return std::nullopt;
+        }
+        ImGuiTabItem* tab = ImGui::TabBarFindTabByID(node->TabBar, window->TabId);
+        if (tab == nullptr || tab->LastFrameVisible < g.FrameCount - 1) {
+            return std::nullopt;
+        }
+        const ImVec2 pos = ImGui::TabBarGetTabPos(node->TabBar, tab);
+        const ImRect bb(pos, ImVec2(pos.x + tab->Width, node->TabBar->BarRect.Max.y));
+        const bool hovered = g.HoveredWindow == node->HostWindow && bb.Contains(g.IO.MousePos);
+        return place(bb, node->HostWindow, node->HostWindow->DrawList, hovered || node->TabBar->SelectedTabId == tab->ID);
+    }
+    if ((window->Flags & ImGuiWindowFlags_NoTitleBar) != 0) {
+        return std::nullopt;
+    }
+    return place(window->TitleBarRect(), window, window->DrawList, true);
+}
+
+} // namespace
+
+void EditorShell::DrawHeaderButton(ImGuiWindow* window, std::string_view id, bool maximized) {
+    const std::optional<HeaderButton> button = HeaderButtonOf(window);
+    if (!button || !button->shown) {
+        return;
+    }
+    const ImGuiContext& g = *ImGui::GetCurrentContext();
+    const bool hovered = (g.HoveredWindow == button->owner || g.HoveredWindow == window) && button->rect.Contains(g.IO.MousePos) &&
+                         !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        m_headerPress = std::string(id);
+    }
+    if (m_headerPress == id && ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
+        if (hovered) {
+            m_pendingMaximize = std::string(id);
+        }
+        m_headerPress.clear();
+    }
+    ImDrawList* draw = button->draw;
+    draw->PushClipRect(button->rect.Min, button->rect.Max, false);
+    if (hovered) {
+        draw->AddRectFilled(button->rect.Min, button->rect.Max, ImGui::GetColorU32(ImGuiCol_ButtonHovered), 3.0f * EditorTheme::Scale());
+    }
+    EditorTheme::DrawIcon(draw, button->rect, maximized ? ICON_VT_RESTORE : ICON_VT_MAXIMIZE,
+                          hovered ? Palette::BeamHover : ImGui::GetColorU32(ImGuiCol_Text));
+    draw->PopClipRect();
+    if (hovered) {
+        ImGui::SetTooltip(maximized ? "Restore (Shift+Space)" : "Maximize (Shift+Space)");
+    }
+}
+
+namespace {
 
 // ---- Settings handler: open/closed state of the panels, stored with the ImGui layout ----
 
@@ -216,7 +303,7 @@ void EditorShell::DrawMaximized(PanelRegistry::Entry& entry) {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     }
     bool open = true;
-    const std::string name = std::string(entry.info.title) + "  " ICON_VT_RESTORE " Shift+Space###maximized_" + std::string(entry.info.id);
+    const std::string name = std::string(entry.info.title) + TitlePadding() + "###maximized_" + std::string(entry.info.id);
     const bool visible = ImGui::Begin(name.c_str(), &open, flags);
     if (noPadding) {
         ImGui::PopStyleVar();
@@ -227,6 +314,7 @@ void EditorShell::DrawMaximized(PanelRegistry::Entry& entry) {
     if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
         m_focusedPanel = std::string(entry.info.id);
     }
+    DrawHeaderButton(ImGui::GetCurrentWindow(), entry.info.id, true);
     ImGui::End();
     if (!open) {
         m_maximized.clear(); // the close button restores
@@ -277,6 +365,7 @@ void EditorShell::DrawPanels() {
         if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
             m_focusedPanel = std::string(entry.info.id);
         }
+        DrawHeaderButton(ImGui::GetCurrentWindow(), entry.info.id, false);
         ImGui::End();
         if (!entry.open) {
             ImGui::MarkIniSettingsDirty();
@@ -286,6 +375,10 @@ void EditorShell::DrawPanels() {
         DrawMaximized(*maximized);
     } else {
         m_maximized.clear(); // closed meanwhile
+    }
+    if (!m_pendingMaximize.empty()) {
+        ToggleMaximized(m_pendingMaximize); // a header button: after the loop, which it would change
+        m_pendingMaximize.clear();
     }
 }
 
@@ -374,11 +467,14 @@ void EditorShell::DrawTopBar() {
                 ImGui::Dummy(ImVec2(mark, ImGui::GetTextLineHeight()));
                 ImGui::SameLine();
             }
-            ImGui::PushFont(EditorTheme::Fonts().uiBold, FontSize::Ui);
-            ImGui::PushStyleColor(ImGuiCol_Text, Palette::BeamHover);
-            ImGui::TextUnformatted("VERTERON");
-            ImGui::PopStyleColor();
-            ImGui::PopFont();
+            {
+                // The wordmark in the logo's own letters (vector data, sharp at any scale).
+                const f32 letters = 11.0f * s;
+                const ImVec2 cursor = ImGui::GetCursorScreenPos();
+                const f32 top = barMin.y + (ImGui::GetWindowHeight() - letters) * 0.5f;
+                EditorTheme::DrawWordmark(draw, ImVec2(cursor.x, top), letters, Palette::BeamHover);
+                ImGui::Dummy(ImVec2(EditorTheme::WordmarkWidth(letters), ImGui::GetTextLineHeight()));
+            }
             ImGui::SameLine(0.0f, 16.0f * s);
             DrawMenus();
             ImGui::PopStyleVar(); // regular padding for the buttons
