@@ -258,6 +258,37 @@ TEST_F(EditorFixture, GroupingMovesTheSelectionIntoANewGroupAsOneStep) {
     EXPECT_EQ(ParentOf(world, b), group);
 }
 
+TEST_F(EditorFixture, ScenePhysicsEditsAreUndoableAndPlayRestoresThem) {
+    EXPECT_EQ(context.GetScenePhysics(), ScenePhysics{});
+    ScenePhysics edited = context.GetScenePhysics();
+    edited.gravityStrength = 5.0f;
+    context.EditScenePhysics(edited, true);
+    edited.gravityStrength = 4.0f;
+    context.EditScenePhysics(edited, true); // the same drag: merged
+    context.EndContinuousEdit();
+    edited.forces.push_back(GlobalForce{});
+    context.EditScenePhysics(edited, false, "Add global force");
+    EXPECT_EQ(context.GetScenePhysics().forces.size(), 1u);
+    context.UndoLast();
+    EXPECT_TRUE(context.GetScenePhysics().forces.empty());
+    EXPECT_FLOAT_EQ(context.GetScenePhysics().gravityStrength, 4.0f);
+    context.UndoLast(); // the whole drag
+    EXPECT_FLOAT_EQ(context.GetScenePhysics().gravityStrength, 9.81f);
+    context.RedoLast();
+
+    const u64 revision = context.ScenePhysicsRevision();
+    context.Play();
+    ScenePhysics live = context.GetScenePhysics();
+    live.gravityStrength = 1.0f;
+    context.EditScenePhysics(live, false);
+    EXPECT_GT(context.ScenePhysicsRevision(), revision);
+    context.Stop();
+    EXPECT_FLOAT_EQ(context.GetScenePhysics().gravityStrength, 4.0f) << "Stop restores the settings";
+
+    context.ReplaceScene([](World&) {});
+    EXPECT_EQ(context.GetScenePhysics(), ScenePhysics{}) << "a new scene starts with the defaults";
+}
+
 TEST_F(EditorFixture, TypeNamesDescribeComponents) {
     EXPECT_EQ(EntityTypeName(world, Find("Sun"), false, nullptr).find("light") != std::string::npos, true);
     const Entity ball = context.CreateEmpty("Ball", kNullEntity);
@@ -475,7 +506,7 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     context.SetViewport(&viewport);
     PanelRegistry panels;
     RegisterBuiltinPanels(panels, log);
-    EXPECT_EQ(panels.Entries().size(), 11u);
+    EXPECT_EQ(panels.Entries().size(), 12u);
     // The Animation panel with a keyed clip on the selection.
     AnimationLibrary clips;
     AnimationEditor animation(clips, catalog);
@@ -489,7 +520,10 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     Animator animator;
     animator.clip = clip;
     world.Add(Find("Planet 1"), animator);
-    for (const char* id : {"settings", "uploads"}) { // closed by default; drawn here too
+    ScenePhysics physics;
+    physics.forces.push_back(GlobalForce{});
+    context.ResetScenePhysics(physics); // the Physics panel draws a force card too
+    for (const char* id : {"settings", "uploads", "physics"}) { // closed by default; drawn here too
         ASSERT_NE(panels.Find(id), nullptr) << id;
         panels.Find(id)->open = true;
     }

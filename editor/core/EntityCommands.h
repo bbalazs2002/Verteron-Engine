@@ -12,6 +12,7 @@
 
 #include "core/UndoStack.h"
 #include "ecs/EntitySnapshot.h"
+#include "physics/ScenePhysics.h"
 
 namespace vt::editor {
 
@@ -113,6 +114,32 @@ private:
     CreateEntitiesCommand m_create;
     CompositeCommand m_moves{"Group"};
     bool m_built = false;
+};
+
+// Sets the scene's physics settings (the Physics panel). Continuous edits (drags) merge into one undo step.
+class SetScenePhysicsCommand final : public IUndoableCommand {
+public:
+    SetScenePhysicsCommand(std::string name, ScenePhysics& target, u64& revision, ScenePhysics after, bool continuous)
+        : m_name(std::move(name)), m_target(target), m_revision(revision), m_before(target), m_after(std::move(after)),
+          m_continuous(continuous) {}
+
+    std::string_view Name() const override { return m_name; }
+    void Execute(CommandContext&) override { Apply(m_after); }
+    void Undo(CommandContext&) override { Apply(m_before); }
+    bool MergeWith(const IUndoableCommand& next) override;
+
+private:
+    void Apply(const ScenePhysics& value) {
+        m_target = value;
+        ++m_revision;
+    }
+
+    std::string m_name;
+    ScenePhysics& m_target;
+    u64& m_revision;
+    ScenePhysics m_before;
+    ScenePhysics m_after;
+    bool m_continuous;
 };
 
 // ---- Builders and helpers used by the editor ----

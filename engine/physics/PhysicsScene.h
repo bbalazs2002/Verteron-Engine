@@ -6,7 +6,7 @@
 //   1. syncs the bodies with the entities that have a Collider: new ones are made, removed ones dropped,
 //      changed settings or scale rebuild the body, and a node moved from outside (gizmo, game code)
 //      teleports its body; kinematic bodies are driven towards their node;
-//   2. steps the simulation at a fixed rate (60 Hz, at most kMaxStepsPerUpdate steps per update);
+//   2. steps the simulation at a fixed rate (the scene's global forces push the dynamic bodies in every step) (60 Hz, at most kMaxStepsPerUpdate steps per update);
 //   3. writes the poses of moving dynamic bodies back to their LocalTransform.
 // Jolt runs on the calling thread (its single-threaded job system): the game's systems and the physics
 // never run at the same time.
@@ -15,6 +15,7 @@
 
 #include "ecs/World.h"
 #include "physics/IPhysicsWorld.h"
+#include "physics/ScenePhysics.h"
 
 namespace vt {
 
@@ -44,6 +45,9 @@ public:
     // Only the sync (no time passes): bodies exist for queries before the first step.
     void Sync(World& world);
     PhysicsStats Stats() const;
+    // The scene's physics settings: sets the gravity and the global forces applied to every dynamic body in each
+    // step (the game code's SetGravity overrides the gravity until the next call).
+    void SetScenePhysics(const ScenePhysics& physics);
 
     std::optional<RayHit> Raycast(const glm::vec3& origin, const glm::vec3& direction, f32 maxDistance) const override;
     std::span<const ContactEvent> Contacts() const override;

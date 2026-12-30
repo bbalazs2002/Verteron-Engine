@@ -367,9 +367,16 @@ struct PhysicsScene::Impl {
     }
 
     void Step(f32 seconds) {
+        const bool pushing = globalAcceleration != glm::vec3(0.0f) || globalForce != glm::vec3(0.0f);
         for (auto& [entity, record] : records) {
             if (record.kinematicTarget) {
                 Bodies().MoveKinematic(record.id, ToJolt(record.position), ToJolt(record.rotation), seconds);
+            }
+            if (pushing && MotionOf(record) == BodyMotion::Dynamic) {
+                // Jolt clears the accumulated force after each step: the scene's forces are added every step
+                // (this also keeps the pushed bodies awake).
+                const f32 mass = std::max(record.body.mass, 1e-3f);
+                Bodies().AddForce(record.id, ToJolt(globalAcceleration * mass + globalForce));
             }
         }
         const JPH::EPhysicsUpdateError result = system.Update(seconds, 1, &temp, &jobs);
@@ -421,6 +428,8 @@ struct PhysicsScene::Impl {
     std::vector<ContactEvent> frameContacts;
     f32 accumulator = 0.0f;
     u32 stepsLastUpdate = 0;
+    glm::vec3 globalAcceleration{0.0f}; // the scene's acceleration-mode forces, summed
+    glm::vec3 globalForce{0.0f};        // the scene's force-mode forces, summed (newtons)
 };
 
 // Jolt is registered before the Impl (and its PhysicsSystem) exists and unregistered after it is gone.
@@ -454,6 +463,15 @@ void PhysicsScene::Update(World& world, f32 deltaSeconds) {
     s.contacts.TakeInto(s.frameContacts);
     if (s.stepsLastUpdate > 0) {
         s.WriteBack(world);
+    }
+}
+
+void PhysicsScene::SetScenePhysics(const ScenePhysics& physics) {
+    m_impl->system.SetGravity(ToJolt(physics.Gravity()));
+    m_impl->globalAcceleration = glm::vec3(0.0f);
+    m_impl->globalForce = glm::vec3(0.0f);
+    for (const GlobalForce& force : physics.forces) {
+        (force.mode == GlobalForceMode::Force ? m_impl->globalForce : m_impl->globalAcceleration) += force.Vector();
     }
 }
 

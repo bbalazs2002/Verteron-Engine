@@ -154,6 +154,10 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   a selected entity moves the selection); the entity type in the Details header; Camera Preview panel (the
   shared SceneRenderer in its own submit after the main one, at the viewport's size); *Create > Camera*;
   no selection in Play and Pause (Play clears it; neither the Outliner nor the viewport selects).
+- Scene physics (Architecture 6.4): `ScenePhysics` in the scene file ("physics": gravity direction and
+  strength, global forces with acceleration/force modes); `PhysicsScene::SetScenePhysics` applies the forces
+  every step; editor Physics panel (Edit > Physics..., + Add global force), undoable, live in Play, restored
+  on Stop; the player reads it too.
 
 ## Findings worth remembering
 

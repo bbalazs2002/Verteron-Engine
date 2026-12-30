@@ -133,6 +133,10 @@ bool EditorApp::CreateEditor() {
     // Physics last: it sees what the game code and the systems above moved this frame.
     m_context->AddSystem([this](World& world, f32 delta) {
         if (m_physics) {
+            if (m_physicsRevision != m_context->ScenePhysicsRevision()) { // edited in the Physics panel while playing
+                m_physicsRevision = m_context->ScenePhysicsRevision();
+                m_physics->SetScenePhysics(m_context->GetScenePhysics());
+            }
             m_physics->Update(world, delta);
         }
     });
@@ -314,6 +318,11 @@ bool EditorApp::LoadProjectScene() {
     for (const std::string& warning : loaded.warnings) {
         VT_LOG_WARN("project: {}: {}", kProjectScene, warning);
     }
+    std::vector<std::string> physicsWarnings;
+    m_context->ResetScenePhysics(LoadScenePhysics(json.Find("physics"), &physicsWarnings));
+    for (const std::string& warning : physicsWarnings) {
+        VT_LOG_WARN("project: {}: {}", kProjectScene, warning);
+    }
     m_gameCode->SetPendingComponents(std::move(loaded.unknown));
     VT_LOG_INFO("project: scene loaded ({} entities)", loaded.entities.size());
     m_context->SetStatus("Project loaded");
@@ -378,7 +387,9 @@ bool EditorApp::WriteSceneFile() {
     JsonWriteOptions options;
     options.indent = 2;
     NativeFileWriter writer;
-    if (!writer.WriteText(path, WriteJson(SaveScene(*m_world, m_catalog, m_gameCode->PendingComponents()), options))) {
+    JsonValue scene = SaveScene(*m_world, m_catalog, m_gameCode->PendingComponents());
+    scene.Set("physics", SaveScenePhysics(m_context->GetScenePhysics()));
+    if (!writer.WriteText(path, WriteJson(scene, options))) {
         VT_LOG_ERROR("project: cannot write {}", path);
         return false;
     }
@@ -602,6 +613,8 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     // can already query it.
     if (m_context->Mode() != EditorMode::Edit && !m_physics) {
         m_physics = std::make_unique<PhysicsScene>();
+        m_physics->SetScenePhysics(m_context->GetScenePhysics());
+        m_physicsRevision = m_context->ScenePhysicsRevision();
         m_physics->Sync(*m_world);
         m_gameCode->SetPhysics(m_physics.get());
     }

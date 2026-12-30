@@ -111,6 +111,7 @@ private:
     AnimationLibrary m_animations; // animation clips (project, or made in memory)
     std::unique_ptr<SweepSync> m_sweeps;
     std::unique_ptr<PhysicsScene> m_physics; // exists while playing (made on the first Play frame)
+    u64 m_physicsRevision = 0;               // the scene physics settings it was given
     u64 m_geometryRevision = ~0ull;
     std::vector<CurveDraw> m_curveDraws;
     UiFont m_uiFont;           // the game UI's font

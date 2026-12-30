@@ -9,6 +9,7 @@
 #include <ImGuizmo.h>
 
 #include "panels/CodeEditorPanel.h"
+#include "panels/PhysicsPanel.h"
 #include "panels/SettingsPanel.h"
 #include "core/EditorTheme.h"
 #include "core/IconsVerteron.h"
@@ -604,6 +605,9 @@ void EditorShell::DrawMenus() {
             c.GetSelection().Clear();
         }
         ImGui::Separator();
+        if (ImGui::MenuItem("Physics...")) {
+            OpenPanel(PhysicsPanel::kId);
+        }
         if (ImGui::MenuItem("Settings...")) {
             OpenPanel(SettingsPanel::kId);
         }

@@ -24,6 +24,7 @@
 #include "core/Selection.h"
 #include "core/UndoStack.h"
 #include "core/ViewportServices.h"
+#include "physics/ScenePhysics.h"
 #include "ecs/EntitySnapshot.h"
 #include "scene/CameraView.h"
 #include "ecs/World.h"
@@ -126,6 +127,15 @@ public:
     void Pause();  // Play -> Paused
     void Stop();   // Play/Paused -> Edit (restores the captured scene)
     void AddSystem(GameSystem system) { m_systems.push_back(std::move(system)); }
+    // The scene's physics settings (gravity, global forces; the Physics panel). Edits are undoable; in Play mode
+    // they apply to the running game and Stop brings back the settings from before Play.
+    const ScenePhysics& GetScenePhysics() const { return m_scenePhysics; }
+    void EditScenePhysics(ScenePhysics value, bool continuous, std::string name = "Edit physics");
+    // Replaces the settings without an undo step (a loaded scene, a new scene).
+    void ResetScenePhysics(ScenePhysics value = {});
+    // Changes on every change of the settings (the running simulation follows it).
+    u64 ScenePhysicsRevision() const { return m_scenePhysicsRevision; }
+
     // Play and Pause select nothing: clears a selection made meanwhile (e.g. by creating an entity).
     void DropPlaySelection();
     // Runs the gameplay systems when playing. Call once per frame before the scene is synchronized.
@@ -220,6 +230,9 @@ private:
     std::optional<ActiveCamera> m_gameCamera;
     IViewportRenderer* m_viewport = nullptr;
     ICameraPreview* m_cameraPreview = nullptr;
+    ScenePhysics m_scenePhysics;
+    ScenePhysics m_playScenePhysics; // the settings from before Play
+    u64 m_scenePhysicsRevision = 0;
     ProjectSession* m_project = nullptr;
     GeometryEditor* m_geometry = nullptr;
     AnimationEditor* m_animation = nullptr;

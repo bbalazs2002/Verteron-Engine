@@ -252,6 +252,11 @@ bool PlayerApp::StartGame() {
     for (const std::string& warning : loaded.warnings) {
         VT_LOG_WARN("player: {}: {}", m_manifest->scene, warning);
     }
+    std::vector<std::string> physicsWarnings;
+    m_scenePhysics = LoadScenePhysics(json.Find("physics"), &physicsWarnings);
+    for (const std::string& warning : physicsWarnings) {
+        VT_LOG_WARN("player: {}: {}", m_manifest->scene, warning);
+    }
     for (const PendingComponent& pending : loaded.unknown) {
         VT_LOG_WARN("player: {}: component {} is not registered by the game code (skipped)", m_manifest->scene,
                     pending.type);
@@ -327,6 +332,7 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
     }
     if ((m_frameIndex > 0 || m_manifest) && !m_physics) {
         m_physics = std::make_unique<PhysicsScene>(); // before the game code's Start systems
+        m_physics->SetScenePhysics(m_scenePhysics);
         m_physics->Sync(*m_world);
     }
     if (m_game) {

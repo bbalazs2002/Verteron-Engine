@@ -175,6 +175,79 @@ TEST_F(PhysicsSceneTest, AKinematicBodyFollowsItsNodeAndPushes) {
     EXPECT_GT(world.GetConst<LocalTransform>(ball)->position.x, 3.5f);            // pushed ahead of it
 }
 
+TEST_F(PhysicsSceneTest, SceneGravityAndGlobalForcesPushDynamicBodies) {
+    const Entity light = Ball(glm::vec3(0, 0, 0));
+    const Entity heavy = Ball(glm::vec3(0, 0, 10));
+    world.Get<RigidBody>(heavy)->mass = 4.0f;
+    world.Get<RigidBody>(light)->linearDamping = 0.0f;
+    world.Get<RigidBody>(heavy)->linearDamping = 0.0f;
+    PhysicsScene physics;
+    ScenePhysics settings;
+    settings.gravityDirection = {0.0f, 0.0f, 0.0f}; // no gravity
+    GlobalForce wind;
+    wind.direction = {2.0f, 0.0f, 0.0f}; // normalized when applied
+    wind.strength = 1.0f;                // 1 m/s² for every body
+    settings.forces.push_back(wind);
+    physics.SetScenePhysics(settings);
+    EXPECT_EQ(physics.Gravity(), glm::vec3(0.0f));
+    Run(physics, 1.0f);
+    // x = a t² / 2 = 0.5 m for both (acceleration mode), and nothing falls.
+    EXPECT_NEAR(world.GetConst<LocalTransform>(light)->position.x, 0.5f, 0.05f);
+    EXPECT_NEAR(world.GetConst<LocalTransform>(heavy)->position.x, 0.5f, 0.05f);
+    EXPECT_NEAR(world.GetConst<LocalTransform>(light)->position.y, 0.0f, 1e-3f);
+
+    // Force mode: 4 N moves the 1 kg ball four times as far as the 4 kg one.
+    settings.forces[0].mode = GlobalForceMode::Force;
+    settings.forces[0].strength = 4.0f;
+    settings.forces.push_back(GlobalForce{});
+    settings.forces[1].enabled = false; // switched off: no effect
+    physics.SetScenePhysics(settings);
+    physics.SetLinearVelocity(light, glm::vec3(0.0f));
+    physics.SetLinearVelocity(heavy, glm::vec3(0.0f));
+    const f32 lightStart = world.GetConst<LocalTransform>(light)->position.x;
+    const f32 heavyStart = world.GetConst<LocalTransform>(heavy)->position.x;
+    Run(physics, 1.0f);
+    const f32 lightMoved = world.GetConst<LocalTransform>(light)->position.x - lightStart;
+    const f32 heavyMoved = world.GetConst<LocalTransform>(heavy)->position.x - heavyStart;
+    EXPECT_NEAR(lightMoved, 2.0f, 0.15f);
+    EXPECT_NEAR(heavyMoved, 0.5f, 0.05f);
+
+    // Gravity sideways.
+    settings.forces.clear();
+    settings.gravityDirection = {0.0f, 0.0f, -1.0f};
+    settings.gravityStrength = 3.0f;
+    physics.SetScenePhysics(settings);
+    EXPECT_EQ(physics.Gravity(), glm::vec3(0.0f, 0.0f, -3.0f));
+}
+
+TEST(ScenePhysics, RoundTripsAndToleratesOldOrBadFiles) {
+    ScenePhysics physics;
+    physics.gravityDirection = {0.0f, 0.0f, -1.0f};
+    physics.gravityStrength = 3.5f;
+    GlobalForce wind;
+    wind.name = "Breeze";
+    wind.mode = GlobalForceMode::Force;
+    wind.direction = {0.0f, 0.0f, 1.0f};
+    wind.strength = 12.0f;
+    wind.enabled = false;
+    physics.forces.push_back(wind);
+    const JsonValue json = SaveScenePhysics(physics);
+    EXPECT_EQ(LoadScenePhysics(&json), physics);
+    EXPECT_EQ(LoadScenePhysics(nullptr), ScenePhysics{}); // a scene from before the settings
+
+    JsonValue bad;
+    std::string error;
+    ASSERT_TRUE(ParseJson(R"({"gravity": {"direction": [0, 1], "strength": "x"},
+                              "forces": [7, {"name": "Odd", "mode": "magic"}]})", bad, error)) << error;
+    std::vector<std::string> warnings;
+    const ScenePhysics loaded = LoadScenePhysics(&bad, &warnings);
+    EXPECT_EQ(loaded.Gravity(), glm::vec3(0.0f, -9.81f, 0.0f)); // the defaults stay
+    ASSERT_EQ(loaded.forces.size(), 1u);
+    EXPECT_EQ(loaded.forces[0].name, "Odd");
+    EXPECT_EQ(loaded.forces[0].mode, GlobalForceMode::Acceleration);
+    EXPECT_EQ(warnings.size(), 4u);
+}
+
 TEST(PhysicsScene, ScenesComeAndGo) {
     for (int i = 0; i < 3; ++i) {
         PhysicsScene a;

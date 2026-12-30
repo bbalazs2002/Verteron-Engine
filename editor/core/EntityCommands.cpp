@@ -133,6 +133,17 @@ void GroupEntitiesCommand::Undo(CommandContext& context) {
     context.selection.Prune(context.world);
 }
 
+// ---- SetScenePhysicsCommand ----
+
+bool SetScenePhysicsCommand::MergeWith(const IUndoableCommand& next) {
+    const auto* other = dynamic_cast<const SetScenePhysicsCommand*>(&next);
+    if (other == nullptr || !m_continuous || !other->m_continuous || &other->m_target != &m_target) {
+        return false;
+    }
+    m_after = other->m_after; // keep our `before`: one undo returns to the state before the drag
+    return true;
+}
+
 // ---- DestroyEntitiesCommand ----
 
 DestroyEntitiesCommand::DestroyEntitiesCommand(std::vector<Entity> roots) : m_roots(std::move(roots)) {

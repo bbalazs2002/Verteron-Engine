@@ -289,7 +289,7 @@ WebGPU-parancsok a fő szálon mennek.
 
 `VT_COMPONENT` / `VT_FIELD` leírók (név, típus, attribútumok: `Range`, `Hidden`, `ReadOnly`, `Color`,
 `EnumNames`, `AssetRef`, verzió). Erre épül a Details panel, a JSON jelenetfájl (`verteron.scene` v1,
-`SceneSerializer`; tűrő olvasás), a hot reload állapotátvitele és a jövőbeli migráció. Az export is ezeket a
+`SceneSerializer`; tűrő olvasás; a jelenetszintű beállítások, pl. a fizika, saját kulcson az entitások mellett), a hot reload állapotátvitele és a jövőbeli migráció. Az export is ezeket a
 JSON fájlokat csomagolja (`game.pak`, [18](#18-játékexport-és-saját-hosztolás)); bináris formátum nincs.
 
 ### 5.6 Asset rendszer
@@ -392,6 +392,14 @@ tesszelációs eljárások fölött.
   rendszerei után lép, és már a `Start` fázis előtt létezik; `ParallelEach`-ből nem hívható.
 - A Jolt egyszálú job systemje a hívó szálon fut; a többszálú illesztés a motor job systeméhez később.
 - Szerkesztő: *Create > Physics* (Ground, Box, Ball), az ütközőformák körvonala a viewportban.
+- **Jelenetszintű fizikai beállítások** (`ScenePhysics`, a jelenetfájl opcionális `"physics"` kulcsa; a régi
+  fájlok az alapértékeket kapják): gravitáció (irány és erősség, alapból lefelé 9,81 m/s²) és **globális erők**
+  listája (név, mód, irány, erősség, be/ki). Mód: *Acceleration* (minden testet egyformán gyorsít, mint a
+  gravitáció) vagy *Force* (newtonban, a könnyebb test jobban mozdul). A globális erők minden lépésben minden
+  dinamikus testre hatnak (a Jolt lépésenként törli az erőket; a tolt test ébren marad); a test gravitációs
+  szorzója csak a gravitációt skálázza. Szerkesztő: **Physics panel** (*Edit > Physics...*): gravitáció,
+  *+ Add global force*; visszavonható, Play alatt az élő játékra hat, Stop visszaállítja. A további
+  jelenetszintű fizikai beállítások is ide kerülnek. A játékkód `vt::SetGravity`-je felülírja a gravitációt.
 - Kiegészítő GPU-modulok `IGpuSimulation` mögött (M9): részecskék, ruha, puha testek, tömeges szimulációk
   (XPBD vagy AVBD), kétirányú csatolással a Jolthoz.
 
@@ -871,6 +879,7 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
   célpufferek és a Hi-Z nem méreteződnek oda-vissza), a játék görbéivel és UI-jával. Lusta: csak akkor renderel,
   ha a panel látszik, és a kamera, a jelenet, a méret vagy a nézet változott, illetve Play módban. *Create > Camera*
   a szerkesztő kamerájának helyén és irányában hoz létre kamerát (inaktívat, ha már van aktív).
+- **Physics panel:** a jelenet fizikai beállításai ([6.4](#64-fizika)).
 - **Kijelölés Play és Pause módban: nincs.** A Play gomb megszünteti a kijelölést; sem az Outlinerben, sem a
   viewportban nem lehet kijelölni (a közben létrehozott entitás sem marad kijelölve). Stop után üres a kijelölés.
 

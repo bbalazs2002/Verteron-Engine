@@ -512,6 +512,7 @@ void EditorContext::Play() {
     m_playSnapshot.Clear();
     m_playSnapshot.CaptureAll(m_world);
     m_selection.Clear(); // nothing is selected while the game runs (Play and Pause)
+    m_playScenePhysics = m_scenePhysics;
     m_undo.SetRecording(false);
     m_mode = EditorMode::Play;
     m_events.Post(ModeChangedEvent{m_mode});
@@ -535,11 +536,27 @@ void EditorContext::Stop() {
     }
     m_playSnapshot.Clear();
     m_selection.Clear();
+    if (!(m_scenePhysics == m_playScenePhysics)) {
+        ResetScenePhysics(m_playScenePhysics);
+    }
     m_undo.SetRecording(true);
     m_mode = EditorMode::Edit;
     m_hierarchyDirty = true;
     m_events.Post(ModeChangedEvent{m_mode});
     VT_LOG_INFO("editor: stop (scene restored)");
+}
+
+void EditorContext::EditScenePhysics(ScenePhysics value, bool continuous, std::string name) {
+    if (value == m_scenePhysics) {
+        return;
+    }
+    Execute(std::make_unique<SetScenePhysicsCommand>(std::move(name), m_scenePhysics, m_scenePhysicsRevision,
+                                                     std::move(value), continuous));
+}
+
+void EditorContext::ResetScenePhysics(ScenePhysics value) {
+    m_scenePhysics = std::move(value);
+    ++m_scenePhysicsRevision;
 }
 
 void EditorContext::DropPlaySelection() {
@@ -568,6 +585,7 @@ void EditorContext::ReplaceScene(const std::function<void(World&)>& build) {
         m_world.Destroy(e);
     }
     build(m_world);
+    ResetScenePhysics(); // the loader sets the scene's own settings after this
     m_selection.Clear();
     m_undo.Clear();
     m_hierarchyDirty = true;

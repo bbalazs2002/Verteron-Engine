@@ -90,6 +90,7 @@ private:
     AnimationLibrary m_animations;
     std::unique_ptr<SweepSync> m_sweeps;
     std::unique_ptr<PhysicsScene> m_physics;
+    ScenePhysics m_scenePhysics; // the scene file's gravity and global forces
     std::vector<CurveDraw> m_curveDraws;
     UiFont m_uiFont;
     UiPointer m_uiPointer;

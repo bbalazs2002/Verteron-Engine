@@ -53,6 +53,7 @@ add_library(vt_core STATIC
     scene/SweepSync.cpp
     scene/SceneComponents.cpp
     physics/PhysicsComponents.cpp
+    physics/ScenePhysics.cpp
     ui/UiComponents.cpp
     ui/UiFont.cpp
     ui/UiSystem.cpp
