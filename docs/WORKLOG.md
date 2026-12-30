@@ -165,7 +165,8 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   for new projects and `vt new`. Editor Input panel (Window > Input): all actions alike (rename, kind,
   description, + Key capture, + Mouse, axis scale), usage count from scanning src/ (string literals, places in a
   tooltip), any action removable with a confirmation when the code uses it, "asked for by the code, not defined"
-  list with Define; undoable and live in Play. Every editor window opens from the Window menu (sorted), and
+  list with Define; undoable and live in Play. A smarter usage scanner (C++ analysis instead of string literals) is listed
+  as a development opportunity (Architecture 22). Every editor window opens from the Window menu (sorted), and
   only there.
 
 ## Findings worth remembering

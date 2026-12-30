@@ -1134,6 +1134,10 @@ Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M
 - Képkockánkénti feltöltési ring a `queue.writeBuffer` helyett, ha mérés szerint az a szűk keresztmetszet.
 - Az Installer ne töltse le újra a változatlan (azonos digestű) image-et.
 - Hálózati többjátékos mód; közös, valós idejű szerkesztés; fordítás a kliensen.
+- **Bemeneti akciók használatának felderítése:** az Input panel ma a forrásokban az akció nevével egyező
+  sztringliterálokat számolja ([11.6](#116-bemenet-billentyűzet-és-egér)). Kifinomultabb szkenner: C++-elemzés
+  (pl. a fordító AST-je alapján) csak a valódi `Action(...)` hívásokra és a nevet továbbadó konstansokra,
+  a futás közben összerakott nevek jelzése, a naplóüzenetek és egyéb azonos szövegek kiszűrése.
 - **Görbék és felületek** (az M10 jelöltjei, megbeszélendő):
   - kísérleti reprezentációk: T-spline; Newton-forma; PH-görbék (polinomiális ívhossz, racionális offset);
     klotoid (utak, sínek átmenetívei); THB-, LR- és PHT-splineok; subdivision felületek (Catmull–Clark,
