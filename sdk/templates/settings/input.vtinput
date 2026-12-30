@@ -1,0 +1,16 @@
+{
+  "format": "verteron.input",
+  "version": 1,
+  "actions": {
+    "Move X": {
+      "kind": "axis",
+      "description": "Walk left and right",
+      "bindings": [{"input": "D"}, {"input": "A", "scale": -1}, {"input": "Right"}, {"input": "Left", "scale": -1}]
+    },
+    "Move Z": {
+      "kind": "axis",
+      "description": "Walk forward and back",
+      "bindings": [{"input": "W"}, {"input": "S", "scale": -1}, {"input": "Up"}, {"input": "Down", "scale": -1}]
+    }
+  }
+}

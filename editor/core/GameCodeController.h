@@ -47,6 +47,10 @@ public:
     // project path, or empty if the project already has game code.
     static std::string WriteStarterCode(const std::string& root);
     static std::string_view StarterCode();
+    // The starter input map (settings/input.vtinput with the actions the starter code asks for), written when
+    // the project has none. Returns the written project path or empty.
+    static std::string WriteStarterInputMap(const std::string& root);
+    static std::string_view StarterInputMap();
 
     // Call every frame before the editor ticks: starts the game on Play, runs it while playing.
     void Tick(f32 deltaSeconds);
@@ -86,7 +90,6 @@ private:
     std::vector<PendingComponent> m_pending;
     std::string m_statusText;
     bool m_playing = false;
-    u64 m_actionsRevision = 0; // of the input actions last handed to the context
     bool m_loadIsReload = false;
     bool m_autoBuild = true;
     f64 m_buildAt = -1.0; // when the debounced automatic build is due (< 0: none)

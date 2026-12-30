@@ -79,40 +79,35 @@ TEST(InputActions, NamesRoundTrip) {
     EXPECT_FALSE(ParseInputName("Banana").has_value());
 }
 
-TEST(InputActions, BindingsFileRoundTripsAndOverridesDefaults) {
-    InputBindings bindings;
-    bindings.actions["Jump"] = {{InputSource::Key, 'J', 1.0f}, {InputSource::MouseButton, 1, 1.0f}};
-    bindings.actions["Look X"] = {{InputSource::MouseAxis, 0, 0.02f}};
-    bindings.actions["Unbound"] = {};
-    bindings.defined["Use"] = ProjectInputAction{InputActionKind::Axis, "Open doors"};
-    bindings.defined["Wave"] = ProjectInputAction{}; // no binding at all
-    const std::string text = WriteJson(SaveInputBindings(bindings));
+TEST(InputActions, InputMapRoundTripsAndToleratesBadEntries) {
+    InputMap map;
+    map.actions["Jump"] = InputAction{InputActionKind::Button, "Jump up", {{InputSource::Key, 'J', 1.0f}, {InputSource::MouseButton, 1, 1.0f}}};
+    map.actions["Look X"] = InputAction{InputActionKind::Axis, "", {{InputSource::MouseAxis, 0, 0.02f}}};
+    map.actions["Wave"] = InputAction{}; // no binding at all
+    const std::string text = WriteJson(SaveInputMap(map));
     JsonValue json;
     std::string error;
     ASSERT_TRUE(ParseJson(text, json, error)) << error;
-    InputBindings loaded;
-    ASSERT_TRUE(LoadInputBindings(json, loaded, error)) << error;
-    EXPECT_EQ(loaded, bindings);
+    InputMap loaded;
+    ASSERT_TRUE(LoadInputMap(json, loaded, error)) << error;
+    EXPECT_EQ(loaded, map);
+    ASSERT_NE(loaded.Find("Look X"), nullptr);
+    EXPECT_EQ(loaded.Find("Look X")->kind, InputActionKind::Axis);
+    EXPECT_EQ(loaded.Find("Missing"), nullptr);
 
-    InputAction jump{"Jump", InputActionKind::Button, "", {{InputSource::Key, 32, 1.0f}}};
-    EXPECT_EQ(loaded.For(jump).size(), 2u); // the project's list replaces the defaults
-    InputAction other{"Other", InputActionKind::Button, "", {{InputSource::Key, 32, 1.0f}}};
-    EXPECT_EQ(loaded.For(other).size(), 1u);
-    InputAction use{"Use", InputActionKind::Button, "", {}, true}; // the game code asks for the project's "Use"
-    EXPECT_EQ(loaded.KindOf(use), InputActionKind::Axis);
-    use.name = "Missing";
-    EXPECT_EQ(loaded.KindOf(use), InputActionKind::Button);
-    EXPECT_TRUE(loaded.For(use).empty());
-
-    // Unknown inputs are skipped with a warning; a wrong format fails.
-    ASSERT_TRUE(ParseJson(R"({"format":"verteron.input","version":1,"actions":{"Jump":[{"input":"Banana"},{"input":"K"}]}})",
+    // Unknown inputs and kinds are skipped with a warning; a wrong format fails.
+    ASSERT_TRUE(ParseJson(R"({"format":"verteron.input","version":1,"actions":{"Jump":{"kind":"stick",
+                          "bindings":[{"input":"Banana"},{"input":"K"}]}, "Bad": 3}})",
                           json, error));
     std::vector<std::string> warnings;
-    ASSERT_TRUE(LoadInputBindings(json, loaded, error, &warnings)) << error;
-    EXPECT_EQ(loaded.actions["Jump"].size(), 1u);
-    EXPECT_FALSE(warnings.empty());
+    ASSERT_TRUE(LoadInputMap(json, loaded, error, &warnings)) << error;
+    ASSERT_NE(loaded.Find("Jump"), nullptr);
+    EXPECT_EQ(loaded.Find("Jump")->bindings.size(), 1u);
+    EXPECT_EQ(loaded.Find("Jump")->kind, InputActionKind::Button);
+    EXPECT_EQ(loaded.Find("Bad"), nullptr);
+    EXPECT_EQ(warnings.size(), 3u);
     ASSERT_TRUE(ParseJson(R"({"format":"verteron.scene"})", json, error));
-    EXPECT_FALSE(LoadInputBindings(json, loaded, error));
+    EXPECT_FALSE(LoadInputMap(json, loaded, error));
 }
 
 } // namespace

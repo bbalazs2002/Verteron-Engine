@@ -259,40 +259,33 @@ TEST_F(EditorFixture, GroupingMovesTheSelectionIntoANewGroupAsOneStep) {
     EXPECT_EQ(ParentOf(world, b), group);
 }
 
-TEST_F(EditorFixture, InputBindingEditsAreUndoableAndTheKeyCaptureHandsOverOneKey) {
-    EXPECT_TRUE(context.GetInputBindings().actions.empty());
-    const u64 revision = context.InputBindingsRevision();
-    InputBindings edited;
-    edited.actions["Jump"] = {{InputSource::Key, 'J', 1.0f}};
-    context.EditInputBindings(edited, false, "Bind J to Jump");
-    EXPECT_EQ(context.GetInputBindings(), edited);
-    EXPECT_GT(context.InputBindingsRevision(), revision);
-    context.EditInputBindings(edited, false); // unchanged: no undo step
-    context.UndoLast();
-    EXPECT_TRUE(context.GetInputBindings().actions.empty());
+TEST_F(EditorFixture, InputMapEditsAreUndoableAndTheKeyCaptureHandsOverOneKey) {
+    EXPECT_TRUE(context.GetInputMap().actions.empty());
+    const u64 revision = context.InputMapRevision();
+    const std::string added = InputPanel::AddAction(context);
+    EXPECT_EQ(added, "New action");
+    EXPECT_EQ(InputPanel::AddAction(context), "New action 2");
+    EXPECT_GT(context.InputMapRevision(), revision);
+    EXPECT_TRUE(InputPanel::RenameAction(context, "New action", "Jump"));
+    EXPECT_FALSE(InputPanel::RenameAction(context, "Jump", "New action 2")); // taken
+    EXPECT_FALSE(InputPanel::RenameAction(context, "Jump", ""));
+    ASSERT_NE(context.GetInputMap().Find("Jump"), nullptr);
+    InputMap edited = context.GetInputMap();
+    edited.actions["Jump"].bindings = {{InputSource::Key, 'J', 1.0f}};
+    context.EditInputMap(edited, false, "Bind J to Jump");
+    context.EditInputMap(edited, false); // unchanged: no undo step
+    InputPanel::RemoveAction(context, "Jump");
+    EXPECT_EQ(context.GetInputMap().Find("Jump"), nullptr);
+    context.UndoLast(); // the removal
+    ASSERT_NE(context.GetInputMap().Find("Jump"), nullptr);
+    EXPECT_EQ(context.GetInputMap().Find("Jump")->bindings.size(), 1u);
+    context.UndoLast(); // the binding
+    EXPECT_TRUE(context.GetInputMap().Find("Jump")->bindings.empty());
     context.RedoLast();
-    EXPECT_EQ(context.GetInputBindings(), edited);
-    context.ResetInputBindings(); // a new project: defaults, no undo step
-    EXPECT_TRUE(context.GetInputBindings().actions.empty());
-
-    // Rows: game code actions, project actions, and a project action the game code asks for.
-    context.SetInputActions({InputAction{"Jump", InputActionKind::Button, "", {}},
-                             InputAction{"Use", InputActionKind::Button, "", {}, true}});
-    InputBindings project;
-    project.defined["Use"] = ProjectInputAction{InputActionKind::Axis, "Doors"};
-    project.defined["Wave"] = ProjectInputAction{};
-    context.EditInputBindings(project, false, "Define actions");
-    const std::vector<InputPanel::Row> rows = InputPanel::Rows(context);
-    ASSERT_EQ(rows.size(), 3u);
-    EXPECT_TRUE(rows[0].declaredInCode && !rows[0].definedInProject);
-    EXPECT_EQ(rows[1].action.kind, InputActionKind::Axis);
-    EXPECT_EQ(rows[1].action.description, "Doors");
-    EXPECT_TRUE(rows[1].declaredInCode && rows[1].definedInProject);
-    EXPECT_EQ(rows[2].action.name, "Wave");
-    EXPECT_FALSE(rows[2].declaredInCode);
-    context.UndoLast();
-    EXPECT_EQ(InputPanel::Rows(context).size(), 2u);
-    context.SetInputActions({});
+    EXPECT_EQ(context.GetInputMap(), edited);
+    EXPECT_EQ(InputPanel::AddAction(context, "Jump"), "Jump"); // already there: nothing added
+    context.ResetInputMap(); // a new project: empty, no undo step
+    EXPECT_TRUE(context.GetInputMap().actions.empty());
 
     context.SetCapturingKey(true);
     EXPECT_TRUE(context.CapturingKey());
@@ -568,14 +561,13 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     ScenePhysics physics;
     physics.forces.push_back(GlobalForce{});
     context.ResetScenePhysics(physics); // the Physics panel draws a force card too
-    // The Input panel: a button and an axis action, one rebound, plus a binding of an undeclared action.
-    context.SetInputActions({InputAction{"Jump", InputActionKind::Button, "Jump up", {{InputSource::Key, 32, 1.0f}}},
-                             InputAction{"Move X", InputActionKind::Axis, "", {{InputSource::Key, 'D', 1.0f}}}});
-    InputBindings inputBindings;
-    inputBindings.actions["Move X"] = {{InputSource::Key, 'L', 1.0f}, {InputSource::MouseAxis, 0, 0.01f}};
-    inputBindings.actions["Old"] = {};
-    inputBindings.defined["Wave"] = ProjectInputAction{InputActionKind::Axis, "Say hello"};
-    context.ResetInputBindings(inputBindings);
+    // The Input panel: a button, an axis and an unbound action, one used by the code, one asked for but missing.
+    InputMap inputMap;
+    inputMap.actions["Jump"] = InputAction{InputActionKind::Button, "Jump up", {{InputSource::Key, 32, 1.0f}}};
+    inputMap.actions["Move X"] = InputAction{InputActionKind::Axis, "", {{InputSource::Key, 'L', 1.0f}, {InputSource::MouseAxis, 0, 0.01f}}};
+    inputMap.actions["Wave"] = InputAction{};
+    context.ResetInputMap(inputMap);
+    context.SetInputUsage(ScanInputUsage({{"src/game.cpp", "auto a = game.Action(\"Jump\"); auto b = game.Action(\"Fly\");"}}));
     for (const char* id : {"settings", "uploads", "physics", "input"}) { // closed by default; drawn here too
         ASSERT_NE(panels.Find(id), nullptr) << id;
         panels.Find(id)->open = true;
@@ -902,6 +894,29 @@ TEST(ProjectSession, EventsBecomeEffectsAndState) {
     EXPECT_EQ(dirtyMessages, 2u);
 }
 
+TEST(InputUsage, CountsNameLiteralsOutsideCommentsAndFindsActionCalls) {
+    const InputUsage usage = ScanInputUsage({
+        {"src/game.cpp", "// game.Action(\"Commented\")\n"
+                         "static vt::Action g_jump;\n"
+                         "VT_GAME_MODULE(game) {\n"
+                         "    g_jump = game.Action( \"Jump\" );\n"
+                         "    /* \"Block\" */ char q = '\"'; vt::Log(\"Jump\");\n"
+                         "    auto x = MyAction(\"NotACall\");\n"
+                         "}\n"},
+        {"src/other.h", "inline const char* kName = \"Jump\";\n"},
+    });
+    const std::vector<CodePlace>& jump = usage.PlacesOf("Jump");
+    ASSERT_EQ(jump.size(), 3u);
+    EXPECT_EQ(jump[0], (CodePlace{"src/game.cpp", 4}));
+    EXPECT_EQ(jump[1], (CodePlace{"src/game.cpp", 5}));
+    EXPECT_EQ(jump[2], (CodePlace{"src/other.h", 1}));
+    EXPECT_TRUE(usage.PlacesOf("Commented").empty());
+    EXPECT_TRUE(usage.PlacesOf("Block").empty());
+    ASSERT_EQ(usage.requested.size(), 1u); // MyAction(...) is not Action(...)
+    EXPECT_EQ(usage.requested.begin()->first, "Jump");
+    EXPECT_EQ(DescribePlaces(jump, 2), "src/game.cpp:4, src/game.cpp:5 and 1 more");
+}
+
 TEST(GameCodeController, WritesStarterCodeOnlyIntoProjectsWithoutSources) {
     namespace fs = std::filesystem;
     const fs::path root = fs::temp_directory_path() / ("vt_starter_" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()));
@@ -911,6 +926,19 @@ TEST(GameCodeController, WritesStarterCodeOnlyIntoProjectsWithoutSources) {
     EXPECT_EQ(GameCodeController::WriteStarterCode(root.string()), "src/game.cpp");
     EXPECT_TRUE(fs::exists(root / "src" / "game.cpp"));
     EXPECT_EQ(GameCodeController::WriteStarterCode(root.string()), ""); // already has game code
+    // The starter input map holds the actions the starter code asks for.
+    EXPECT_EQ(GameCodeController::WriteStarterInputMap(root.string()), "settings/input.vtinput");
+    EXPECT_EQ(GameCodeController::WriteStarterInputMap(root.string()), ""); // kept
+    JsonValue json;
+    std::string error;
+    ASSERT_TRUE(ParseJson(std::string(GameCodeController::StarterInputMap()), json, error)) << error;
+    InputMap map;
+    ASSERT_TRUE(LoadInputMap(json, map, error)) << error;
+    const InputUsage usage = ScanProjectInputUsage(root.string());
+    ASSERT_FALSE(usage.requested.empty());
+    for (const auto& [name, places] : usage.requested) {
+        EXPECT_NE(map.Find(name), nullptr) << name << " (asked for by the starter code)";
+    }
     fs::remove_all(root);
 }
 

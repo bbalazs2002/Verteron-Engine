@@ -159,12 +159,14 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   every step; editor Physics panel (Window > Physics, + Add global force), undoable, live in Play, restored
   on Stop; the player reads it too.
 - Keyboard and mouse input (Architecture 11.6, module ABI 7): `InputState` (keys, buttons, pressed/released per
-  frame, position, delta, wheel), named actions with default bindings declared by game code
-  (`registry.ButtonAction` / `AxisAction`, `vt::Action`), direct queries, `vt::LockPointer`; project bindings in
-  `settings/input.vtinput` (exported with the game); editor Input panel (Window > Input, + Key capture,
-  + Mouse, axis scale, Reset, undeclared bindings), undoable and live in Play; the starter code gains a Walker.
-  Project-defined actions (+ Add action: name, button/axis, description; `registry.Action(name)` in code);
-  defaults and descriptions are optional. Every editor window opens from the Window menu (sorted), and only there.
+  frame, position, delta, wheel); every action is described in the project's input map `settings/input.vtinput`
+  (name, button/axis, description, bindings; no code registration), game code asks by name
+  (`game.Action("Jump")`, `vt::Action`); direct queries, `vt::LockPointer`; exported with the game; starter map
+  for new projects and `vt new`. Editor Input panel (Window > Input): all actions alike (rename, kind,
+  description, + Key capture, + Mouse, axis scale), usage count from scanning src/ (string literals, places in a
+  tooltip), any action removable with a confirmation when the code uses it, "asked for by the code, not defined"
+  list with Define; undoable and live in Play. Every editor window opens from the Window menu (sorted), and
+  only there.
 
 ## Findings worth remembering
 

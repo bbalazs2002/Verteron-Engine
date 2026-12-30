@@ -140,19 +140,18 @@ TEST_F(ScriptHostTest, CurveQueriesAnswerFromTheLibrary) {
 }
 
 TEST_F(ScriptHostTest, InputActionsAndRawInput) {
-    const VtInputBinding jumpKeys[] = {{VT_INPUT_KEY, 32, 1.0f}, {VT_INPUT_MOUSE_BUTTON, 0, 1.0f}};
-    const VtInputActionDesc jump{"Jump", VT_INPUT_ACTION_BUTTON, "Jump up", jumpKeys, 2};
-    const VtInputBinding moveKeys[] = {{VT_INPUT_KEY, 'D', 1.0f}, {VT_INPUT_KEY, 'A', -1.0f}, {VT_INPUT_MOUSE_AXIS, 0, 0.1f},
-                                       {VT_INPUT_KEY, 999, 1.0f}}; // the last one is invalid: skipped
-    const VtInputActionDesc move{"Move X", VT_INPUT_ACTION_AXIS, nullptr, moveKeys, 4};
-    const u64 revision = host.InputActionsRevision();
-    EXPECT_EQ(api.inputActionRegister(api.context, &jump), 0);
-    EXPECT_EQ(api.inputActionRegister(api.context, &move), 1);
-    EXPECT_EQ(api.inputActionRegister(api.context, &jump), -1); // the name is taken
-    EXPECT_EQ(api.inputActionRegister(api.context, nullptr), -1);
-    EXPECT_GT(host.InputActionsRevision(), revision);
-    ASSERT_EQ(host.InputActions().size(), 2u);
-    EXPECT_EQ(host.InputActions()[1].defaults.size(), 3u);
+    InputMap map;
+    map.actions["Jump"] = InputAction{InputActionKind::Button, "", {{InputSource::Key, 32, 1.0f}, {InputSource::MouseButton, 0, 1.0f}}};
+    map.actions["Move X"] = InputAction{InputActionKind::Axis, "",
+                                        {{InputSource::Key, 'D', 1.0f}, {InputSource::Key, 'A', -1.0f}, {InputSource::MouseAxis, 0, 0.1f}}};
+    host.SetInputMap(&map);
+    EXPECT_EQ(api.inputActionFind(api.context, "Jump"), 0);
+    EXPECT_EQ(api.inputActionFind(api.context, "Move X"), 1);
+    EXPECT_EQ(api.inputActionFind(api.context, "Jump"), 0); // the same name: the same id
+    EXPECT_EQ(api.inputActionFind(api.context, "Later"), 2); // not in the map (yet): never fires
+    EXPECT_EQ(api.inputActionFind(api.context, ""), -1);
+    EXPECT_EQ(api.inputActionFind(api.context, nullptr), -1);
+    ASSERT_EQ(host.InputActions().size(), 3u);
 
     host.SetKeyDown(32, true);
     EXPECT_EQ(api.inputAction(api.context, 0, VT_INPUT_PRESSED), 1.0f);
@@ -169,16 +168,15 @@ TEST_F(ScriptHostTest, InputActionsAndRawInput) {
     EXPECT_FLOAT_EQ(api.inputAction(api.context, 1, VT_INPUT_VALUE), -1.0f + 0.5f);
     EXPECT_FLOAT_EQ(api.inputQuery(api.context, VT_INPUT_MOUSE_AXIS, 1, VT_INPUT_VALUE), 2.0f);
     EXPECT_FLOAT_EQ(api.inputQuery(api.context, VT_INPUT_KEY, 'A', VT_INPUT_DOWN), 1.0f);
-    EXPECT_EQ(api.inputAction(api.context, 7, VT_INPUT_DOWN), 0.0f); // no such action
+    EXPECT_EQ(api.inputAction(api.context, 2, VT_INPUT_DOWN), 0.0f);
+    EXPECT_EQ(api.inputAction(api.context, 7, VT_INPUT_DOWN), 0.0f); // no such id
 
-    // The project's bindings replace the defaults.
-    InputBindings bindings;
-    bindings.actions["Move X"] = {InputBinding{InputSource::Key, 'L', 1.0f}};
-    host.SetInputBindings(&bindings);
-    EXPECT_FLOAT_EQ(api.inputAction(api.context, 1, VT_INPUT_VALUE), 0.0f);
-    host.SetKeyDown('L', true);
-    EXPECT_FLOAT_EQ(api.inputAction(api.context, 1, VT_INPUT_VALUE), 1.0f);
-    host.SetInputBindings(nullptr);
+    // The map changes while running (the editor's Input panel): the new kind and bindings apply at once.
+    map.actions["Later"] = InputAction{InputActionKind::Axis, "", {{InputSource::Key, 'Q', -1.0f}}};
+    host.SetKeyDown('Q', true);
+    EXPECT_FLOAT_EQ(api.inputAction(api.context, 2, VT_INPUT_VALUE), -1.0f);
+    host.SetInputMap(nullptr);
+    EXPECT_EQ(api.inputAction(api.context, 0, VT_INPUT_DOWN), 0.0f); // no map: nothing fires
 
     host.Input().SetMousePosition({10.0f, 20.0f}, true);
     host.SetPointerLocked(true);
@@ -192,21 +190,6 @@ TEST_F(ScriptHostTest, InputActionsAndRawInput) {
     api.inputSetPointerLock(api.context, 1);
     EXPECT_EQ(host.TakePointerLockRequest(), std::optional<bool>(true));
     EXPECT_FALSE(host.TakePointerLockRequest().has_value()); // consumed
-
-    // Without defaults, and an action defined in the project (its kind comes from there).
-    const VtInputActionDesc bare{"Crouch", VT_INPUT_ACTION_BUTTON, nullptr, nullptr, 0};
-    EXPECT_EQ(api.inputActionRegister(api.context, &bare), 2);
-    const VtInputActionDesc project{"Lean", VT_INPUT_ACTION_PROJECT, nullptr, nullptr, 0};
-    EXPECT_EQ(api.inputActionRegister(api.context, &project), 3);
-    EXPECT_TRUE(host.InputActions()[3].fromProject);
-    EXPECT_EQ(api.inputAction(api.context, 2, VT_INPUT_DOWN), 0.0f); // unbound
-    InputBindings projectBindings;
-    projectBindings.defined["Lean"] = ProjectInputAction{InputActionKind::Axis, ""};
-    projectBindings.actions["Lean"] = {InputBinding{InputSource::Key, 'Q', -1.0f}};
-    host.SetKeyDown('Q', true);
-    host.SetInputBindings(&projectBindings);
-    EXPECT_FLOAT_EQ(api.inputAction(api.context, 3, VT_INPUT_VALUE), -1.0f); // an axis: the scale counts
-    host.SetInputBindings(nullptr);
 
     host.ClearRegistrations();
     EXPECT_TRUE(host.InputActions().empty());

@@ -790,15 +790,19 @@ jelenetben megmaradnak (`PendingComponent`), és a típus regisztrálásakor vis
   egérgombok, a képkockán belüli `pressed`/`released`, az egér helye (a játék képének pixelei), a képkocka
   elmozdulása és görgetése. A futtató képkocka végén (`EndInputFrame`) törli az egy képkockás értékeket;
   fókuszvesztéskor minden felenged.
-- **Akciók** (`engine/input/InputActions`): a játékkód a modul törzsében nevesített akciókat ad meg, opcionális
-  leírással és alapértelmezett kötésekkel (`registry.ButtonAction("Jump")`, `registry.AxisAction("Move X", ...)`);
-  vagy a projekt definiálja őket az Input panelen (név, típus, leírás), és a játékkód név szerint kéri
-  (`registry.Action("Use")`, `VT_INPUT_ACTION_PROJECT`: a típust a projekt adja, definíció nélkül gomb).
-  A gomb akció bármelyik kötésére lenyomott; a tengely a lenyomott billentyűk/gombok `scale` értékeit
-  összegzi (-1..1 közé vágva), és hozzáadja az egértengelyek `scale` × elmozdulását.
-- **Kötések:** a projekt akciói (`defined`) és kötései akciónév szerint (`actions`) a `settings/input.vtinput`
-  fájlban (`verteron.input` v1); egy akció kötéslistája teljesen lecseréli az alapértelmezést. A szerkesztő *Input* panelje
-  (*Window > Input*) szerkeszti (visszavonható, Play közben is azonnal hat); az export a játékcsomagba teszi.
+- **Akciók** (`engine/input/InputActions`): minden akciót egyformán a projekt **leírófájlja**, a
+  `settings/input.vtinput` (`verteron.input` v1) ír le: név, típus (`button`/`axis`), opcionális leírás és
+  kötések (lehet üres). Kódbeli regisztráció nincs: a játékkód a modul törzsében név szerint kéri
+  (`game.Action("Jump")`, `inputActionFind`; azonos név azonos azonosító). A térképből hiányzó akció sosem
+  sül el (figyelmeztetés a naplóban); a térkép változása futás közben azonnal hat. A gomb akció bármelyik
+  kötésére lenyomott; a tengely a lenyomott billentyűk/gombok `scale` értékeit összegzi (-1..1 közé vágva),
+  és hozzáadja az egértengelyek `scale` × elmozdulását.
+- **Szerkesztés:** a szerkesztő *Input* panelje (*Window > Input*) szerkeszti (visszavonható, Play közben is
+  azonnal hat); az export a játékcsomagba teszi; az új projekt (és a `vt new`) a kezdő kód akcióival
+  (`Move X`, `Move Z`) kapja meg (`sdk/templates/settings/input.vtinput`).
+- **Használat a kódban** (`editor/core/InputUsage`): a szerkesztő az `src/` forrásait betöltéskor és minden
+  forrásváltozáskor átnézi; egy akció használati helyei a nevével egyező sztringliterálok (megjegyzésen
+  kívül, fájl:sor), a kért nevek az `Action("...")` hívások literáljai.
 - **SDK:** `vt::Action` (`Down`, `Pressed`, `Released`, `Value`), közvetlen lekérdezések (`vt::KeyHeld`,
   `vt::KeyPressed`, `vt::MousePressed`, `vt::MouseDelta`, `vt::MouseWheel`, `vt::MousePosition`) és
   `vt::LockPointer` (a böngésző Pointer Lock API-ja; a kérést a futtató a képkocka végén teljesíti, az Esc
@@ -906,12 +910,12 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
 - **Physics panel:** a jelenet fizikai beállításai ([6.4](#64-fizika)).
 - **Window menü:** minden szerkesztőablak (panel) innen nyitható, ábécérendben; megnyitáskor előtérbe kerül.
   Más menü nem nyit panelt.
-- **Input panel** (*Window > Input*): a játékkód és a projekt akciói és kötéseik
-  ([11.6](#116-bemenet-billentyűzet-és-egér)); *+ Add action* projektakciót hoz létre (név, Button/Axis, leírás;
-  kötés nélkül is);
-  *+ Key* a következő billentyűleütést köti (az alkalmazás ilyenkor nem adja tovább a felületnek, Esc
-  megszakít), *+ Mouse* egérgombot vagy -tengelyt; tengelynél a `scale` húzható; *Reset* az alapértelmezésre áll
-  vissza; a játékkód által nem deklarált akciók kötései külön listában törölhetők.
+- **Input panel** (*Window > Input*): a projekt összes akciója egyformán ([11.6](#116-bemenet-billentyűzet-és-egér)):
+  név (mező elhagyásakor nevez át), Button/Axis, leírás, kötések; *+ Add action*; *+ Key* a következő
+  billentyűleütést köti (az alkalmazás ilyenkor nem adja tovább a felületnek, Esc megszakít), *+ Mouse*
+  egérgombot vagy -tengelyt; tengelynél a `scale` húzható. Minden akció mutatja, hány helyen használja a kód
+  (a helyek tooltipben); bármelyik törölhető, de ha a kód használja, megerősítést kér a helyek listájával.
+  A kódban kért, de nem definiált akciók külön listában jelennek meg (*Define*).
 - **Kijelölés Play és Pause módban: nincs.** A Play gomb megszünteti a kijelölést; sem az Outlinerben, sem a
   viewportban nem lehet kijelölni (a közben létrehozott entitás sem marad kijelölve). Stop után üres a kijelölés.
 

@@ -25,6 +25,7 @@
 #include "core/Selection.h"
 #include "core/UndoStack.h"
 #include "core/ViewportServices.h"
+#include "core/InputUsage.h"
 #include "input/InputActions.h"
 #include "physics/ScenePhysics.h"
 #include "ecs/EntitySnapshot.h"
@@ -138,14 +139,14 @@ public:
     // Changes on every change of the settings (the running simulation follows it).
     u64 ScenePhysicsRevision() const { return m_scenePhysicsRevision; }
 
-    // Input (the Input panel): the actions the loaded game code declares, and the project's bindings for them
-    // (settings/input.vtinput; edits are undoable). The game runs with these bindings, also while playing.
-    const std::vector<InputAction>& InputActions() const { return m_inputActions; }
-    void SetInputActions(std::vector<InputAction> actions);
-    const InputBindings& GetInputBindings() const { return m_inputBindings; }
-    void EditInputBindings(InputBindings value, bool continuous, std::string name = "Edit input bindings");
-    void ResetInputBindings(InputBindings value = {}); // a loaded or new project (no undo step)
-    u64 InputBindingsRevision() const { return m_inputBindingsRevision; }
+    // Input (the Input panel): the project's input map (settings/input.vtinput; edits are undoable; the game runs
+    // with it, also while playing), and where the game code's sources use its actions (scanned by the application).
+    const InputMap& GetInputMap() const { return m_inputMap; }
+    void EditInputMap(InputMap value, bool continuous, std::string name = "Edit input actions");
+    void ResetInputMap(InputMap value = {}); // a loaded or new project (no undo step)
+    u64 InputMapRevision() const { return m_inputMapRevision; }
+    const InputUsage& GetInputUsage() const { return m_inputUsage; }
+    void SetInputUsage(InputUsage usage) { m_inputUsage = std::move(usage); }
     // The game's mouse over the viewport while playing (the Viewport panel writes it every frame; the wheel and the
     // movement add up until the game code takes them).
     struct GameMouse {
@@ -259,9 +260,9 @@ private:
     ScenePhysics m_scenePhysics;
     ScenePhysics m_playScenePhysics; // the settings from before Play
     u64 m_scenePhysicsRevision = 0;
-    std::vector<InputAction> m_inputActions;
-    InputBindings m_inputBindings;
-    u64 m_inputBindingsRevision = 0;
+    InputMap m_inputMap;
+    u64 m_inputMapRevision = 0;
+    InputUsage m_inputUsage;
     GameMouse m_gameMouse;
     bool m_capturingKey = false;
     std::optional<u32> m_capturedKey;

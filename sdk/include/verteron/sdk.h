@@ -31,8 +31,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <initializer_list>
-
 #include "verteron/abi.h"
 
 #define VT_SDK_VERSION_MAJOR 0
@@ -633,24 +631,8 @@ inline constexpr uint32_t F1 = 112, F2 = 113, F3 = 114, F4 = 115, F5 = 116, F6 =
 enum class MouseButton : uint32_t { Left = 0, Right = 1, Middle = 2 };
 enum class MouseAxis : uint32_t { X = 0, Y = 1, Wheel = 2 };
 
-// A default binding of an input action. For axis actions `scale` is the value of a held key or button (D = +1,
-// A = -1) or the sensitivity of a mouse axis (value = scale * pixels moved this frame).
-struct Binding {
-    uint32_t source;
-    uint32_t code;
-    float scale;
-    static constexpr Binding Key(uint32_t key, float scale = 1.0f) { return {VT_INPUT_KEY, key, scale}; }
-    static constexpr Binding Mouse(MouseButton b, float scale = 1.0f) {
-        return {VT_INPUT_MOUSE_BUTTON, static_cast<uint32_t>(b), scale};
-    }
-    static constexpr Binding Axis(MouseAxis a, float scale = 1.0f) {
-        return {VT_INPUT_MOUSE_AXIS, static_cast<uint32_t>(a), scale};
-    }
-};
-static_assert(sizeof(Binding) == sizeof(VtInputBinding), "vt::Binding has VtInputBinding's layout");
-
-// A named input action declared with Registry::ButtonAction / AxisAction; the player rebinds it in the editor's
-// Input panel. Keep it in a global and query it from systems.
+// An input action of the project's input map (the editor's Input panel; settings/input.vtinput), found by name
+// with Registry::Action. Keep it in a global and query it from systems.
 class Action {
 public:
     Action() = default;
@@ -1012,37 +994,16 @@ public:
         m_ok = m_ok && status == 0;
         return status == 0;
     }
-    // Input actions (call in the module body). The defaults apply until the project binds the action; without
-    // defaults it starts unbound (bind it in the editor's Input panel).
-    vt::Action ButtonAction(const char* name, const char* description = nullptr,
-                            std::initializer_list<Binding> defaults = {}) {
-        return RegisterAction(name, VT_INPUT_ACTION_BUTTON, description, defaults);
-    }
-    vt::Action ButtonAction(const char* name, std::initializer_list<Binding> defaults) {
-        return RegisterAction(name, VT_INPUT_ACTION_BUTTON, nullptr, defaults);
-    }
-    vt::Action AxisAction(const char* name, const char* description = nullptr,
-                          std::initializer_list<Binding> defaults = {}) {
-        return RegisterAction(name, VT_INPUT_ACTION_AXIS, description, defaults);
-    }
-    vt::Action AxisAction(const char* name, std::initializer_list<Binding> defaults) {
-        return RegisterAction(name, VT_INPUT_ACTION_AXIS, nullptr, defaults);
-    }
-    // An action defined in the project (Window > Input, "+ Add action"), found by its name: the project sets its
-    // kind (button or axis), description and bindings.
-    vt::Action Action(const char* name) { return RegisterAction(name, VT_INPUT_ACTION_PROJECT, nullptr, {}); }
-    bool Ok() const { return m_ok; }
-
-private:
-    vt::Action RegisterAction(const char* name, uint32_t kind, const char* description,
-                              std::initializer_list<Binding> defaults) {
-        const VtInputActionDesc desc{name, kind, description,
-                                     defaults.size() > 0 ? reinterpret_cast<const VtInputBinding*>(defaults.begin()) : nullptr,
-                                     static_cast<uint32_t>(defaults.size())};
-        const int32_t id = detail::Host().inputActionRegister(detail::Host().context, &desc);
+    // An input action by name (call in the module body). The project's input map describes it (Window > Input in
+    // the editor: kind, keys, mouse); an action missing from the map never fires.
+    vt::Action Action(const char* name) {
+        const int32_t id = detail::Host().inputActionFind(detail::Host().context, name);
         m_ok = m_ok && id >= 0;
         return vt::Action(id);
     }
+    bool Ok() const { return m_ok; }
+
+private:
     static void Trampoline(void* user, const VtFrame* frame) {
         SystemContext context(frame);
         reinterpret_cast<SystemFunction>(user)(context);

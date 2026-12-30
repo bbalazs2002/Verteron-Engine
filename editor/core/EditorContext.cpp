@@ -554,21 +554,17 @@ void EditorContext::EditScenePhysics(ScenePhysics value, bool continuous, std::s
                                                             std::move(value), continuous));
 }
 
-void EditorContext::EditInputBindings(InputBindings value, bool continuous, std::string name) {
-    if (value == m_inputBindings) {
+void EditorContext::EditInputMap(InputMap value, bool continuous, std::string name) {
+    if (value == m_inputMap) {
         return;
     }
-    Execute(std::make_unique<SetValueCommand<InputBindings>>(std::move(name), m_inputBindings, m_inputBindingsRevision,
-                                                             std::move(value), continuous));
+    Execute(std::make_unique<SetValueCommand<InputMap>>(std::move(name), m_inputMap, m_inputMapRevision, std::move(value),
+                                                        continuous));
 }
 
-void EditorContext::ResetInputBindings(InputBindings value) {
-    m_inputBindings = std::move(value);
-    ++m_inputBindingsRevision;
-}
-
-void EditorContext::SetInputActions(std::vector<InputAction> actions) {
-    m_inputActions = std::move(actions);
+void EditorContext::ResetInputMap(InputMap value) {
+    m_inputMap = std::move(value);
+    ++m_inputMapRevision;
 }
 
 void EditorContext::ResetScenePhysics(ScenePhysics value) {

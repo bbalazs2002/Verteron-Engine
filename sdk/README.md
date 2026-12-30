@@ -81,11 +81,10 @@ playing) and `vt::FindAnimation(name)` / `vt::AnimationDuration(clip)`; clips ar
 `assets/`, made in the editor's Animation panel; the engine applies them after the game's systems. Game UI
 (SDK 0.6.0, module ABI 6): the components `vt::UiRect`, `vt::UiPanel`, `vt::UiText`, `vt::UiButton` (read
 `clicked`) and `vt::UiSlider` (read `value`, `changed`); the engine runs the buttons and sliders before the
-game's systems and draws the UI over the scene. Input (SDK 0.6.0, module ABI 7): declare named actions with
-default keys in the module body (`registry.ButtonAction("Jump", "Jump up", {vt::Binding::Key(vt::Key::Space)})`,
-`registry.AxisAction("Move X")`; the description and the default bindings are optional), or define them in the
-editor's Input panel and ask for them by name (`registry.Action("Use")`); read them in systems (`Pressed()`,
-`Down()`, `Value()`). The Input panel binds them for the project (`settings/input.vtinput`). Keys and the mouse can also be read directly
+game's systems and draws the UI over the scene. Input (SDK 0.6.0, module ABI 7): the project's input map (`settings/input.vtinput`, edited in the editor's
+Input panel: name, button or axis, description, keys and mouse) describes every action; game code asks for them
+by name in the module body (`vt::Action g_jump = game.Action("Jump")`) and reads them in systems (`Pressed()`,
+`Down()`, `Value()`). Keys and the mouse can also be read directly
 (`vt::KeyPressed`, `vt::MouseDelta`, `vt::MousePressed`, ...); `vt::LockPointer(true)` hides the pointer for
 first-person cameras. Library parts
 that need compiled code (`std::string`, `std::to_string`, `std::unordered_map`, iostreams, threads, files)

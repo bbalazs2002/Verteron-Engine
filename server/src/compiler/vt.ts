@@ -2,7 +2,7 @@
 // machine with exactly the compiler service's pipeline (same flags, source checks, import check and
 // diagnostics), so code that builds here also builds on the server.
 //
-//   vt new <dir>            create a game project: src/game.cpp, scenes/main.vtscene, assets/, CMakeLists.txt (IDE
+//   vt new <dir>            create a game project: src/game.cpp, scenes/main.vtscene, settings/input.vtinput, assets/, CMakeLists.txt (IDE
 //                           support), .gitignore
 //   vt build [dir]          compile <dir>/src/** into <dir>/build/game.wasm
 //   vt export [dir]         the playable game for any web server (player + game.pak + HOSTING.md), the
@@ -210,9 +210,15 @@ async function commandNew(options: Options): Promise<number> {
             }
         }
     }
+    // The starter input map (the actions the starter code asks for; the editor's Input panel edits it).
+    const inputMap = path.join(projectDir, "settings", "input.vtinput");
+    if (!existsSync(inputMap)) {
+        await mkdir(path.dirname(inputMap), { recursive: true });
+        await writeFile(inputMap, await readFile(path.join(sdk, "templates", "settings", "input.vtinput")));
+    }
     if (!existsSync(path.join(projectDir, "CMakeLists.txt"))) await writeFile(path.join(projectDir, "CMakeLists.txt"), cmake);
     if (!existsSync(path.join(projectDir, ".gitignore"))) await writeFile(path.join(projectDir, ".gitignore"), "build/\n");
-    console.log(`vt: created ${target} (src/game.cpp, scenes/main.vtscene, assets/, CMakeLists.txt). Build it with: vt build ${target}`);
+    console.log(`vt: created ${target} (src/game.cpp, scenes/main.vtscene, settings/input.vtinput, assets/, CMakeLists.txt). Build it with: vt build ${target}`);
     return 0;
 }
 

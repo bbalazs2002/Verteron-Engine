@@ -119,24 +119,24 @@ TEST_F(GameCodeTest, RunsSystemsAndHotReloadKeepsState) {
     EXPECT_EQ(loader.LoadedCount(), 0u);
 }
 
-TEST_F(GameCodeTest, InputActionsReachTheModuleAndFollowTheProjectBindings) {
+TEST_F(GameCodeTest, InputActionsComeFromTheProjectInputMap) {
+    InputMap map; // "Jump" is not defined yet
+    game.Host().SetInputMap(&map);
     std::string error;
     ASSERT_TRUE(game.Load(Bytes(k_game_v1_wasm, k_game_v1_wasm_size), "game", error)) << error;
     ASSERT_EQ(game.Host().InputActions().size(), 1u);
-    EXPECT_EQ(game.Host().InputActions()[0].name, "Jump");
+    EXPECT_EQ(game.Host().InputActions()[0], "Jump");
     game.BeginPlay();
+    game.Host().SetKeyDown(32, true);
     ASSERT_TRUE(game.Update(0.05f, error)) << error; // Start spawns (and the first Update moves)
     MoverView view{};
     OnlyMover(view);
-    EXPECT_EQ(view.Field<i32>("steps"), 1);
-    game.Host().SetKeyDown(32, true); // Space: the default binding
+    EXPECT_EQ(view.Field<i32>("steps"), 1); // not in the map: never fires
+    map.actions["Jump"] = InputAction{InputActionKind::Button, "Jump up", {InputBinding{InputSource::Key, 32, 1.0f}}};
     ASSERT_TRUE(game.Update(0.05f, error)) << error;
     OnlyMover(view);
     EXPECT_EQ(view.Field<i32>("steps"), 101);
-    // The project rebinds Jump to J: Space no longer counts.
-    InputBindings bindings;
-    bindings.actions["Jump"] = {InputBinding{InputSource::Key, 'J', 1.0f}};
-    game.Host().SetInputBindings(&bindings);
+    map.actions["Jump"].bindings = {InputBinding{InputSource::Key, 'J', 1.0f}}; // rebound to J
     ASSERT_TRUE(game.Update(0.05f, error)) << error;
     OnlyMover(view);
     EXPECT_EQ(view.Field<i32>("steps"), 102);
@@ -144,9 +144,9 @@ TEST_F(GameCodeTest, InputActionsReachTheModuleAndFollowTheProjectBindings) {
     ASSERT_TRUE(game.Update(0.05f, error)) << error;
     OnlyMover(view);
     EXPECT_EQ(view.Field<i32>("steps"), 202);
-    game.Host().SetInputBindings(nullptr);
     ASSERT_TRUE(game.Load(Bytes(k_game_v2_wasm, k_game_v2_wasm_size), "game", error)) << error;
-    EXPECT_TRUE(game.Host().InputActions().empty()); // version 2 declares none
+    EXPECT_TRUE(game.Host().InputActions().empty()); // version 2 asks for none
+    game.Host().SetInputMap(nullptr);
 }
 
 TEST_F(GameCodeTest, TrapStopsTheSystemsAndAFailedReloadKeepsThePreviousModule) {

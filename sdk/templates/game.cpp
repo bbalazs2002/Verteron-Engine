@@ -78,8 +78,9 @@ static void UpdateRiding(vt::SystemContext& ctx) {
     });
 }
 
-// Walks on the ground with the keyboard (W A S D or the arrows). The keys belong to input actions, declared
-// in the module body below: the editor's Input panel (Window > Input) rebinds them for the project.
+// Walks on the ground with the keyboard (W A S D or the arrows). The keys belong to the input actions "Move X"
+// and "Move Z" of the project's input map (settings/input.vtinput): the editor's Input panel (Window > Input)
+// adds actions and changes their keys; the code only asks for them by name (below, in the module body).
 // Systems can also read keys and the mouse directly: vt::KeyPressed(vt::Key::E), vt::MouseDelta(), ...
 struct Walker {
     float speed = 3.0f; // metres per second
@@ -97,12 +98,8 @@ static void UpdateWalking(vt::SystemContext& ctx) {
 }
 
 VT_GAME_MODULE(game) {
-    g_moveX = game.AxisAction("Move X", "Walk left and right",
-                              {vt::Binding::Key(vt::Key::D), vt::Binding::Key(vt::Key::A, -1.0f),
-                               vt::Binding::Key(vt::Key::Right), vt::Binding::Key(vt::Key::Left, -1.0f)});
-    g_moveZ = game.AxisAction("Move Z", "Walk forward and back",
-                              {vt::Binding::Key(vt::Key::W), vt::Binding::Key(vt::Key::S, -1.0f),
-                               vt::Binding::Key(vt::Key::Up), vt::Binding::Key(vt::Key::Down, -1.0f)});
+    g_moveX = game.Action("Move X");
+    g_moveZ = game.Action("Move Z");
     game.Component<Bob>();
     game.Component<Rider>();
     game.Component<Walker>();

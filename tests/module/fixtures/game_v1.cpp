@@ -1,5 +1,5 @@
 // Game module fixture built with the SDK (version 1): a component, a Start and an Update system, engine
-// component access, entity creation, logging and an input action (Jump: Space; held, a move counts 100 steps).
+// component access, entity creation, logging and an input action (Jump, from the input map; held, a move counts 100 steps).
 #include <verteron/sdk.h>
 
 struct Mover {
@@ -31,5 +31,5 @@ VT_GAME_MODULE(game) {
     game.Component<Mover>();
     game.System("Spawn", vt::Phase::Start, SpawnSystem);
     game.System("Move", vt::Phase::Update, MoveSystem);
-    g_jump = game.ButtonAction("Jump", "Jump up", {vt::Binding::Key(vt::Key::Space)});
+    g_jump = game.Action("Jump");
 }

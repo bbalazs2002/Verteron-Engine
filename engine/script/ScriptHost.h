@@ -83,12 +83,10 @@ public:
     void SetKeyDown(u32 key, bool down) { m_input.SetKey(key, down); }
     void ClearKeys() { m_input.Clear(); }
     void EndInputFrame() { m_input.EndFrame(); }
-    // The input actions the module declared (taken back with the other registrations); the revision changes
-    // whenever the list does.
-    const std::vector<InputAction>& InputActions() const { return m_actions; }
-    u64 InputActionsRevision() const { return m_actionsRevision; }
-    // The project's bindings (null: the declared defaults). Must outlive the host or be reset.
-    void SetInputBindings(const InputBindings* bindings) { m_bindings = bindings; }
+    // The action names the module asked for, by id (taken back with the other registrations).
+    const std::vector<std::string>& InputActions() const { return m_actions; }
+    // The project's input map (null: no action fires). Must outlive the host or be reset.
+    void SetInputMap(const InputMap* map) { m_inputMap = map; }
     InputActionValue EvaluateInputAction(usize action) const;
     // Pointer lock: the module's latest request (consumed by the application), and whether it is locked now.
     std::optional<bool> TakePointerLockRequest() { return std::exchange(m_pointerLockRequest, std::nullopt); }
@@ -140,7 +138,7 @@ private:
     static i32 BodyVelocity(void* context, const VtEntity* entity, f32* outLinear, f32* outAngular);
     static u32 PhysicsContacts(void* context, u32 first, VtContact* out, u32 capacity);
     static void PhysicsGravity(void* context, const f32* value, f32* out);
-    static i32 InputActionRegister(void* context, const VtInputActionDesc* desc);
+    static i32 InputActionFind(void* context, const char* name);
     static f32 InputActionQuery(void* context, i32 action, u32 what);
     static f32 InputQuery(void* context, u32 source, u32 code, u32 what);
     static void InputMouse(void* context, f32* out);
@@ -173,9 +171,8 @@ private:
     std::vector<Deferred> m_deferred;
     bool m_inSystem = false;
     InputState m_input;
-    std::vector<InputAction> m_actions;
-    u64 m_actionsRevision = 0;
-    const InputBindings* m_bindings = nullptr;
+    std::vector<std::string> m_actions;
+    const InputMap* m_inputMap = nullptr;
     std::optional<bool> m_pointerLockRequest;
     bool m_pointerLocked = false;
     // Parallel query in progress.

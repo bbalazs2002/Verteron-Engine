@@ -57,7 +57,7 @@ ScriptHost::ScriptHost(World& world, JobSystem* jobs) : m_world(world), m_jobs(j
     m_host.physicsGravity = &PhysicsGravity;
     m_host.animationFind = &AnimationFind;
     m_host.animationDuration = &AnimationDuration;
-    m_host.inputActionRegister = &InputActionRegister;
+    m_host.inputActionFind = &InputActionFind;
     m_host.inputAction = &InputActionQuery;
     m_host.inputQuery = &InputQuery;
     m_host.inputMouse = &InputMouse;
@@ -360,55 +360,32 @@ i32 ScriptHost::KeyDown(void* context, u32 key) {
 
 // ---- ABI 7: input ----
 
-i32 ScriptHost::InputActionRegister(void* context, const VtInputActionDesc* desc) {
+i32 ScriptHost::InputActionFind(void* context, const char* name) {
     ScriptHost& self = Self(context);
-    self.RefuseInParallel("inputActionRegister cannot be called inside ParallelEach");
-    if (desc == nullptr || desc->defaultCount > 16 || desc->kind > VT_INPUT_ACTION_PROJECT) {
-        VT_LOG_ERROR("game: invalid input action description");
-        return -1;
-    }
-    InputAction action;
-    action.name = ModuleString(desc->name, 64);
-    action.fromProject = desc->kind == VT_INPUT_ACTION_PROJECT;
-    action.kind = action.fromProject ? InputActionKind::Button : static_cast<InputActionKind>(desc->kind);
-    action.description = desc->description != nullptr ? ModuleString(desc->description, 256) : std::string();
-    if (action.name.empty()) {
-        VT_LOG_ERROR("game: an input action has no name");
+    self.RefuseInParallel("inputActionFind cannot be called inside ParallelEach");
+    const std::string text = ModuleString(name, 64);
+    if (text.empty()) {
+        VT_LOG_ERROR("game: an input action needs a name");
         return -1;
     }
     for (usize i = 0; i < self.m_actions.size(); ++i) {
-        if (self.m_actions[i].name == action.name) {
-            VT_LOG_ERROR("game: input action '{}' is already registered", action.name);
-            return -1;
+        if (self.m_actions[i] == text) {
+            return static_cast<i32>(i);
         }
     }
-    if (desc->defaultCount > 0 && desc->defaults == nullptr) {
-        VT_LOG_ERROR("game: input action '{}': no default bindings", action.name);
-        return -1;
+    if (self.m_inputMap != nullptr && self.m_inputMap->Find(text) == nullptr) {
+        VT_LOG_WARN("game: input action '{}' is not in the project's input map (Window > Input); it never fires", text);
     }
-    for (u32 i = 0; i < desc->defaultCount && !action.fromProject; ++i) {
-        const VtInputBinding& b = desc->defaults[i];
-        if (b.source > VT_INPUT_MOUSE_AXIS || (b.source == VT_INPUT_KEY && b.code >= kInputKeys) ||
-            (b.source != VT_INPUT_KEY && b.code > 2) || !std::isfinite(b.scale)) {
-            VT_LOG_WARN("game: input action '{}': default binding {} is invalid (skipped)", action.name, i);
-            continue;
-        }
-        action.defaults.push_back(InputBinding{static_cast<InputSource>(b.source), b.code, b.scale});
-    }
-    self.m_actions.push_back(std::move(action));
-    ++self.m_actionsRevision;
+    self.m_actions.push_back(text);
     return static_cast<i32>(self.m_actions.size() - 1);
 }
 
 InputActionValue ScriptHost::EvaluateInputAction(usize action) const {
-    if (action >= m_actions.size()) {
+    if (action >= m_actions.size() || m_inputMap == nullptr) {
         return {};
     }
-    const InputAction& a = m_actions[action];
-    if (m_bindings == nullptr) {
-        return EvaluateAction(a.kind, a.defaults, m_input);
-    }
-    return EvaluateAction(m_bindings->KindOf(a), m_bindings->For(a), m_input);
+    const InputAction* a = m_inputMap->Find(m_actions[action]);
+    return a != nullptr ? EvaluateAction(a->kind, a->bindings, m_input) : InputActionValue{};
 }
 
 namespace {
@@ -587,10 +564,7 @@ bool ScriptHost::RunPhase(u32 phase, const VtFrame& frame, std::string& error) {
 }
 
 void ScriptHost::ClearRegistrations() {
-    if (!m_actions.empty()) {
-        m_actions.clear();
-        ++m_actionsRevision;
-    }
+    m_actions.clear();
     m_systems.clear();
     m_deferred.clear();
     m_queries.clear();

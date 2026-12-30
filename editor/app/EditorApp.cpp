@@ -276,7 +276,7 @@ void EditorApp::LoadProject() {
     (void)assets;
     m_projectGeometry->LoadAll(); // before the scene, which refers to the curves and surfaces by name
     m_projectAnimations->LoadAll(); // likewise the clips
-    LoadInputBindingsFile();
+    LoadInputMapFile();
     // The game module first: the scene may hold its components.
     m_gameCode->LoadFromProject(kProjectRoot);
     if (!LoadProjectScene()) {
@@ -286,15 +286,27 @@ void EditorApp::LoadProject() {
         m_savedRevision = ~0ull; // unsaved until the first save
         const std::string starter = GameCodeController::WriteStarterCode(kProjectRoot);
         if (!starter.empty()) {
-            m_project->FilesWritten({starter}); // mirrored to a connected folder; saved with the project
+            std::vector<std::string> written{starter};
+            // The actions the starter code asks for, unless the project has an input map already.
+            const std::string inputMap = GameCodeController::WriteStarterInputMap(kProjectRoot);
+            if (!inputMap.empty()) {
+                written.push_back(inputMap);
+                LoadInputMapFile();
+            }
+            m_project->FilesWritten(written); // mirrored to a connected folder; saved with the project
             ++m_fileChanges;
             m_project->Build();
         }
     } else {
         MarkProjectSaved();
     }
+    ScanInputUsage();
     m_context->ProjectFilesChanged();
     m_nextAutosave = m_now + m_autosaveSeconds;
+}
+
+void EditorApp::ScanInputUsage() {
+    m_context->SetInputUsage(ScanProjectInputUsage(kProjectRoot));
 }
 
 bool EditorApp::LoadProjectScene() {
@@ -363,46 +375,46 @@ void EditorApp::SaveProject(SaveKind kind, std::string label, std::string replac
     RequestRedraw();
 }
 
-void EditorApp::LoadInputBindingsFile() {
-    InputBindings bindings;
+void EditorApp::LoadInputMapFile() {
+    InputMap bindings;
     NativeFileReader files;
-    if (const std::optional<std::string> text = files.ReadText(std::string(kProjectRoot) + "/" + kInputBindingsPath)) {
+    if (const std::optional<std::string> text = files.ReadText(std::string(kProjectRoot) + "/" + kInputMapPath)) {
         JsonValue json;
         std::string error;
         std::vector<std::string> warnings;
-        if (!ParseJson(*text, json, error) || !LoadInputBindings(json, bindings, error, &warnings)) {
-            VT_LOG_ERROR("project: {}: {} (the game code's default bindings apply)", kInputBindingsPath, error);
+        if (!ParseJson(*text, json, error) || !LoadInputMap(json, bindings, error, &warnings)) {
+            VT_LOG_ERROR("project: {}: {} (no input actions)", kInputMapPath, error);
             bindings = {};
         }
         for (const std::string& warning : warnings) {
-            VT_LOG_WARN("project: {}: {}", kInputBindingsPath, warning);
+            VT_LOG_WARN("project: {}: {}", kInputMapPath, warning);
         }
     }
-    m_context->ResetInputBindings(std::move(bindings));
-    m_inputBindingsWritten = m_context->InputBindingsRevision();
+    m_context->ResetInputMap(std::move(bindings));
+    m_inputMapWritten = m_context->InputMapRevision();
 }
 
-bool EditorApp::WriteInputBindingsFile() {
+bool EditorApp::WriteInputMapFile() {
     namespace fs = std::filesystem;
-    const std::string path = std::string(kProjectRoot) + "/" + kInputBindingsPath;
+    const std::string path = std::string(kProjectRoot) + "/" + kInputMapPath;
     std::error_code error;
     fs::create_directories(fs::path(path).parent_path(), error);
     NativeFileWriter writer;
-    if (!writer.WriteText(path, WriteJson(SaveInputBindings(m_context->GetInputBindings())))) {
+    if (!writer.WriteText(path, WriteJson(SaveInputMap(m_context->GetInputMap())))) {
         VT_LOG_ERROR("project: cannot write {}", path);
         return false;
     }
-    m_inputBindingsWritten = m_context->InputBindingsRevision();
+    m_inputMapWritten = m_context->InputMapRevision();
     return true;
 }
 
 std::vector<std::string> EditorApp::WrittenProjectFiles() {
     std::vector<std::string> paths{kProjectScene};
-    if (m_context->InputBindingsRevision() != m_inputBindingsWritten) {
-        if (WriteInputBindingsFile()) {
-            paths.push_back(kInputBindingsPath);
+    if (m_context->InputMapRevision() != m_inputMapWritten) {
+        if (WriteInputMapFile()) {
+            paths.push_back(kInputMapPath);
         } else {
-            m_context->SetStatus(std::string("Could not write ") + kInputBindingsPath);
+            m_context->SetStatus(std::string("Could not write ") + kInputMapPath);
         }
     }
     if (m_projectGeometry) {
@@ -463,13 +475,16 @@ void EditorApp::ApplyChangedFiles(const std::vector<std::string>& paths) {
         sceneChanged = sceneChanged || path == kProjectScene;
     }
     m_gameCode->OnFilesChanged(kProjectRoot, paths, m_now);
+    if (std::any_of(paths.begin(), paths.end(), [](const std::string& path) { return path.rfind(kGameSourceDir, 0) == 0; })) {
+        ScanInputUsage(); // a source changed: the action names it uses may have
+    }
     const ProjectAssetsResult assets = m_projectAssets->Update(*m_world, paths);
-    if (std::find(paths.begin(), paths.end(), kInputBindingsPath) != paths.end()) {
-        if (m_context->InputBindingsRevision() == m_inputBindingsWritten) {
-            LoadInputBindingsFile(); // edited outside, nothing unsaved here
+    if (std::find(paths.begin(), paths.end(), kInputMapPath) != paths.end()) {
+        if (m_context->InputMapRevision() == m_inputMapWritten) {
+            LoadInputMapFile(); // edited outside, nothing unsaved here
         } else {
-            VT_LOG_WARN("project: {} changed outside the editor while the bindings have unsaved edits; saving keeps the "
-                        "editor's version", kInputBindingsPath);
+            VT_LOG_WARN("project: {} changed outside the editor while the input actions have unsaved edits; saving keeps the "
+                        "editor's version", kInputMapPath);
         }
     }
     const ProjectGeometryResult geometry = m_projectGeometry->Update(paths);

@@ -220,7 +220,7 @@ bool PlayerApp::StartContent() {
     m_jobs = std::make_unique<JobSystem>(std::min(JobSystem::DefaultWorkerCount(), kMaxGameWorkers));
     m_loader = std::make_unique<ModuleLoader>(HeapFor(MemoryTag::UserModule), m_jobs.get());
     m_game = std::make_unique<GameCode>(*m_world, *m_loader, m_jobs.get());
-    m_game->Host().SetInputBindings(&m_inputBindings);
+    m_game->Host().SetInputMap(&m_inputMap);
     m_game->Host().SetGeometry(&m_geometry);
     m_game->Host().SetAnimations(&m_animations);
     std::string error;
@@ -235,17 +235,17 @@ bool PlayerApp::StartContent() {
 bool PlayerApp::StartGame() {
     const std::string path = std::string(kPlayerProjectRoot) + "/" + m_manifest->scene;
     NativeFileReader reader;
-    // The project's input bindings (optional: without them the game code's defaults apply).
-    if (const std::optional<std::string> bindings =
-            reader.ReadText(std::string(kPlayerProjectRoot) + "/" + kInputBindingsPath)) {
+    // The project's input map (optional: without it no input action fires).
+    if (const std::optional<std::string> inputMap =
+            reader.ReadText(std::string(kPlayerProjectRoot) + "/" + kInputMapPath)) {
         JsonValue json;
         std::string error;
         std::vector<std::string> warnings;
-        if (!ParseJson(*bindings, json, error) || !LoadInputBindings(json, m_inputBindings, error, &warnings)) {
-            VT_LOG_WARN("player: {}: {} (default bindings)", kInputBindingsPath, error);
+        if (!ParseJson(*inputMap, json, error) || !LoadInputMap(json, m_inputMap, error, &warnings)) {
+            VT_LOG_WARN("player: {}: {} (no input actions)", kInputMapPath, error);
         }
         for (const std::string& warning : warnings) {
-            VT_LOG_WARN("player: {}: {}", kInputBindingsPath, warning);
+            VT_LOG_WARN("player: {}: {}", kInputMapPath, warning);
         }
     }
     const std::optional<std::string> text = reader.ReadText(path);

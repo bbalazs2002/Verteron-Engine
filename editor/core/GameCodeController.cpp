@@ -38,7 +38,7 @@ GameCodeController::GameCodeController(EditorContext& context, const AssetNameRe
       m_jobs(std::make_unique<JobSystem>(ModuleLoader::IsSupported() ? std::min(JobSystem::DefaultWorkerCount(), kMaxGameWorkers) : 0u)),
       m_loader(std::make_unique<ModuleLoader>(HeapFor(MemoryTag::UserModule), m_jobs.get())),
       m_game(std::make_unique<GameCode>(context.GetWorld(), *m_loader, m_jobs.get())) {
-    m_game->Host().SetInputBindings(&context.GetInputBindings()); // the context outlives this controller
+    m_game->Host().SetInputMap(&context.GetInputMap()); // the context outlives this controller
 }
 
 GameCodeController::~GameCodeController() {
@@ -141,6 +141,29 @@ std::string_view GameCodeController::StarterCode() {
     return kTemplate;
 }
 
+std::string_view GameCodeController::StarterInputMap() {
+    static constexpr std::string_view kTemplate =
+#include "core/InputTemplate.inc"
+        ;
+    return kTemplate;
+}
+
+std::string GameCodeController::WriteStarterInputMap(const std::string& root) {
+    namespace fs = std::filesystem;
+    std::error_code error;
+    const fs::path path = fs::path(root) / kInputMapPath;
+    if (fs::exists(path, error)) {
+        return {};
+    }
+    fs::create_directories(path.parent_path(), error);
+    NativeFileWriter writer;
+    if (!writer.WriteText(path.string(), StarterInputMap())) {
+        VT_LOG_WARN("game: could not write the starter input map {}", kInputMapPath);
+        return {};
+    }
+    return kInputMapPath;
+}
+
 std::string GameCodeController::WriteStarterCode(const std::string& root) {
     namespace fs = std::filesystem;
     std::error_code error;
@@ -179,10 +202,6 @@ void GameCodeController::Unload() {
 
 void GameCodeController::Tick(f32 deltaSeconds) {
     ScriptHost& host = m_game->Host();
-    if (host.InputActionsRevision() != m_actionsRevision) { // a module (re)loaded or unloaded
-        m_actionsRevision = host.InputActionsRevision();
-        m_context.SetInputActions(host.InputActions());
-    }
     const EditorMode mode = m_context.Mode();
     EditorContext::GameMouse& mouse = m_context.GetGameMouse();
     if (mode == EditorMode::Edit) {

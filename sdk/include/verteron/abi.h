@@ -127,26 +127,10 @@ enum {
 };
 
 // ABI 7: input (docs/Architecture.md 11.6).
-enum { VT_INPUT_KEY = 0, VT_INPUT_MOUSE_BUTTON = 1, VT_INPUT_MOUSE_AXIS = 2 }; // binding sources
-// Action kinds. PROJECT: an action defined in the project (the editor's Input panel), found by name; its kind,
-// description and bindings come from the project.
-enum { VT_INPUT_ACTION_BUTTON = 0, VT_INPUT_ACTION_AXIS = 1, VT_INPUT_ACTION_PROJECT = 2 };
+// Sources: VT_INPUT_KEY (code: KeyboardEvent.keyCode), VT_INPUT_MOUSE_BUTTON (0 left, 1 right, 2 middle),
+// VT_INPUT_MOUSE_AXIS (0 x, 1 y, 2 wheel).
+enum { VT_INPUT_KEY = 0, VT_INPUT_MOUSE_BUTTON = 1, VT_INPUT_MOUSE_AXIS = 2 };
 enum { VT_INPUT_DOWN = 0, VT_INPUT_PRESSED = 1, VT_INPUT_RELEASED = 2, VT_INPUT_VALUE = 3 };
-
-typedef struct VtInputBinding {
-    uint32_t source; // VT_INPUT_KEY (code: KeyboardEvent.keyCode), VT_INPUT_MOUSE_BUTTON (0 left, 1 right, 2 middle),
-                     // VT_INPUT_MOUSE_AXIS (0 x, 1 y, 2 wheel)
-    uint32_t code;
-    float scale; // axis actions: the value of a held key or button, the sensitivity of a mouse axis
-} VtInputBinding;
-
-typedef struct VtInputActionDesc {
-    const char* name; // unique, e.g. "Jump"; the editor's Input panel rebinds it by this name
-    uint32_t kind;    // VT_INPUT_ACTION_*
-    const char* description;        // may be null
-    const VtInputBinding* defaults; // may be null when defaultCount is 0 (the action starts unbound)
-    uint32_t defaultCount;
-} VtInputActionDesc;
 
 typedef struct VtModuleHost {
     uint32_t abiVersion;
@@ -230,9 +214,11 @@ typedef struct VtModuleHost {
     float (*animationDuration)(void* context, uint32_t clip);
 
     // ---- ABI 7 ----
-    // Input actions: register while the module registers (returns the id >= 0, or -1); the project's bindings
-    // replace the defaults. Queries are allowed inside parallel calls.
-    int32_t (*inputActionRegister)(void* context, const VtInputActionDesc* desc);
+    // Input actions are described in the project's input map (settings/input.vtinput, the editor's Input panel).
+    // inputActionFind, while the module registers, returns the id (>= 0) of the action with this name, or -1;
+    // the same name gives the same id. An action missing from the map never fires (it may be added later). The
+    // queries are allowed inside parallel calls.
+    int32_t (*inputActionFind)(void* context, const char* name);
     // what: VT_INPUT_DOWN / PRESSED / RELEASED (1 or 0) or VT_INPUT_VALUE (button 0..1; axis: the sum).
     float (*inputAction)(void* context, int32_t action, uint32_t what);
     // One key, mouse button or mouse axis directly (source and code as in VtInputBinding). For an axis, VALUE is the

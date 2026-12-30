@@ -18,6 +18,13 @@ endif()
 file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/core/GameTemplate.inc
      CONTENT "// Generated from sdk/templates/game.cpp: do not edit.\nR\"vt_template(${VT_GAME_TEMPLATE_TEXT})vt_template\"\n"
      @ONLY)
+# The starter input map (sdk/templates/settings/input.vtinput: the actions the starter code asks for).
+set(VT_INPUT_TEMPLATE ${PROJECT_SOURCE_DIR}/sdk/templates/settings/input.vtinput)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${VT_INPUT_TEMPLATE})
+file(READ ${VT_INPUT_TEMPLATE} VT_INPUT_TEMPLATE_TEXT)
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/core/InputTemplate.inc
+     CONTENT "// Generated from sdk/templates/settings/input.vtinput: do not edit.\nR\"vt_template(${VT_INPUT_TEMPLATE_TEXT})vt_template\"\n"
+     @ONLY)
 target_include_directories(vt_editor_core PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 
 if(EMSCRIPTEN)

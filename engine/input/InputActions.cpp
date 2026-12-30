@@ -157,75 +157,66 @@ std::optional<InputBinding> ParseInputName(std::string_view name) {
     return std::nullopt;
 }
 
-std::span<const InputBinding> InputBindings::For(const InputAction& action) const {
-    const auto it = actions.find(action.name);
-    return it != actions.end() ? std::span<const InputBinding>(it->second) : std::span<const InputBinding>(action.defaults);
-}
+namespace {
 
-InputActionKind InputBindings::KindOf(const InputAction& action) const {
-    if (action.fromProject) {
-        const auto it = defined.find(action.name);
-        return it != defined.end() ? it->second.kind : InputActionKind::Button;
+JsonValue SaveBindings(const std::vector<InputBinding>& list) {
+    JsonValue items = JsonValue::MakeArray();
+    for (const InputBinding& b : list) {
+        JsonValue item = JsonValue::MakeObject();
+        item.Set("input", InputName(b.source, b.code));
+        if (b.scale != 1.0f) {
+            item.Set("scale", b.scale);
+        }
+        items.Append(std::move(item));
     }
-    return action.kind;
+    return items;
 }
 
-JsonValue SaveInputBindings(const InputBindings& bindings) {
-    JsonValue defined = JsonValue::MakeObject();
-    for (const auto& [name, action] : bindings.defined) {
+} // namespace
+
+JsonValue SaveInputMap(const InputMap& map) {
+    JsonValue actions = JsonValue::MakeObject();
+    for (const auto& [name, action] : map.actions) {
         JsonValue item = JsonValue::MakeObject();
         item.Set("kind", action.kind == InputActionKind::Axis ? "axis" : "button");
         if (!action.description.empty()) {
             item.Set("description", action.description);
         }
-        defined.Set(name, std::move(item));
-    }
-    JsonValue actions = JsonValue::MakeObject();
-    for (const auto& [name, list] : bindings.actions) {
-        JsonValue items = JsonValue::MakeArray();
-        for (const InputBinding& b : list) {
-            JsonValue item = JsonValue::MakeObject();
-            item.Set("input", InputName(b.source, b.code));
-            if (b.scale != 1.0f) {
-                item.Set("scale", b.scale);
-            }
-            items.Append(std::move(item));
-        }
-        actions.Set(name, std::move(items));
+        item.Set("bindings", SaveBindings(action.bindings));
+        actions.Set(name, std::move(item));
     }
     JsonValue json = JsonValue::MakeObject();
-    json.Set("format", kInputBindingsFormat);
-    json.Set("version", kInputBindingsVersion);
-    if (!bindings.defined.empty()) {
-        json.Set("defined", std::move(defined));
-    }
+    json.Set("format", kInputMapFormat);
+    json.Set("version", kInputMapVersion);
     json.Set("actions", std::move(actions));
     return json;
 }
 
-bool LoadInputBindings(const JsonValue& json, InputBindings& out, std::string& error, std::vector<std::string>* warnings) {
+bool LoadInputMap(const JsonValue& json, InputMap& out, std::string& error, std::vector<std::string>* warnings) {
     auto warn = [warnings](std::string text) {
         if (warnings != nullptr) {
             warnings->push_back(std::move(text));
         }
     };
     const JsonValue* format = json.Find("format");
-    if (format == nullptr || format->AsString() != kInputBindingsFormat) {
-        error = "not a Verteron input bindings file";
+    if (format == nullptr || format->AsString() != kInputMapFormat) {
+        error = "not a Verteron input map";
         return false;
     }
     const u32 version = static_cast<u32>(json.Find("version") ? json.Find("version")->AsNumber() : 0.0);
-    if (version == 0 || version > kInputBindingsVersion) {
-        error = Format("unsupported format version {} (this engine reads version {})", version, kInputBindingsVersion);
+    if (version == 0 || version > kInputMapVersion) {
+        error = Format("unsupported format version {} (this engine reads version {})", version, kInputMapVersion);
         return false;
     }
-    InputBindings bindings;
-    if (const JsonValue* defined = json.Find("defined"); defined != nullptr && defined->IsObject()) {
-        for (const auto& [name, item] : defined->AsObject()) {
-            if (name.empty()) {
+    InputMap map;
+    const JsonValue* actions = json.Find("actions");
+    if (actions != nullptr && actions->IsObject()) {
+        for (const auto& [name, item] : actions->AsObject()) {
+            if (name.empty() || !item.IsObject()) {
+                warn("an action without a name or description (skipped)");
                 continue;
             }
-            ProjectInputAction action;
+            InputAction action;
             const JsonValue* kind = item.Find("kind");
             const std::string kindText = kind != nullptr ? kind->AsString() : std::string("button");
             if (kindText == "axis") {
@@ -236,28 +227,25 @@ bool LoadInputBindings(const JsonValue& json, InputBindings& out, std::string& e
             if (const JsonValue* description = item.Find("description")) {
                 action.description = description->AsString();
             }
-            bindings.defined[name] = std::move(action);
-        }
-    }
-    if (const JsonValue* actions = json.Find("actions")) {
-        for (const auto& [name, items] : actions->AsObject()) {
-            std::vector<InputBinding>& list = bindings.actions[name];
-            for (const JsonValue& item : items.AsArray()) {
-                const JsonValue* input = item.Find("input");
-                const std::optional<InputBinding> parsed = input ? ParseInputName(input->AsString()) : std::nullopt;
-                if (!parsed) {
-                    warn(Format("action '{}': unknown input '{}' (skipped)", name, input ? input->AsString() : std::string()));
-                    continue;
+            if (const JsonValue* bindings = item.Find("bindings"); bindings != nullptr && bindings->IsArray()) {
+                for (const JsonValue& binding : bindings->AsArray()) {
+                    const JsonValue* input = binding.Find("input");
+                    const std::optional<InputBinding> parsed = input ? ParseInputName(input->AsString()) : std::nullopt;
+                    if (!parsed) {
+                        warn(Format("action '{}': unknown input '{}' (skipped)", name, input ? input->AsString() : std::string()));
+                        continue;
+                    }
+                    InputBinding b = *parsed;
+                    if (const JsonValue* scale = binding.Find("scale"); scale && scale->IsNumber()) {
+                        b.scale = static_cast<f32>(scale->AsNumber());
+                    }
+                    action.bindings.push_back(b);
                 }
-                InputBinding b = *parsed;
-                if (const JsonValue* scale = item.Find("scale"); scale && scale->IsNumber()) {
-                    b.scale = static_cast<f32>(scale->AsNumber());
-                }
-                list.push_back(b);
             }
+            map.actions[name] = std::move(action);
         }
     }
-    out = std::move(bindings);
+    out = std::move(map);
     return true;
 }
 
