@@ -2,18 +2,25 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
+#include <span>
+#include <string>
 
 #include <imgui.h>
 
 #include "core/EditorTheme.h"
 #include "core/Format.h"
 #include "geometry/curves/CurveOps.h"
+#include "geometry/curves/Interpolation.h"
 #include "scene/SceneComponents.h"
 
 namespace vt::editor {
 namespace {
 
-const char* const kParametrizations[] = {"Uniform", "Chord length", "Centripetal"};
+const char* const kParametrizations[] = {"Uniform", "Chord length", "Centripetal", "Foley-Nielson", "Arc length", "Manual"};
+static_assert(std::size(kParametrizations) == kParametrizationCount);
+// The methods that also make knots from a control polygon (not arc length or manual).
+constexpr int kPolygonMethods = 4;
 
 const char* CurveKindText(CurveKind kind) {
     switch (kind) {
@@ -48,6 +55,94 @@ void Dim(const char* text) {
     ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextDim);
     ImGui::TextWrapped("%s", text);
     ImGui::PopStyleColor();
+}
+
+const char* const kParametrizationHints[] = {
+    "Equal parameter steps between the points.",
+    "Steps proportional to the distances between the points.",
+    "Steps proportional to distance ^ exponent (0.5: centripetal; 0 is uniform, 1 chord length). Avoids loops "
+    "and cusps at sharp turns.",
+    "Chord length, enlarged where the points turn sharply (Foley and Nielson).",
+    "Steps that follow the arc length of the curve (iterated; approximate, only a line is exact).",
+    "Steps given by hand (relative values, one per segment)."};
+
+// The rows of one spacing (method, exponent, manual intervals). `changed` is set when an edit should be
+// committed; `continuous` when it is a drag (merged into one undo step).
+void SpacingRows(const char* suffix, const ParameterSpacing& current, ParameterSpacing& edited, bool& changed,
+                 bool& continuous) {
+    const std::string label = std::string("Spacing") + suffix;
+    Row(label.c_str());
+    int method = static_cast<int>(current.method);
+    const std::string comboId = std::string("##spacing") + suffix;
+    if (ImGui::Combo(comboId.c_str(), &method, kParametrizations, static_cast<int>(kParametrizationCount))) {
+        edited = ParameterSpacing(static_cast<Parametrization>(method));
+        edited.exponent = current.exponent;
+        changed = true;
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+        ImGui::SetTooltip("%s", kParametrizationHints[static_cast<usize>(current.method)]);
+    }
+    if (current.method == Parametrization::Centripetal) {
+        Row("Exponent");
+        f32 exponent = static_cast<f32>(current.exponent);
+        const std::string id = std::string("##exponent") + suffix;
+        if (ImGui::SliderFloat(id.c_str(), &exponent, 0.0f, 1.0f, "%.2f")) {
+            edited = current;
+            edited.exponent = static_cast<f64>(std::clamp(exponent, 0.0f, 1.0f));
+            changed = true;
+            continuous = true;
+        }
+    }
+    if (current.method == Parametrization::Manual) {
+        Row("Intervals");
+        const std::string id = std::string("intervals") + suffix;
+        if (ImGui::TreeNode(id.c_str(), "%zu segments", current.intervals.size())) {
+            for (usize i = 0; i < current.intervals.size(); ++i) {
+                ImGui::PushID(static_cast<int>(i));
+                f32 value = static_cast<f32>(current.intervals[i]);
+                ImGui::SetNextItemWidth(-1.0f);
+                if (ImGui::DragFloat("##interval", &value, 0.002f, 0.001f, 1000.0f, Format("{}: %.3f", i).c_str())) {
+                    edited = current;
+                    edited.intervals[i] = static_cast<f64>(std::max(value, 0.001f));
+                    changed = true;
+                    continuous = true;
+                }
+                ImGui::PopID();
+            }
+            ImGui::TreePop();
+        }
+    }
+}
+
+// The domain row: [a, b], committed when the field is left (or Enter).
+bool DomainRow(const char* label, const glm::dvec2& current, glm::dvec2& edited) {
+    Row(label);
+    f32 values[2] = {static_cast<f32>(current.x), static_cast<f32>(current.y)};
+    const std::string id = std::string("##") + label;
+    ImGui::InputFloat2(id.c_str(), values, "%.3f");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+        ImGui::SetTooltip("The parameter range [a, b] of the whole shape: the knots are mapped onto it, the shape "
+                          "does not change. Game code uses arc length, so it is not affected.");
+    }
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        edited = glm::dvec2(values[0], values[1]);
+        return edited != current;
+    }
+    return false;
+}
+
+// The data points' parameters in the domain, as one wrapped line of small mono text.
+void ParameterList(const char* title, std::span<const f64> params, const glm::dvec2& domain) {
+    if (ImGui::TreeNode(title, "%s (%zu)", title, params.size())) {
+        ImGui::PushFont(EditorTheme::Fonts().mono, FontSize::Micro);
+        std::string line;
+        for (usize i = 0; i < params.size(); ++i) {
+            line += Format("{:.4f}{}", domain.x + params[i] * (domain.y - domain.x), i + 1 < params.size() ? "  " : "");
+        }
+        ImGui::TextWrapped("%s", line.c_str());
+        ImGui::PopFont();
+        ImGui::TreePop();
+    }
 }
 
 // The single selected point of this asset, if exactly one is selected.
@@ -161,12 +256,26 @@ void GeometryDetails::DrawCurve(EditorContext& context, Entity entity, u32 curve
             context.EndContinuousEdit();
         }
         if (current.interpolated) {
-            Row("Spacing");
-            int method = static_cast<int>(current.interpolated->parametrization);
-            if (ImGui::Combo("##spacing", &method, kParametrizations, 3)) {
+            ParameterSpacing edited;
+            bool changed = false;
+            bool continuous = false;
+            SpacingRows("", current.interpolated->spacing, edited, changed, continuous);
+            if (changed) {
                 CurveData data = current;
-                const bool ok = SetParametrization(data, static_cast<Parametrization>(method), error);
-                CommitCurve(context, curve, ok, std::move(data), error, "Change spacing");
+                const bool ok = SetParametrization(data, edited, error);
+                CommitCurve(context, curve, ok, std::move(data), error, "Change spacing", continuous);
+            }
+            if (continuous || ImGui::IsItemDeactivatedAfterEdit()) {
+                context.EndContinuousEdit();
+            }
+        }
+        if (current.kind != CurveKind::Polyline) {
+            const NurbsCurve& nurbs = geometry.Library().Curve(curve)->nurbs;
+            glm::dvec2 domain;
+            if (DomainRow("Domain", glm::dvec2(nurbs.start, nurbs.end), domain)) {
+                CurveData data = current;
+                const bool ok = SetDomain(data, domain, error);
+                CommitCurve(context, curve, ok, std::move(data), error, "Change domain");
             }
         }
         // The selected point.
@@ -264,6 +373,16 @@ void GeometryDetails::DrawCurve(EditorContext& context, Entity entity, u32 curve
             CurveData second;
             const bool ok = current.kind == CurveKind::Bezier ? SplitBezier(current, static_cast<f64>(m_parameter), first, second, error)
                                                               : SplitBSpline(current, static_cast<f64>(m_parameter), first, second, error);
+            if (ok && current.domain) {
+                // A set domain: the halves keep their part of it (t is in the knots' own range).
+                CurveData raw = current;
+                raw.domain.reset();
+                const NurbsCurve own = BuildNurbsCurve(raw);
+                const glm::dvec2 d = *current.domain;
+                const f64 cut = d.x + (static_cast<f64>(m_parameter) - own.start) / (own.end - own.start) * (d.y - d.x);
+                first.domain = glm::dvec2(d.x, cut);
+                second.domain = glm::dvec2(cut, d.y);
+            }
             if (!ok) {
                 context.SetStatus("Split: " + error);
             } else if (const u32 other = geometry.CreateCurve(second); other == 0) {
@@ -286,6 +405,47 @@ void GeometryDetails::DrawCurve(EditorContext& context, Entity entity, u32 curve
                 geometry.ClearPoints();
                 CommitCurve(context, curve, ok, std::move(data), error, "Insert knot");
             }
+        }
+    }
+    // Parametrization (docs/CurvesAndSurfaces.md 12.1).
+    if (current.interpolated) {
+        std::vector<f64> params;
+        std::string ignored;
+        if (InterpolatedParameters(current, params, ignored)) {
+            const NurbsCurve& nurbs = geometry.Library().Curve(curve)->nurbs;
+            ParameterList("Parameters", params, glm::dvec2(nurbs.start, nurbs.end));
+        }
+    } else if (current.kind == CurveKind::BSpline) {
+        ImGui::SetNextItemWidth(130.0f * EditorTheme::Scale());
+        ImGui::Combo("##polygon", &m_polygonMethod, kParametrizations, kPolygonMethods);
+        ImGui::SameLine();
+        if (ImGui::Button("Knots from control polygon")) {
+            CurveData data = current;
+            const bool ok = KnotsFromControlPolygon(data, static_cast<Parametrization>(m_polygonMethod), error);
+            CommitCurve(context, curve, ok, std::move(data), error, "Knots from control polygon");
+        }
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+            ImGui::SetTooltip("Knot intervals from the control polygon's segments (the chosen method applied to the "
+                              "control points), instead of uniform knots.");
+        }
+    }
+    if (current.kind != CurveKind::Polyline) {
+        if (m_resampleCount < 2) {
+            m_resampleCount = static_cast<int>(EditablePoints(current).size());
+        }
+        ImGui::SetNextItemWidth(90.0f * EditorTheme::Scale());
+        ImGui::InputInt("##resample", &m_resampleCount, 1, 4);
+        m_resampleCount = std::clamp(m_resampleCount, 2, static_cast<int>(kMaxCurvePoints));
+        ImGui::SameLine();
+        if (ImGui::Button("Resample by arc length")) {
+            CurveData data = current;
+            const bool ok = ResampleByArcLength(data, static_cast<u32>(m_resampleCount), error);
+            geometry.ClearPoints();
+            CommitCurve(context, curve, ok, std::move(data), error, "Resample by arc length");
+        }
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+            ImGui::SetTooltip("Reparametrize by arc length: this many points evenly spaced along the curve become "
+                              "the data points of a new interpolated curve (the shape changes slightly).");
         }
     }
     if (current.kind == CurveKind::BSpline && !current.knots.empty()) {
@@ -339,6 +499,33 @@ void GeometryDetails::DrawSurface(EditorContext& context, u32 surface) {
         }
         if (ImGui::IsItemDeactivatedAfterEdit()) {
             context.EndContinuousEdit();
+        }
+        // Parametrization per direction (docs/CurvesAndSurfaces.md 12.2).
+        for (int axis = 0; axis < 2; ++axis) {
+            ImGui::PushID(axis);
+            const char* suffix = axis == 0 ? " u" : " v";
+            if (current.interpolated) {
+                ParameterSpacing edited;
+                bool changed = false;
+                bool continuous = false;
+                SpacingRows(suffix, current.interpolated->spacing[static_cast<usize>(axis)], edited, changed, continuous);
+                if (changed) {
+                    SurfaceData data = current;
+                    const bool ok = SetParametrization(data, axis, edited, error);
+                    CommitSurface(context, surface, ok, std::move(data), error, "Change spacing", continuous);
+                }
+                if (continuous) {
+                    context.EndContinuousEdit();
+                }
+            }
+            const NurbsSurface& nurbs = geometry.Library().Surface(surface)->nurbs;
+            glm::dvec2 domain;
+            if (DomainRow(axis == 0 ? "Domain u" : "Domain v", glm::dvec2(nurbs.start[axis], nurbs.end[axis]), domain)) {
+                SurfaceData data = current;
+                const bool ok = SetDomain(data, axis, domain, error);
+                CommitSurface(context, surface, ok, std::move(data), error, "Change domain");
+            }
+            ImGui::PopID();
         }
         const PointSelection& points = geometry.Points();
         if (points.target == target && points.indices.size() == 1) {

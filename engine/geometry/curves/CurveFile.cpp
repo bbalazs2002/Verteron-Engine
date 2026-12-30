@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <initializer_list>
+#include <span>
 
 #include "core/Format.h"
 #include "core/serialization/Json.h"
@@ -123,22 +124,53 @@ struct Reader {
         return true;
     }
 
-    bool Method(const JsonValue* value, Parametrization& out) {
-        const std::string& name = value != nullptr ? value->AsString() : std::string();
-        if (name == "uniform") {
-            out = Parametrization::Uniform;
-        } else if (name == "chord") {
-            out = Parametrization::ChordLength;
-        } else if (name == "centripetal") {
-            out = Parametrization::Centripetal;
-        } else {
-            Fail("\"parametrization\" must be \"uniform\", \"chord\" or \"centripetal\"");
+    bool Method(const JsonValue& value, Parametrization& out) {
+        const std::string& name = value.AsString();
+        for (u32 i = 0; i < kParametrizationCount; ++i) {
+            if (name == ParametrizationName(static_cast<Parametrization>(i))) {
+                out = static_cast<Parametrization>(i);
+                return true;
+            }
+        }
+        Fail("\"parametrization\" must be \"uniform\", \"chord\", \"centripetal\", \"foley-nielson\", \"arc-length\" or "
+             "\"manual\"");
+        return false;
+    }
+
+    bool Intervals(const JsonValue& value, std::vector<f64>& out) {
+        out.clear();
+        if (value.IsNull()) {
+            return true;
+        }
+        if (!value.IsArray() || value.AsArray().size() > kMaxSurfacePoints) {
+            Fail("\"intervals\" must be an array of positive numbers");
             return false;
+        }
+        for (const JsonValue& item : value.AsArray()) {
+            f64 interval = 0.0;
+            if (!Number(item, "an interval", interval)) {
+                return false;
+            }
+            out.push_back(interval);
         }
         return true;
     }
 
-    bool DataPoints(const JsonValue& value, usize limit, std::vector<glm::dvec3>& points, Parametrization& method) {
+    // One direction's spacing from the values of "parametrization", "exponent" and "intervals" (any may be
+    // missing: the defaults stay).
+    bool Spacing(const JsonValue* method, const JsonValue* exponent, const JsonValue* intervals, ParameterSpacing& out) {
+        if (method != nullptr && !Method(*method, out.method)) {
+            return false;
+        }
+        if (exponent != nullptr && !exponent->IsNull() && !Number(*exponent, "\"exponent\"", out.exponent)) {
+            return false;
+        }
+        return intervals == nullptr || Intervals(*intervals, out.intervals);
+    }
+
+    // "interpolated": the data points and the spacing. `axes` 1: a curve (plain values); 2: a surface, where
+    // each of the three fields is either one value for both directions or a pair [u, v].
+    bool DataPoints(const JsonValue& value, usize limit, std::vector<glm::dvec3>& points, std::span<ParameterSpacing> spacing) {
         if (!value.IsObject()) {
             Fail("\"interpolated\" must be null or an object");
             return false;
@@ -155,7 +187,37 @@ struct Reader {
             }
             points.emplace_back(p);
         }
-        return Method(value.Find("parametrization"), method);
+        const JsonValue* method = value.Find("parametrization");
+        if (method == nullptr) {
+            Fail("\"interpolated.parametrization\" is missing");
+            return false;
+        }
+        const JsonValue* exponent = value.Find("exponent");
+        const JsonValue* intervals = value.Find("intervals");
+        // A surface field given per direction: [u, v] (for intervals: a pair of arrays or nulls).
+        auto part = [&](const JsonValue* field, usize axis, bool listValued) -> const JsonValue* {
+            if (spacing.size() == 1 || field == nullptr || !field->IsArray()) {
+                return field;
+            }
+            const auto& items = field->AsArray();
+            const bool perAxis = items.size() == 2 && (!listValued || items[0].IsArray() || items[0].IsNull());
+            return perAxis ? &items[axis] : field;
+        };
+        for (usize axis = 0; axis < spacing.size(); ++axis) {
+            if (!Spacing(part(method, axis, false), part(exponent, axis, false), part(intervals, axis, true), spacing[axis])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // "domain": [a, b] (a curve, or one surface direction).
+    bool Domain(const JsonValue& value, glm::dvec2& out) {
+        if (!value.IsArray() || value.AsArray().size() != 2) {
+            Fail("a domain must be a pair [a, b]");
+            return false;
+        }
+        return Number(value.AsArray()[0], "a domain value", out.x) && Number(value.AsArray()[1], "a domain value", out.y);
     }
 
     // A pair like "degree": [3, 3].
@@ -226,15 +288,59 @@ JsonValue KnotsJson(const std::vector<f64>& knots) {
     return list;
 }
 
-JsonValue InterpolatedJson(const std::vector<glm::dvec3>& points, Parametrization method) {
+JsonValue IntervalsJson(const ParameterSpacing& spacing) {
+    if (spacing.method != Parametrization::Manual) {
+        return nullptr;
+    }
+    JsonValue list = JsonValue::MakeArray();
+    for (const f64 interval : spacing.intervals) {
+        list.Append(interval);
+    }
+    return list;
+}
+
+// "interpolated": one spacing (a curve) or two (a surface: written as pairs only where u and v differ).
+JsonValue InterpolatedJson(const std::vector<glm::dvec3>& points, std::span<const ParameterSpacing> spacing) {
     JsonValue object = JsonValue::MakeObject();
     JsonValue list = JsonValue::MakeArray();
     for (const glm::dvec3& p : points) {
         list.Append(PointJson({p, 1.0}));
     }
     object.Set("points", std::move(list));
-    object.Set("parametrization", ParametrizationName(method));
+    const bool same = spacing.size() == 1 || spacing[0] == spacing[1];
+    auto field = [&](auto make) {
+        if (same) {
+            return JsonValue(make(spacing[0]));
+        }
+        JsonValue pair = JsonValue::MakeArray();
+        pair.Append(make(spacing[0]));
+        pair.Append(make(spacing[1]));
+        return pair;
+    };
+    object.Set("parametrization", field([](const ParameterSpacing& s) { return JsonValue(ParametrizationName(s.method)); }));
+    bool centripetal = false;
+    bool manual = false;
+    for (const ParameterSpacing& s : spacing) {
+        centripetal = centripetal || s.method == Parametrization::Centripetal;
+        manual = manual || s.method == Parametrization::Manual;
+    }
+    if (centripetal) {
+        object.Set("exponent", field([](const ParameterSpacing& s) { return JsonValue(s.exponent); }));
+    }
+    if (manual) {
+        object.Set("intervals", field([](const ParameterSpacing& s) { return IntervalsJson(s); }));
+    }
     return object;
+}
+
+JsonValue DomainJson(const std::optional<glm::dvec2>& domain) {
+    if (!domain) {
+        return nullptr;
+    }
+    JsonValue pair = JsonValue::MakeArray();
+    pair.Append(domain->x);
+    pair.Append(domain->y);
+    return pair;
 }
 
 template <typename T>
@@ -265,6 +371,9 @@ std::string_view ParametrizationName(Parametrization method) {
     case Parametrization::Uniform: return "uniform";
     case Parametrization::ChordLength: return "chord";
     case Parametrization::Centripetal: return "centripetal";
+    case Parametrization::FoleyNielson: return "foley-nielson";
+    case Parametrization::ArcLength: return "arc-length";
+    case Parametrization::Manual: return "manual";
     }
     return "centripetal";
 }
@@ -279,7 +388,7 @@ CurveFileResult ParseCurveFile(std::string_view text) {
         return result;
     }
     Reader r{root, {}, {}};
-    r.WarnUnknown({"format", "version", "kind", "degree", "closed", "points", "knots", "samples", "interpolated"});
+    r.WarnUnknown({"format", "version", "kind", "degree", "closed", "points", "knots", "samples", "domain", "interpolated"});
     CurveData& curve = result.curve;
     const std::string& kind = root.Find("kind") != nullptr ? root.Find("kind")->AsString() : std::string();
     if (kind == "bezier") {
@@ -306,9 +415,15 @@ CurveFileResult ParseCurveFile(std::string_view text) {
     if (const JsonValue* v = root.Find("samples"); v != nullptr && !r.Failed()) {
         r.Unsigned(*v, "\"samples\"", curve.samples);
     }
+    if (const JsonValue* v = root.Find("domain"); v != nullptr && !v->IsNull() && !r.Failed()) {
+        glm::dvec2 domain{0.0, 1.0};
+        if (r.Domain(*v, domain)) {
+            curve.domain = domain;
+        }
+    }
     if (const JsonValue* v = root.Find("interpolated"); v != nullptr && !v->IsNull() && !r.Failed()) {
         CurveInterpolation data;
-        if (r.DataPoints(*v, kMaxCurvePoints, data.points, data.parametrization)) {
+        if (r.DataPoints(*v, kMaxCurvePoints, data.points, std::span<ParameterSpacing>(&data.spacing, 1))) {
             curve.interpolated = std::move(data);
         }
     }
@@ -331,7 +446,8 @@ SurfaceFileResult ParseSurfaceFile(std::string_view text) {
         return result;
     }
     Reader r{root, {}, {}};
-    r.WarnUnknown({"format", "version", "kind", "degree", "closed", "size", "points", "knots", "resolution", "interpolated"});
+    r.WarnUnknown({"format", "version", "kind", "degree", "closed", "size", "points", "knots", "resolution", "domain",
+                   "interpolated"});
     SurfaceData& surface = result.surface;
     const std::string& kind = root.Find("kind") != nullptr ? root.Find("kind")->AsString() : std::string();
     if (kind == "bezier") {
@@ -378,9 +494,23 @@ SurfaceFileResult ParseSurfaceFile(std::string_view text) {
     if (!r.Failed()) {
         r.Pair(root.Find("resolution"), "resolution", surface.resolution, readUnsigned("\"resolution\""));
     }
+    if (const JsonValue* v = root.Find("domain"); v != nullptr && !v->IsNull() && !r.Failed()) {
+        if (!v->IsArray() || v->AsArray().size() != 2) {
+            r.Fail("\"domain\" must be a pair [[a, b], [c, d]] (u, v)");
+        } else {
+            // Each direction may be null (its knots' own range).
+            for (int axis = 0; axis < 2 && !r.Failed(); ++axis) {
+                const JsonValue& item = v->AsArray()[static_cast<usize>(axis)];
+                glm::dvec2 domain{0.0, 1.0};
+                if (!item.IsNull() && r.Domain(item, domain)) {
+                    (axis == 0 ? surface.domainU : surface.domainV) = domain;
+                }
+            }
+        }
+    }
     if (const JsonValue* v = root.Find("interpolated"); v != nullptr && !v->IsNull() && !r.Failed()) {
         SurfaceInterpolation data;
-        if (r.DataPoints(*v, kMaxSurfacePoints, data.points, data.parametrization)) {
+        if (r.DataPoints(*v, kMaxSurfacePoints, data.points, data.spacing)) {
             surface.interpolated = std::move(data);
         }
     }
@@ -403,8 +533,12 @@ std::string WriteCurveFile(const CurveData& curve) {
     root.Set("points", PointsJson(curve.points));
     root.Set("knots", KnotsJson(curve.knots));
     root.Set("samples", curve.samples);
-    root.Set("interpolated", curve.interpolated ? InterpolatedJson(curve.interpolated->points, curve.interpolated->parametrization)
-                                                : JsonValue(nullptr));
+    if (curve.domain) {
+        root.Set("domain", DomainJson(curve.domain));
+    }
+    root.Set("interpolated", curve.interpolated
+                                 ? InterpolatedJson(curve.interpolated->points, std::span<const ParameterSpacing>(&curve.interpolated->spacing, 1))
+                                 : JsonValue(nullptr));
     return WriteJson(root) + "\n";
 }
 
@@ -427,9 +561,14 @@ std::string WriteSurfaceFile(const SurfaceData& surface) {
         root.Set("knots", std::move(knots));
     }
     root.Set("resolution", PairJson(surface.resolution.x, surface.resolution.y));
-    root.Set("interpolated", surface.interpolated
-                                 ? InterpolatedJson(surface.interpolated->points, surface.interpolated->parametrization)
-                                 : JsonValue(nullptr));
+    if (surface.domainU || surface.domainV) {
+        JsonValue domain = JsonValue::MakeArray();
+        domain.Append(DomainJson(surface.domainU));
+        domain.Append(DomainJson(surface.domainV));
+        root.Set("domain", std::move(domain));
+    }
+    root.Set("interpolated", surface.interpolated ? InterpolatedJson(surface.interpolated->points, surface.interpolated->spacing)
+                                                  : JsonValue(nullptr));
     return WriteJson(root) + "\n";
 }
 

@@ -125,10 +125,14 @@ The design is in [Architecture.md](Architecture.md) (Hungarian plan); this log i
   their review above, and the website's `/browser-check` page.
 - [ ] Manual browser check of the local folder (File > Open local folder, Chromium) with a native IDE: the
   feature exists since M4 (two-way mirroring, `vt build` / CMake for the IDE) but was never tried by hand.
-- [ ] Later (to be discussed, CurvesAndSurfaces 12): more parametrizations (control polygon, Foley–Nielson,
-      arc-length approximating, manual knot intervals, parameter domain [a, b]) for curves and surfaces;
-      experimental representations (T-splines, Newton form, PH curves, …); the SolidMesh closed-surface
-      constraint.
+- [x] Parametrization (CurvesAndSurfaces 12.1, 12.2; 2026-12-30): `ParameterSpacing` with uniform, chord
+  length, centripetal (adjustable exponent), Foley–Nielson, arc length (iterated, stops when it would
+  diverge) and manual intervals; an optional parameter domain [a, b] per curve and per surface direction;
+  knots from the control polygon; resampling by arc length; per-direction spacing on surfaces; the Details
+  panel edits all of it; file fields `exponent`, `intervals`, `domain` (old files read unchanged). Inheriting
+  the parametrization of source curves waits for the surface-building operations (loft, Coons).
+- [ ] Later (to be discussed, CurvesAndSurfaces 12.3, 12.4): experimental representations (T-splines, Newton
+      form, PH curves, …); the SolidMesh closed-surface constraint.
 
 ### M1 checklist
 

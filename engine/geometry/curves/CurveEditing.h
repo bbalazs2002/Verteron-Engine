@@ -51,11 +51,26 @@ bool SetClosed(CurveData& curve, bool closed, std::string& error);
 bool MakeUniformKnots(CurveData& curve, std::string& error);
 // The current editable points become data points the shape passes through (a Bezier or a polyline curve
 // becomes a B-spline of degree min(3, points - 1)).
-bool MakeInterpolating(CurveData& curve, Parametrization method, std::string& error);
-bool MakeInterpolating(SurfaceData& surface, Parametrization method, std::string& error);
+bool MakeInterpolating(CurveData& curve, const ParameterSpacing& spacing, std::string& error);
+bool MakeInterpolating(SurfaceData& surface, const ParameterSpacing& spacing, std::string& error);
 // Keeps the computed control points and drops the data points.
 bool BakeControlPoints(CurveData& curve, std::string& error);
 bool BakeControlPoints(SurfaceData& surface, std::string& error);
-bool SetParametrization(CurveData& curve, Parametrization method, std::string& error);
+
+// ---- Parametrization (docs/CurvesAndSurfaces.md 12.1, 12.2) ----
+// A new spacing of an interpolated shape's data points (a surface: per direction, axis 0 u, 1 v).
+// Switching to manual without intervals starts from the current parameters (the shape stays).
+bool SetParametrization(CurveData& curve, const ParameterSpacing& spacing, std::string& error);
+bool SetParametrization(SurfaceData& surface, int axis, const ParameterSpacing& spacing, std::string& error);
+// The parameter range [a, b] (a < b); the shape does not change.
+bool SetDomain(CurveData& curve, const glm::dvec2& domain, std::string& error);
+bool SetDomain(SurfaceData& surface, int axis, const glm::dvec2& domain, std::string& error);
+// A B-spline with free control points: knots from its control polygon (the spacing's method applied to the
+// control points; open: averaged knots, closed: breakpoints). Not arc length or manual.
+bool KnotsFromControlPolygon(CurveData& curve, const ParameterSpacing& spacing, std::string& error);
+// Reparametrizes by arc length: `count` points evenly spaced along the curve become the data points of a
+// new interpolated B-spline (chord length, the same degree; a Bezier becomes a cubic B-spline). The shape
+// changes slightly (it is resampled).
+bool ResampleByArcLength(CurveData& curve, u32 count, std::string& error);
 
 } // namespace vt

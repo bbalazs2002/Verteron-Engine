@@ -26,6 +26,7 @@ add_executable(tests_core
     geometry/GeometryLibraryTests.cpp
     geometry/CurveEditingTests.cpp
     geometry/CurveSweepTests.cpp
+    geometry/ParametrizationTests.cpp
     render/DrawBatchesTests.cpp
     render/ShadingDataTests.cpp
     render/ShadowAtlasTests.cpp

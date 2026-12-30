@@ -52,8 +52,8 @@ f64 GridResidual(const SurfaceData& surface) {
     std::vector<f64> u;
     std::vector<f64> v;
     std::string error;
-    EXPECT_TRUE(ComputeGridParameters(data.points, surface.size, 0, data.parametrization, false, u, error)) << error;
-    EXPECT_TRUE(ComputeGridParameters(data.points, surface.size, 1, data.parametrization, false, v, error)) << error;
+    EXPECT_TRUE(ComputeGridParameters(data.points, surface.size, 0, data.spacing[0], false, u, error)) << error;
+    EXPECT_TRUE(ComputeGridParameters(data.points, surface.size, 1, data.spacing[1], false, v, error)) << error;
     f64 worst = 0.0;
     for (u32 j = 0; j < surface.size.y; ++j) {
         for (u32 i = 0; i < surface.size.x; ++i) {

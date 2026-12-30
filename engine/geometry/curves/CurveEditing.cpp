@@ -6,6 +6,8 @@
 
 #include "core/Format.h"
 #include "geometry/curves/Interpolation.h"
+#include "geometry/curves/Nurbs.h"
+#include "geometry/curves/ArcLength.h"
 
 namespace vt {
 namespace {
@@ -199,6 +201,16 @@ bool InsertPoint(CurveData& curve, u32 index, std::string& error) {
         c.knots.clear();
         if (c.interpolated) {
             c.interpolated->points = std::move(points);
+            if (std::vector<f64>& intervals = c.interpolated->spacing.intervals; !intervals.empty()) {
+                // Manual: the new point splits its segment's interval (at the end of an open curve it
+                // continues the last one).
+                const usize segment = std::min<usize>(index, intervals.size() - 1);
+                const f64 half = index < intervals.size() ? 0.5 * intervals[segment] : intervals[segment];
+                if (index < intervals.size()) {
+                    intervals[segment] = half;
+                }
+                intervals.insert(intervals.begin() + static_cast<std::ptrdiff_t>(std::min<usize>(index + 1, intervals.size())), half);
+            }
             return Reinterpolate(c, error);
         }
         const f64 weight = c.points[index].w;
@@ -218,6 +230,17 @@ bool DeletePoint(CurveData& curve, u32 index, std::string& error) {
         if (c.interpolated) {
             points.erase(points.begin() + index);
             c.interpolated->points = std::move(points);
+            if (std::vector<f64>& intervals = c.interpolated->spacing.intervals; !intervals.empty()) {
+                // Manual: the two segments around the point merge (an end point drops its one segment).
+                const usize n = intervals.size();
+                if (c.closed || (index > 0 && index < n)) {
+                    const usize before = (index + n - 1) % n;
+                    intervals[before] += intervals[index % n];
+                    intervals.erase(intervals.begin() + static_cast<std::ptrdiff_t>(index % n));
+                } else {
+                    intervals.erase(intervals.begin() + static_cast<std::ptrdiff_t>(index == 0 ? 0 : n - 1));
+                }
+            }
             return Reinterpolate(c, error);
         }
         c.points.erase(c.points.begin() + index);
@@ -286,6 +309,20 @@ bool SetClosed(CurveData& curve, bool closed, std::string& error) {
             error = "a Bezier curve cannot be closed";
             return false;
         }
+        if (c.interpolated && !c.interpolated->spacing.intervals.empty() && c.closed != closed) {
+            // Manual: closing adds the segment back to the first point (the average interval), opening
+            // drops it.
+            std::vector<f64>& intervals = c.interpolated->spacing.intervals;
+            if (closed) {
+                f64 total = 0.0;
+                for (const f64 i : intervals) {
+                    total += i;
+                }
+                intervals.push_back(total / static_cast<f64>(intervals.size()));
+            } else {
+                intervals.pop_back();
+            }
+        }
         c.closed = closed;
         c.knots.clear();
         return !c.interpolated || Reinterpolate(c, error);
@@ -303,7 +340,7 @@ bool MakeUniformKnots(CurveData& curve, std::string& error) {
     });
 }
 
-bool MakeInterpolating(CurveData& curve, Parametrization method, std::string& error) {
+bool MakeInterpolating(CurveData& curve, const ParameterSpacing& spacing, std::string& error) {
     return Transact(curve, error, [&](CurveData& c) {
         if (c.interpolated) {
             error = "the curve is already interpolated";
@@ -315,7 +352,8 @@ bool MakeInterpolating(CurveData& curve, Parametrization method, std::string& er
                                : std::min<u32>(3, static_cast<u32>(points.size()) - 1);
         CurveData result;
         result.samples = c.samples;
-        if (!InterpolateCurve(points, degree, method, c.closed, result, error)) {
+        result.domain = c.domain;
+        if (!InterpolateCurve(points, degree, spacing, c.closed, result, error)) {
             return false;
         }
         c = std::move(result);
@@ -323,7 +361,7 @@ bool MakeInterpolating(CurveData& curve, Parametrization method, std::string& er
     });
 }
 
-bool MakeInterpolating(SurfaceData& surface, Parametrization method, std::string& error) {
+bool MakeInterpolating(SurfaceData& surface, const ParameterSpacing& spacing, std::string& error) {
     return Transact(surface, error, [&](SurfaceData& s) {
         if (s.interpolated) {
             error = "the surface is already interpolated";
@@ -332,7 +370,9 @@ bool MakeInterpolating(SurfaceData& surface, Parametrization method, std::string
         const std::vector<glm::dvec3> points = EditablePoints(s);
         SurfaceData result;
         result.resolution = s.resolution;
-        if (!InterpolateSurface(points, s.size, s.kind, s.degree, s.closed, method, result, error)) {
+        result.domainU = s.domainU;
+        result.domainV = s.domainV;
+        if (!InterpolateSurface(points, s.size, s.kind, s.degree, s.closed, spacing, result, error)) {
             return false;
         }
         s = std::move(result);
@@ -362,14 +402,149 @@ bool BakeControlPoints(SurfaceData& surface, std::string& error) {
     });
 }
 
-bool SetParametrization(CurveData& curve, Parametrization method, std::string& error) {
+namespace {
+
+// Manual intervals start from the current parameters, so switching to manual keeps the shape.
+bool SeedIntervals(ParameterSpacing& spacing, const std::vector<f64>& params) {
+    if (spacing.method != Parametrization::Manual || !spacing.intervals.empty()) {
+        return true;
+    }
+    for (usize i = 0; i + 1 < params.size(); ++i) {
+        spacing.intervals.push_back(std::max(params[i + 1] - params[i], 1e-9));
+    }
+    return true;
+}
+
+bool CheckDomainRange(const glm::dvec2& domain, std::string& error) {
+    if (!std::isfinite(domain.x) || !std::isfinite(domain.y) || !(domain.y > domain.x)) {
+        error = "the domain must be a range [a, b] with a < b";
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+bool SetParametrization(CurveData& curve, const ParameterSpacing& spacing, std::string& error) {
     return Transact(curve, error, [&](CurveData& c) {
         if (!c.interpolated) {
             error = "the curve is not interpolated";
             return false;
         }
-        c.interpolated->parametrization = method;
+        ParameterSpacing next = spacing;
+        std::vector<f64> params;
+        if (next.method == Parametrization::Manual && next.intervals.empty() && !InterpolatedParameters(c, params, error)) {
+            return false;
+        }
+        SeedIntervals(next, params);
+        if (next.method != Parametrization::Manual) {
+            next.intervals.clear();
+        }
+        c.interpolated->spacing = std::move(next);
         return Reinterpolate(c, error);
+    });
+}
+
+bool SetParametrization(SurfaceData& surface, int axis, const ParameterSpacing& spacing, std::string& error) {
+    return Transact(surface, error, [&](SurfaceData& s) {
+        if (!s.interpolated) {
+            error = "the surface is not interpolated";
+            return false;
+        }
+        const usize a = axis == 0 ? 0 : 1;
+        ParameterSpacing next = spacing;
+        if (next.method == Parametrization::Manual && next.intervals.empty()) {
+            const bool closed = s.kind == SurfaceKind::BSpline && s.closed[static_cast<int>(a)];
+            std::vector<f64> params;
+            if (!ComputeGridParameters(s.interpolated->points, s.size, static_cast<int>(a), s.interpolated->spacing[a], closed,
+                                       params, error, SurfaceDegree(s)[static_cast<int>(a)])) {
+                return false;
+            }
+            SeedIntervals(next, params);
+        }
+        if (next.method != Parametrization::Manual) {
+            next.intervals.clear();
+        }
+        s.interpolated->spacing[a] = std::move(next);
+        return Reinterpolate(s, error);
+    });
+}
+
+bool SetDomain(CurveData& curve, const glm::dvec2& domain, std::string& error) {
+    return Transact(curve, error, [&](CurveData& c) {
+        if (!CheckDomainRange(domain, error)) {
+            return false;
+        }
+        c.domain = domain;
+        return true;
+    });
+}
+
+bool SetDomain(SurfaceData& surface, int axis, const glm::dvec2& domain, std::string& error) {
+    return Transact(surface, error, [&](SurfaceData& s) {
+        if (!CheckDomainRange(domain, error)) {
+            return false;
+        }
+        (axis == 0 ? s.domainU : s.domainV) = domain;
+        return true;
+    });
+}
+
+bool KnotsFromControlPolygon(CurveData& curve, const ParameterSpacing& spacing, std::string& error) {
+    return Transact(curve, error, [&](CurveData& c) {
+        if (c.kind != CurveKind::BSpline || c.interpolated) {
+            error = "only B-splines with free control points get knots from their control polygon";
+            return false;
+        }
+        if (spacing.method == Parametrization::ArcLength || spacing.method == Parametrization::Manual) {
+            error = "the control polygon gives no arc length or manual intervals; use the knots themselves";
+            return false;
+        }
+        std::vector<glm::dvec3> points;
+        points.reserve(c.points.size());
+        for (const glm::dvec4& p : c.points) {
+            points.emplace_back(p);
+        }
+        std::vector<f64> params;
+        if (!ComputeParameters(points, spacing, c.closed, params, error)) {
+            return false;
+        }
+        // Open: averaged knots (each knot follows the polygon around it); closed: the parameters of the
+        // control points are the breakpoints of one period.
+        c.knots = c.closed ? params : AveragedKnots(params, c.degree);
+        return true;
+    });
+}
+
+bool ResampleByArcLength(CurveData& curve, u32 count, std::string& error) {
+    return Transact(curve, error, [&](CurveData& c) {
+        if (c.kind == CurveKind::Polyline) {
+            error = "a polyline is resampled by inserting points";
+            return false;
+        }
+        const u32 degree = c.kind == CurveKind::BSpline ? c.degree : 3;
+        count = std::max(count, degree + 1);
+        const NurbsCurve nurbs = BuildNurbsCurve(c);
+        const ArcLengthTable table(nurbs);
+        const f64 length = table.Length();
+        if (!(length > 1e-12)) {
+            error = "the curve has no length";
+            return false;
+        }
+        // Evenly spaced along the arc; a closed curve does not repeat its start at the end.
+        std::vector<glm::dvec3> points(count);
+        const f64 steps = static_cast<f64>(c.closed ? count : count - 1);
+        for (u32 i = 0; i < count; ++i) {
+            points[i] = CurvePoint(nurbs, table.ParameterAt(nurbs, length * static_cast<f64>(i) / steps));
+        }
+        CurveData result;
+        result.samples = c.samples;
+        result.domain = c.domain;
+        if (!InterpolateCurve(points, std::min(degree, count - 1), Parametrization::ChordLength, c.closed, result, error)) {
+            return false;
+        }
+        c = std::move(result);
+        return true;
     });
 }
 

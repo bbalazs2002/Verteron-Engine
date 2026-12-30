@@ -176,6 +176,21 @@ void BasisFunctionDerivatives(u32 span, f64 t, u32 degree, u32 order, std::span<
     }
 }
 
+namespace {
+
+// Maps the knots affinely so that [knots[first], knots[last]] becomes `domain` (the shape is unchanged).
+void MapToDomain(std::vector<f64>& knots, f64 from, f64 to, const std::optional<glm::dvec2>& domain) {
+    if (!domain || (from == domain->x && to == domain->y)) {
+        return;
+    }
+    const f64 scale = (domain->y - domain->x) / (to - from);
+    for (f64& k : knots) {
+        k = domain->x + (k - from) * scale;
+    }
+}
+
+} // namespace
+
 NurbsCurve BuildNurbsCurve(const CurveData& curve) {
     NurbsCurve result;
     result.degree = CurveDegree(curve);
@@ -195,6 +210,7 @@ NurbsCurve BuildNurbsCurve(const CurveData& curve) {
         }
     }
     result.periodic = closed;
+    MapToDomain(result.knots, result.knots[result.degree], result.knots[result.points.size()], curve.domain);
     result.start = result.knots[result.degree];
     result.end = result.knots[result.points.size()];
     return result;
@@ -218,6 +234,8 @@ NurbsSurface BuildNurbsSurface(const SurfaceData& surface) {
         }
     }
     result.periodic = closed;
+    MapToDomain(result.knotsU, result.knotsU[result.degree.x], result.knotsU[result.size.x], surface.domainU);
+    MapToDomain(result.knotsV, result.knotsV[result.degree.y], result.knotsV[result.size.y], surface.domainV);
     result.start = {result.knotsU[result.degree.x], result.knotsV[result.degree.y]};
     result.end = {result.knotsU[result.size.x], result.knotsV[result.size.y]};
     return result;

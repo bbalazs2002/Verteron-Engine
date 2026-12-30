@@ -9,7 +9,10 @@
 //    "size": [nu, nv], "points": [...], "knots": [null, null], "resolution": [32, 32], "interpolated": null}
 //
 // A point may omit w ([x, y, z] means weight 1). "interpolated" is {"points": [[x, y, z], ...],
-// "parametrization": "uniform" | "chord" | "centripetal"}.
+// "parametrization": "uniform" | "chord" | "centripetal" | "foley-nielson" | "arc-length" | "manual",
+// "exponent": 0.5 (centripetal), "intervals": [...] (manual, one per segment)}; on a surface each of the
+// three may also be a pair [u, v]. Optional "domain": [a, b] (a surface: [[a, b], [c, d]], either may be
+// null), the parameter range the knots are mapped onto; missing: the knots' own range (CurvesAndSurfaces 12.1).
 
 #include <string>
 #include <string_view>

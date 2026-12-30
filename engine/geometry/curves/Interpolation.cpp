@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 
 #include "core/Format.h"
+#include "geometry/curves/ArcLength.h"
 #include "geometry/curves/Nurbs.h"
 
 namespace vt {
@@ -21,7 +23,7 @@ struct Collocation {
     std::vector<f64> values; // count x (degree + 1)
 };
 
-std::vector<f64> AveragedKnots(std::span<const f64> params, u32 degree) {
+std::vector<f64> AveragedKnotsImpl(std::span<const f64> params, u32 degree) {
     const u32 count = static_cast<u32>(params.size());
     std::vector<f64> knots(count + degree + 1, 0.0);
     for (u32 j = 1; j + degree < count; ++j) {
@@ -63,7 +65,7 @@ bool BuildCollocation(std::span<const f64> params, u32 degree, bool periodic, bo
         out.knots = breakpoints;
         full = PeriodicKnots(breakpoints, degree);
     } else {
-        full = bezier ? std::vector<f64>() : AveragedKnots(params, degree);
+        full = bezier ? std::vector<f64>() : AveragedKnotsImpl(params, degree);
         if (bezier) {
             full.assign(2 * stride, 0.0);
             std::fill(full.begin() + stride, full.end(), 1.0);
@@ -183,23 +185,206 @@ bool Solve(const Collocation& c, std::span<const glm::dvec3> rhs, std::vector<gl
     return c.periodic ? SolveDense(c, rhs, out, error) : SolveBanded(c, rhs, out, error);
 }
 
+// The control points of a B-spline of `degree` through `points` at the given parameters (open: one per
+// point; closed: points + 1). `out` gets kind, degree, closure, knots and control points.
+bool InterpolateAt(std::span<const glm::dvec3> points, std::span<const f64> params, u32 degree, bool closed,
+                   CurveData& out, std::string& error) {
+    Collocation collocation;
+    std::vector<glm::dvec3> controls;
+    if (!BuildCollocation(params, degree, closed, false, collocation, error) || !Solve(collocation, points, controls, error)) {
+        return false;
+    }
+    out.kind = CurveKind::BSpline;
+    out.degree = degree;
+    out.closed = closed;
+    out.knots = collocation.knots;
+    out.points.clear();
+    out.points.reserve(controls.size());
+    for (const glm::dvec3& p : controls) {
+        out.points.push_back({p, 1.0});
+    }
+    return true;
+}
+
+// The unnormalized interval of every segment.
+bool SegmentIntervals(std::span<const glm::dvec3> points, const ParameterSpacing& spacing, bool closed,
+                      std::vector<f64>& lengths, std::string& error) {
+    const usize n = points.size();
+    const usize segments = closed ? n : n - 1;
+    lengths.assign(segments, 1.0);
+    switch (spacing.method) {
+    case Parametrization::Uniform:
+        return true;
+    case Parametrization::Manual:
+        if (spacing.intervals.size() != segments) {
+            error = Format("the manual parametrization needs {} intervals (one per segment), not {}", segments,
+                           spacing.intervals.size());
+            return false;
+        }
+        for (usize i = 0; i < segments; ++i) {
+            if (!std::isfinite(spacing.intervals[i]) || !(spacing.intervals[i] > 0.0)) {
+                error = "every manual interval must be a positive number";
+                return false;
+            }
+            lengths[i] = spacing.intervals[i];
+        }
+        return true;
+    default:
+        break;
+    }
+    std::vector<f64> distances(segments);
+    for (usize i = 0; i < segments; ++i) {
+        distances[i] = glm::distance(points[i], points[(i + 1) % n]);
+        if (!(distances[i] > 1e-12)) {
+            error = Format("data points {} and {} coincide", i, (i + 1) % n);
+            return false;
+        }
+    }
+    switch (spacing.method) {
+    case Parametrization::Centripetal:
+        for (usize i = 0; i < segments; ++i) {
+            lengths[i] = std::pow(distances[i], std::clamp(spacing.exponent, 0.0, 1.0));
+        }
+        return true;
+    case Parametrization::FoleyNielson: {
+        // The turning angle at each point: min(pi - interior angle, pi / 2); 0 at the ends of an open curve.
+        std::vector<f64> turn(n, 0.0);
+        for (usize i = 0; i < n; ++i) {
+            if (!closed && (i == 0 || i + 1 == n)) {
+                continue;
+            }
+            const glm::dvec3 a = points[(i + n - 1) % n] - points[i];
+            const glm::dvec3 b = points[(i + 1) % n] - points[i];
+            const f64 cosine = std::clamp(glm::dot(a, b) / (glm::length(a) * glm::length(b)), -1.0, 1.0);
+            turn[i] = std::min(std::numbers::pi - std::acos(cosine), std::numbers::pi / 2.0);
+        }
+        for (usize i = 0; i < segments; ++i) {
+            const usize next = (i + 1) % n;
+            f64 factor = 1.0;
+            if (closed || i > 0) {
+                const f64 before = distances[(i + segments - 1) % segments];
+                factor += 1.5 * turn[i] * before / (before + distances[i]);
+            }
+            if (closed || i + 1 < segments) {
+                const f64 after = distances[(i + 1) % segments];
+                factor += 1.5 * turn[next] * after / (distances[i] + after);
+            }
+            lengths[i] = distances[i] * factor;
+        }
+        return true;
+    }
+    default: // chord length; also the start of the arc-length iteration
+        lengths = distances;
+        return true;
+    }
+}
+
+void Normalize(std::span<const f64> lengths, std::vector<f64>& out) {
+    f64 total = 0.0;
+    for (const f64 l : lengths) {
+        total += l;
+    }
+    out.assign(lengths.size() + 1, 0.0);
+    for (usize i = 0; i < lengths.size(); ++i) {
+        out[i + 1] = out[i] + lengths[i] / total;
+    }
+    out[lengths.size()] = 1.0;
+}
+
+bool ParametersImpl(std::span<const glm::dvec3> points, const ParameterSpacing& spacing, bool closed, u32 degree,
+                    u32 iterations, std::vector<f64>& out, std::string& error) {
+    const usize n = points.size();
+    if (n < 2) {
+        error = "at least 2 data points are needed";
+        return false;
+    }
+    std::vector<f64> lengths;
+    if (!SegmentIntervals(points, spacing, closed, lengths, error)) {
+        return false;
+    }
+    Normalize(lengths, out);
+    if (spacing.method != Parametrization::ArcLength) {
+        return true;
+    }
+    // Arc length: interpolate with the current parameters, measure the curve between its data points, use
+    // those lengths as the next intervals; stop when the parameters settle. The iteration is a fixed point
+    // that need not converge: on zigzag data a longer interval makes its segment bulge, which lengthens
+    // it further. So it stops as soon as the change grows, keeping the last parameters before that.
+    degree = std::clamp<u32>(degree, 1, static_cast<u32>(n - 1));
+    CurveData curve;
+    std::vector<f64> next;
+    f64 previousChange = HUGE_VAL;
+    for (u32 iteration = 0; iteration < iterations; ++iteration) {
+        std::string ignored;
+        if (!InterpolateAt(points, out, degree, closed, curve, ignored)) {
+            return true; // keep the last parameters (chord length at worst)
+        }
+        const NurbsCurve nurbs = BuildNurbsCurve(curve);
+        const ArcLengthTable table(nurbs);
+        const f64 scale = nurbs.end - nurbs.start;
+        for (usize i = 0; i < lengths.size(); ++i) {
+            lengths[i] = table.DistanceAt(nurbs, nurbs.start + out[i + 1] * scale) - table.DistanceAt(nurbs, nurbs.start + out[i] * scale);
+            if (!(lengths[i] > 0.0)) {
+                return true;
+            }
+        }
+        Normalize(lengths, next);
+        f64 change = 0.0;
+        for (usize i = 0; i < next.size(); ++i) {
+            change = std::max(change, std::abs(next[i] - out[i]));
+        }
+        if (change > previousChange) {
+            break; // diverging
+        }
+        previousChange = change;
+        out.swap(next);
+        if (change < kArcLengthTolerance) {
+            break;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
-bool ComputeGridParameters(std::span<const glm::dvec3> points, glm::uvec2 size, int axis, Parametrization method,
-                    bool closed, std::vector<f64>& out, std::string& error) {
+std::vector<f64> AveragedKnots(std::span<const f64> params, u32 degree) {
+    return AveragedKnotsImpl(params, degree);
+}
+
+bool ComputeParameters(std::span<const glm::dvec3> points, const ParameterSpacing& spacing, bool closed,
+                       std::vector<f64>& out, std::string& error, u32 degree) {
+    return ParametersImpl(points, spacing, closed, degree, kArcLengthIterations, out, error);
+}
+
+bool ComputeGridParameters(std::span<const glm::dvec3> points, glm::uvec2 size, int axis, const ParameterSpacing& spacing,
+                           bool closed, std::vector<f64>& out, std::string& error, u32 degree) {
     const u32 along = size[axis];
     const u32 lines = size[1 - axis];
     out.assign(along + (closed ? 1 : 0), 0.0);
+    // Manual intervals are the same for every line: no averaging needed.
+    if (spacing.method == Parametrization::Manual) {
+        std::vector<f64> lengths;
+        const std::vector<glm::dvec3> placeholder(along);
+        if (!SegmentIntervals(placeholder, spacing, closed, lengths, error)) {
+            return false;
+        }
+        Normalize(lengths, out);
+        return true;
+    }
+    const bool arc = spacing.method == Parametrization::ArcLength;
+    constexpr u32 kArcLines = 16;
+    constexpr u32 kGridArcIterations = 8;
+    const u32 step = arc && lines > kArcLines ? (lines + kArcLines - 1) / kArcLines : 1;
     u32 used = 0;
     std::vector<glm::dvec3> line(along);
     std::vector<f64> params;
-    for (u32 l = 0; l < lines; ++l) {
+    for (u32 l = 0; l < lines; l += step) {
         for (u32 i = 0; i < along; ++i) {
             const usize index = axis == 0 ? static_cast<usize>(l) * size.x + i : static_cast<usize>(i) * size.x + l;
             line[i] = points[index];
         }
         std::string lineError;
-        if (!ComputeParameters(line, method, closed, params, lineError)) {
+        if (!ParametersImpl(line, spacing, closed, degree, arc ? kGridArcIterations : 0, params, lineError)) {
             continue; // a degenerate line (a pole, a collapsed edge) does not vote
         }
         for (usize i = 0; i < out.size(); ++i) {
@@ -208,11 +393,11 @@ bool ComputeGridParameters(std::span<const glm::dvec3> points, glm::uvec2 size, 
         ++used;
     }
     if (used == 0) {
-        if (method == Parametrization::Uniform) {
+        if (spacing.method == Parametrization::Uniform) {
             error = "the grid is degenerate";
             return false;
         }
-        return ComputeGridParameters(points, size, axis, Parametrization::Uniform, closed, out, error);
+        return ComputeGridParameters(points, size, axis, Parametrization::Uniform, closed, out, error, degree);
     }
     for (f64& t : out) {
         t /= static_cast<f64>(used);
@@ -220,38 +405,15 @@ bool ComputeGridParameters(std::span<const glm::dvec3> points, glm::uvec2 size, 
     return true;
 }
 
-bool ComputeParameters(std::span<const glm::dvec3> points, Parametrization method, bool closed,
-                       std::vector<f64>& out, std::string& error) {
-    const usize n = points.size();
-    if (n < 2) {
-        error = "at least 2 data points are needed";
+bool InterpolatedParameters(const CurveData& curve, std::vector<f64>& out, std::string& error) {
+    if (!curve.interpolated) {
+        error = "the curve is not interpolated";
         return false;
     }
-    const usize segments = closed ? n : n - 1;
-    std::vector<f64> lengths(segments, 1.0);
-    if (method != Parametrization::Uniform) {
-        for (usize i = 0; i < segments; ++i) {
-            const f64 d = glm::distance(points[i], points[(i + 1) % n]);
-            lengths[i] = method == Parametrization::Centripetal ? std::sqrt(d) : d;
-            if (!(lengths[i] > 1e-12)) {
-                error = Format("data points {} and {} coincide", i, (i + 1) % n);
-                return false;
-            }
-        }
-    }
-    f64 total = 0.0;
-    for (const f64 l : lengths) {
-        total += l;
-    }
-    out.assign(segments + 1, 0.0);
-    for (usize i = 0; i < segments; ++i) {
-        out[i + 1] = out[i] + lengths[i] / total;
-    }
-    out[segments] = 1.0;
-    return true;
+    return ComputeParameters(curve.interpolated->points, curve.interpolated->spacing, curve.closed, out, error, curve.degree);
 }
 
-bool InterpolateCurve(std::span<const glm::dvec3> points, u32 degree, Parametrization method, bool closed,
+bool InterpolateCurve(std::span<const glm::dvec3> points, u32 degree, const ParameterSpacing& spacing, bool closed,
                       CurveData& out, std::string& error) {
     const u32 n = static_cast<u32>(points.size());
     if (degree < 1 || degree > kMaxCurveDegree) {
@@ -267,25 +429,16 @@ bool InterpolateCurve(std::span<const glm::dvec3> points, u32 degree, Parametriz
         return false;
     }
     std::vector<f64> params;
-    if (!ComputeParameters(points, method, closed, params, error)) {
-        return false;
-    }
-    Collocation collocation;
-    std::vector<glm::dvec3> controls;
-    if (!BuildCollocation(params, degree, closed, false, collocation, error) || !Solve(collocation, points, controls, error)) {
+    if (!ComputeParameters(points, spacing, closed, params, error, degree)) {
         return false;
     }
     CurveData result;
-    result.kind = CurveKind::BSpline;
-    result.degree = degree;
-    result.closed = closed;
-    result.samples = out.samples;
-    result.knots = collocation.knots;
-    result.points.reserve(n);
-    for (const glm::dvec3& p : controls) {
-        result.points.push_back({p, 1.0});
+    if (!InterpolateAt(points, params, degree, closed, result, error)) {
+        return false;
     }
-    result.interpolated = CurveInterpolation{std::vector<glm::dvec3>(points.begin(), points.end()), method};
+    result.samples = out.samples;
+    result.domain = out.domain;
+    result.interpolated = CurveInterpolation{std::vector<glm::dvec3>(points.begin(), points.end()), spacing};
     if (!ValidateCurve(result, error)) {
         return false;
     }
@@ -294,7 +447,13 @@ bool InterpolateCurve(std::span<const glm::dvec3> points, u32 degree, Parametriz
 }
 
 bool InterpolateSurface(std::span<const glm::dvec3> points, glm::uvec2 size, SurfaceKind kind, glm::uvec2 degree,
-                        glm::bvec2 closed, Parametrization method, SurfaceData& out, std::string& error) {
+                        glm::bvec2 closed, const ParameterSpacing& spacing, SurfaceData& out, std::string& error) {
+    return InterpolateSurface(points, size, kind, degree, closed, std::array<ParameterSpacing, 2>{spacing, spacing}, out, error);
+}
+
+bool InterpolateSurface(std::span<const glm::dvec3> points, glm::uvec2 size, SurfaceKind kind, glm::uvec2 degree,
+                        glm::bvec2 closed, const std::array<ParameterSpacing, 2>& spacing, SurfaceData& out,
+                        std::string& error) {
     if (points.size() != static_cast<usize>(size.x) * size.y || size.x < 2 || size.y < 2) {
         error = "the data grid needs at least 2x2 points and exactly size.x * size.y of them";
         return false;
@@ -328,7 +487,8 @@ bool InterpolateSurface(std::span<const glm::dvec3> points, glm::uvec2 size, Sur
     std::array<Collocation, 2> collocations;
     for (int axis = 0; axis < 2; ++axis) {
         std::vector<f64> params;
-        if (!ComputeGridParameters(points, size, axis, method, closed[axis], params, error) ||
+        if (!ComputeGridParameters(points, size, axis, spacing[static_cast<usize>(axis)], closed[axis], params, error,
+                                   degree[axis]) ||
             !BuildCollocation(params, degree[axis], closed[axis], bezier, collocations[axis], error)) {
             return false;
         }
@@ -364,6 +524,8 @@ bool InterpolateSurface(std::span<const glm::dvec3> points, glm::uvec2 size, Sur
     result.closed = closed;
     result.size = size;
     result.resolution = out.resolution;
+    result.domainU = out.domainU;
+    result.domainV = out.domainV;
     if (!bezier) {
         result.knotsU = collocations[0].knots;
         result.knotsV = collocations[1].knots;
@@ -372,7 +534,7 @@ bool InterpolateSurface(std::span<const glm::dvec3> points, glm::uvec2 size, Sur
     for (const glm::dvec3& p : controls) {
         result.points.push_back({p, 1.0});
     }
-    result.interpolated = SurfaceInterpolation{std::vector<glm::dvec3>(points.begin(), points.end()), method};
+    result.interpolated = SurfaceInterpolation{std::vector<glm::dvec3>(points.begin(), points.end()), spacing};
     if (!ValidateSurface(result, error)) {
         return false;
     }
@@ -386,7 +548,7 @@ bool Reinterpolate(CurveData& curve, std::string& error) {
         return false;
     }
     const CurveInterpolation data = *curve.interpolated;
-    return InterpolateCurve(data.points, curve.degree, data.parametrization, curve.closed, curve, error);
+    return InterpolateCurve(data.points, curve.degree, data.spacing, curve.closed, curve, error);
 }
 
 bool Reinterpolate(SurfaceData& surface, std::string& error) {
@@ -396,7 +558,7 @@ bool Reinterpolate(SurfaceData& surface, std::string& error) {
     }
     const SurfaceInterpolation data = *surface.interpolated;
     return InterpolateSurface(data.points, surface.size, surface.kind, surface.degree, surface.closed,
-                              data.parametrization, surface, error);
+                              data.spacing, surface, error);
 }
 
 } // namespace vt

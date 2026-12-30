@@ -97,10 +97,13 @@ teszt készül):
 - `knots: null` egyenletes clamped (vagy zárt görbénél periodikus) csomóvektort jelent. Megadva a hossza
   `points + degree + 1`, nem csökkenő sorozat.
 - `interpolated`: ha a görbe pontsoron át interpolált, itt vannak a bemeneti pontok és a paraméterezés
-  (`{"points": [...], "parametrization": "centripetal"}`). A szerkesztő ezeket mozgatja, a `points`-t
-  pedig újraszámolja.
+  (`{"points": [...], "parametrization": "centripetal", "exponent": 0.5}`; a módok és a további mezők a
+  12.1-ben). A szerkesztő ezeket mozgatja, a `points`-t pedig újraszámolja.
+- `domain` (opcionális, 12.1): `[a, b]`, a teljes görbe paramétertartománya. Hiányában a csomóvektor saját
+  tartománya érvényes.
 - A `*.vtsurface` ugyanígy épül fel: `degree: [p, q]`, `closed: [false, false]`, `size: [n, m]`,
-  sorfolytonos `points`, `knots: [U, V]`, `resolution: [64, 64]` és `interpolated` (pontrács).
+  sorfolytonos `points`, `knots: [U, V]`, `resolution: [64, 64]`, `domain: [[a, b], [c, d]]` (bármelyik
+  lehet `null`) és `interpolated` (pontrács; a paraméterezés mezői irányonként `[u, v]` párok is lehetnek).
 - Az olvasó a jelenetfájlhoz hasonlóan tűrő: ismeretlen mezőt figyelmeztetéssel kihagy, hibás fájlt
   elutasít (a hibát a Content Browser és az Output Log mutatja).
 
@@ -262,42 +265,61 @@ böngészős ellenőrzés a CI-ban fut (erőforrás-szabály).
 A v0.2.0 utáni megjegyzések (2026-12-29). Előbb a 0.2.n javítóverziók jönnek (a meglévő funkciók
 átnézése és a hibák javítása), ezek a pontok utána, külön egyeztetés után következnek.
 
-### 12.1 Paraméterezés görbéken
+### 12.1 Paraméterezés görbéken — kész (0.2.n, 2026-12-30)
 
-Ma csak az interpoláló görbéknek van paraméterezése: egyenletes, húrhossz és centripetális
-(`Parametrization`). A paramétertartomány mindig [0, 1]. Tervezett bővítés:
+Korábban csak az interpoláló görbéknek volt paraméterezése (egyenletes, húrhossz, centripetális), és a
+paramétertartományt a csomóvektor adta. Most:
 
-- **Paraméterezési módok:**
+- **Paraméterezési módok** (`Parametrization`, a beállításokkal együtt `ParameterSpacing`):
   - egyenletes;
   - húrhossz;
-  - centripetális (a kitevő állítható, 0 és 1 között);
-  - kontrollpoligon szerinti (a csomókat a kontrollpoligon szakaszhosszaiból számoljuk; nem interpoláló
-    B-spline-ra is);
-  - Foley–Nielson;
-  - ívhosszt közelítő.
-- **Az ívhosszt közelítő paraméterezés** iteratív: húrhosszal indul, majd a csomóközöket a kapott görbe
-  valódi szakaszonkénti ívhosszára cseréljük, amíg az eltérés egy küszöb alá nem csökken. Pontosan
-  ívhossz szerint paraméterezett polinomiális vagy racionális görbe csak az egyenes, ezért ez mindig
-  közelítés.
-  - A pontos ívhossz szerinti *mozgáshoz* ma is van megoldás: az ívhossztábla, amit a `PathFollower` és a
-    `vt::CurvePoint` használ.
-  - Ívhossz szerinti újraparaméterezés is felkínálható: a görbe újramintavételezése és újrainterpolálása
-    egyenletes ívhosszú pontokban.
-- **Kézi csomóközök:** a kontrollpontok (vagy adatpontok) közötti paraméterintervallumok kézzel is
-  megadhatók. Ilyenkor a mód „kézi”, és a fájl a csomóközöket tárolja.
-- **Paramétertartomány:** a teljes görbe tartománya [a, b] lehet, nem csak [0, 1]. Ez a csomóvektor affin
-  leképezése, az alak nem változik. A lekérdezések és az SDK továbbra is a normált [0, 1] paramétert vagy
-  az ívhosszt használják; a tartomány az editorban és a fájlban látszik.
+  - centripetális, állítható kitevővel (`exponent`, 0 és 1 között, alapértelmezés 0,5; a 0 az egyenletes,
+    az 1 a húrhossz);
+  - Foley–Nielson: a húrhossz, éles fordulóknál megnövelve. Az eredeti a Nielson-metrikát használja, mi
+    euklideszi távolságot. A szakasz hossza
+    `dᵢ · (1 + 3/2 · θ̂ᵢ · dᵢ₋₁/(dᵢ₋₁ + dᵢ) + 3/2 · θ̂ᵢ₊₁ · dᵢ₊₁/(dᵢ + dᵢ₊₁))`, ahol
+    `θ̂ = min(π − θ, π/2)` és `θ` a pontnál bezárt belső szög. Nyitott görbe végpontjain `θ̂ = 0`.
+  - ívhosszt közelítő (lásd lent);
+  - kézi: szakaszonként egy pozitív, relatív érték (`intervals`). Kézire váltáskor a mostani paraméterekből
+    indul, így az alak nem változik. Pontbeszúrás, -törlés, zárás és nyitás közben a lista követi a
+    szakaszokat (a beszúrt pont felezi a szakaszát, törléskor a két szomszéd összeolvad).
+- **Az ívhosszt közelítő paraméterezés** iteratív: húrhosszal indul, interpolál, megméri a görbe
+  ívhosszát az adatpontok között, és ezek lesznek a következő csomóközök. Akkor áll meg, ha a paraméterek
+  változása 10⁻⁹ alá csökken (legfeljebb 30 lépés).
+  - Ez a fixpont-iteráció nem mindig konvergál. Cikcakkos adatnál egy hosszabb intervallum kidudorítja a
+    szakaszát, ami tovább hosszabbítja. Ezért amint a változás nőni kezd, megáll, és a legutóbbi
+    paraméterezést tartja meg.
+  - Pontosan ívhossz szerint paraméterezett polinomiális vagy racionális görbe csak az egyenes, ezért ez
+    mindig közelítés.
+  - A pontos ívhossz szerinti mozgáshoz továbbra is az ívhossztábla való (`PathFollower`,
+    `vt::CurvePoint`).
+- **Ívhossz szerinti újraparaméterezés** (`ResampleByArcLength`, a szerkesztőben *Resample by arc
+  length*): a görbe mentén egyenletes ívhosszon vett N pont egy új, húrhosszal interpolált B-spline
+  adatpontjai lesznek, ugyanazzal a fokszámmal. Az alak kissé változik.
+- **Csomók a kontrollpoligonból** (`KnotsFromControlPolygon`, *Knots from control polygon*), szabad
+  kontrollpontú B-spline-ra. A választott módot (egyenletes, húrhossz, centripetális vagy Foley–Nielson) a
+  kontrollpontokra alkalmazza. Nyitott görbénél átlagolt csomókat ad, zártnál egy periódus töréspontjait.
+- **Paramétertartomány** (`CurveData::domain`, a fájlban `domain`): ha meg van adva, a csomóvektor affin
+  leképezése `[a, b]`-re, az alak nem változik. Megadás nélkül a csomók saját tartománya érvényes, így a
+  felezett görbék megtartják a maguk `[0, t]` és `[t, 1]` tartományát. Beállított tartománynál a felezés
+  a két felet a megfelelő résztartományra képezi.
+  - A lekérdezések és az SDK ívhosszt használnak, ezért a tartomány őket nem érinti.
+  - A szerkesztő a tartományt és az adatpontok paramétereit ebben az egységben mutatja.
+- **Szerkesztő** (Details panel): *Spacing* (mód, súgóval), *Exponent*, *Intervals* (kézi, húzható
+  értékek), *Domain*, a *Parameters* lista, valamint a csomók és az újramintavételezés gombjai.
 
-### 12.2 Paraméterezés felületeken
+### 12.2 Paraméterezés felületeken — kész (0.2.n, 2026-12-30)
 
 A 12.1 beállításai a felületeken irányonként (u és v) érvényesek.
 
-- **Interpolált rácsnál** az egyes sorokból vagy oszlopokból számolt paramétereket átlagoljuk; ez a mai
-  módszer, csak a módok bővülnek.
-- **Kézi csomóközök és tartomány** irányonként adhatók meg.
+- **Interpolált rácsnál** az egyes sorokból vagy oszlopokból számolt paramétereket átlagoljuk, minden
+  módban. Az ívhossz-mód nagy rácson legfeljebb 16 egyenletesen választott vonalat mér, kevesebb (8)
+  lépéssel, hogy a pontmozgatás interaktív maradjon.
+- **Kézi csomóközök** irányonként adhatók meg; a kézi mód a mostani (átlagolt) paraméterekből indul.
+- **Tartomány** irányonként (`domainU`, `domainV`).
 - **A görbékből épített felületek** (a tervezett loft, kihúzás és Coons-folt) a forrásgörbék
-  paraméterezését öröklik, vagy közös paraméterezést kapnak.
+  paraméterezését öröklik, vagy közös paraméterezést kapnak. Ez a felületépítő műveletekkel együtt készül
+  el.
 
 ### 12.3 Kísérleti és alternatív reprezentációk (megbeszélendő)
 

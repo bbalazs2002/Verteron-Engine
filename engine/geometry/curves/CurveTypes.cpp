@@ -101,6 +101,44 @@ glm::uvec2 SurfaceDegree(const SurfaceData& surface) {
     return surface.degree;
 }
 
+namespace {
+
+bool CheckDomain(const glm::dvec2& domain, std::string_view what, std::string& error) {
+    if (!std::isfinite(domain.x) || !std::isfinite(domain.y) || !(domain.y > domain.x) ||
+        !std::isfinite(domain.y - domain.x)) {
+        error = Format("the {} must be a finite range [a, b] with a < b", what);
+        return false;
+    }
+    return true;
+}
+
+bool CheckSpacing(const ParameterSpacing& spacing, usize segments, std::string_view what, std::string& error) {
+    if (static_cast<u32>(spacing.method) >= kParametrizationCount) {
+        error = Format("unknown {} parametrization", what);
+        return false;
+    }
+    if (spacing.method == Parametrization::Centripetal && !(spacing.exponent >= 0.0 && spacing.exponent <= 1.0)) {
+        error = Format("the {} centripetal exponent must be between 0 and 1", what);
+        return false;
+    }
+    if (spacing.method == Parametrization::Manual) {
+        if (spacing.intervals.size() != segments) {
+            error = Format("the {} manual parametrization needs {} intervals (one per segment), not {}", what, segments,
+                           spacing.intervals.size());
+            return false;
+        }
+        for (const f64 interval : spacing.intervals) {
+            if (!std::isfinite(interval) || !(interval > 0.0)) {
+                error = Format("every {} manual interval must be a positive number", what);
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+} // namespace
+
 bool ValidateCurve(const CurveData& curve, std::string& error) {
     const u32 count = static_cast<u32>(curve.points.size());
     if (curve.points.size() > kMaxCurvePoints) {
@@ -168,8 +206,12 @@ bool ValidateCurve(const CurveData& curve, std::string& error) {
                 return false;
             }
         }
+        const usize n = curve.interpolated->points.size();
+        if (!CheckSpacing(curve.interpolated->spacing, curve.closed ? n : n - 1, "curve", error)) {
+            return false;
+        }
     }
-    return true;
+    return !curve.domain || CheckDomain(*curve.domain, "curve's domain", error);
 }
 
 bool ValidateSurface(const SurfaceData& surface, std::string& error) {
@@ -237,8 +279,18 @@ bool ValidateSurface(const SurfaceData& surface, std::string& error) {
                 return false;
             }
         }
+        const bool bezier = surface.kind == SurfaceKind::Bezier;
+        for (int axis = 0; axis < 2; ++axis) {
+            const usize along = surface.size[axis];
+            const bool closed = !bezier && surface.closed[axis];
+            if (!CheckSpacing(surface.interpolated->spacing[static_cast<usize>(axis)], closed ? along : along - 1,
+                              axis == 0 ? "u" : "v", error)) {
+                return false;
+            }
+        }
     }
-    return true;
+    return (!surface.domainU || CheckDomain(*surface.domainU, "u domain", error)) &&
+           (!surface.domainV || CheckDomain(*surface.domainV, "v domain", error));
 }
 
 } // namespace vt

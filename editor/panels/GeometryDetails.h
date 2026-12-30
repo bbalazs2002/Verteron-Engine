@@ -23,6 +23,8 @@ private:
                        const char* name, bool continuous = false);
 
     f32 m_parameter = 0.5f; // the t of split and knot insertion
+    int m_polygonMethod = static_cast<int>(Parametrization::ChordLength); // knots from the control polygon
+    int m_resampleCount = 0;                                               // resample by arc length (0: point count)
 };
 
 } // namespace vt::editor

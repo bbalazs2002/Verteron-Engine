@@ -1064,6 +1064,47 @@ TEST_F(GeometryFixture, PointDragsMergeIntoOneUndoStep) {
     EXPECT_NEAR(library.Curve(curve)->data.points[1].x, start.x + 0.5, 1e-9);
 }
 
+TEST_F(GeometryFixture, DetailsShowEveryParametrization) {
+    // The Details panel draws the spacing rows of each method, the domain and the parameter list (curve and
+    // surface) without errors; a spacing change is one undo step.
+    const Entity entity = context.CreateCurve(CurvePreset::BSpline, kNullEntity, {0, 0, 0});
+    const u32 curve = world.GetConst<CurveRenderer>(entity)->curve;
+    context.GetSelection().Set(entity);
+    HeadlessUi ui(context);
+    ui.Frame(3);
+    std::string error;
+    CurveData data = library.Curve(curve)->data;
+    ASSERT_TRUE(MakeInterpolating(data, Parametrization::Centripetal, error)) << error;
+    context.Execute(geometry.MakeCurveEdit(curve, data, "Interpolate", false));
+    for (u32 m = 0; m < kParametrizationCount; ++m) {
+        CurveData next = library.Curve(curve)->data;
+        ASSERT_TRUE(SetParametrization(next, static_cast<Parametrization>(m), error)) << error;
+        context.Execute(geometry.MakeCurveEdit(curve, next, "Change spacing", false));
+        ui.Frame(2);
+        EXPECT_EQ(library.Curve(curve)->data.interpolated->spacing.method, static_cast<Parametrization>(m));
+    }
+    CurveData mapped = library.Curve(curve)->data;
+    ASSERT_TRUE(SetDomain(mapped, {1.0, 3.0}, error)) << error;
+    context.Execute(geometry.MakeCurveEdit(curve, mapped, "Change domain", false));
+    ui.Frame(2);
+    EXPECT_NEAR(library.Curve(curve)->nurbs.end, 3.0, 1e-12);
+    context.UndoLast();
+    EXPECT_FALSE(library.Curve(curve)->data.domain);
+
+    const Entity hill = context.CreateSurface(SurfacePreset::Hill, kNullEntity);
+    const std::optional<GeometryTarget> target = geometry.TargetOf(world, hill);
+    ASSERT_TRUE(target);
+    const u32 surface = target->id;
+    ASSERT_NE(surface, 0u);
+    context.GetSelection().Set(hill);
+    SurfaceData grid = library.Surface(surface)->data;
+    ASSERT_TRUE(MakeInterpolating(grid, Parametrization::ChordLength, error)) << error;
+    ASSERT_TRUE(SetParametrization(grid, 1, Parametrization::Manual, error)) << error;
+    context.Execute(geometry.MakeSurfaceEdit(surface, grid, "Interpolate", false));
+    ui.Frame(3);
+    EXPECT_EQ(library.Surface(surface)->data.interpolated->spacing[1].method, Parametrization::Manual);
+}
+
 TEST_F(GeometryFixture, ViewportSelectsAndDragsControlPoints) {
     const Entity entity = context.CreateCurve(CurvePreset::Polyline, kNullEntity, context.Camera().Pivot());
     const u32 curve = world.GetConst<CurveRenderer>(entity)->curve;

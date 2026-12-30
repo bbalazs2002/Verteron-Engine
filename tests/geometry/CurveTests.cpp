@@ -226,7 +226,7 @@ f64 InterpolationResidual(const CurveData& curve) {
     const NurbsCurve nurbs = BuildNurbsCurve(curve);
     std::vector<f64> params;
     std::string error;
-    EXPECT_TRUE(ComputeParameters(curve.interpolated->points, curve.interpolated->parametrization, curve.closed, params, error));
+    EXPECT_TRUE(ComputeParameters(curve.interpolated->points, curve.interpolated->spacing, curve.closed, params, error, curve.degree));
     f64 worst = 0.0;
     for (usize i = 0; i < curve.interpolated->points.size(); ++i) {
         // The closest point is used, because even-degree closed curves shift their parameters.
@@ -347,7 +347,7 @@ TEST(CurveFile, RoundTripAndValidation) {
     const CurveFileResult again = ParseCurveFile(WriteCurveFile(interpolated));
     ASSERT_TRUE(again.ok) << again.error;
     ASSERT_TRUE(again.curve.interpolated.has_value());
-    EXPECT_EQ(again.curve.interpolated->parametrization, Parametrization::ChordLength);
+    EXPECT_EQ(again.curve.interpolated->spacing.method, Parametrization::ChordLength);
     EXPECT_EQ(again.curve.interpolated->points, interpolated.interpolated->points);
 
     const CurveFileResult tolerant = ParseCurveFile(
