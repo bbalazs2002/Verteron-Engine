@@ -2,6 +2,23 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.3.0: physics (M8, part 1)
+
+- [Jolt Physics](https://github.com/jrouwe/JoltPhysics) (v5.7.0) rigid bodies: new components
+  `RigidBody` (static, kinematic or dynamic; mass, friction, restitution, damping, gravity scale,
+  continuous collision, sleeping) and `Collider` (box, sphere or capsule, offset, trigger). Physics
+  runs in fixed 60 Hz steps in Play mode and in exported games; moved bodies write back to the scene,
+  also under parents; moving a node from outside teleports its body; kinematic bodies push dynamic ones.
+- Editor: *Create > Physics* (Ground, Box, Ball); collider outlines in the viewport (*View > Icons*).
+- Game code: the [SDK 0.4.0](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.4.0)
+  (module ABI 5) adds `vt::Raycast` (skips triggers), `vt::AddForce`, `vt::AddTorque`,
+  `vt::AddImpulse`, `vt::SetVelocity`, `vt::SetAngularVelocity`, `vt::Velocity`,
+  `vt::AngularVelocity`, `vt::Gravity`, `vt::SetGravity`, `vt::ForEachContact` (begin and end
+  contacts) and the `vt::RigidBody` / `vt::Collider` components; modules built with older SDKs keep
+  working.
+- Fixes: the Parameters and Knots lists showed raw `{:.4f}` text; *Create > Circle* makes a closed curve.
+- No new settings, volumes or migrations: updating from 0.2.2 needs no input.
+
 ## New in 0.2.2: parametrization, engine version dialog, movable code editor
 
 - Curve and surface parametrization: parameter spacing (uniform, chord length, centripetal with an

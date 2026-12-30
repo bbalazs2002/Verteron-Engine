@@ -47,7 +47,7 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M5 — game code (SDK, compiler, hot reload) | done; manual browser check open |
 | M6 — export and deployment | released in v0.1.0; first deployment open |
 | M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done |
-| M8 — game features | in progress: Jolt physics done (rigid bodies, colliders, Play mode, Create > Physics, collider outlines; module ABI 5, SDK 0.4.0 unreleased); next: keyframe animation, game UI basics, simple GPU particles; then 1.0.0 |
+| M8 — game features | in progress: Jolt physics released in v0.3.0 (rigid bodies, colliders, Play mode, Create > Physics, collider outlines; module ABI 5, SDK 0.4.0); next: keyframe animation, game UI basics, simple GPU particles; then 1.0.0 |
 | M9 | not started (Architecture 20) |
 | M10 — object representations and editing | not started, discuss first: CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
@@ -188,3 +188,4 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
 | v0.2.0 | 2026-12-29 | M7 curves and surfaces (G1–G5); SDK 0.3.0 |
 | v0.2.1 | 2026-12-30 | editor review fixes, full screen and maximize, hiding, icons, Verteron Display wordmark, `/browser-check`; SDK stays 0.3.0 |
 | v0.2.2 | 2026-12-30 | curve and surface parametrization, engine version dialog on /projects, movable and resizable code editor window; SDK stays 0.3.0 |
+| v0.3.0 | 2026-12-30 | M8 part 1: Jolt physics (rigid bodies, colliders, Create > Physics, collider outlines); SDK 0.4.0 (module ABI 5) |
