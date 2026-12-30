@@ -7,6 +7,7 @@
 #include "panels/ContentBrowserPanel.h"
 #include "panels/DetailsPanel.h"
 #include "panels/OutlinerPanel.h"
+#include "panels/InputPanel.h"
 #include "panels/OutputLogPanel.h"
 #include "panels/PhysicsPanel.h"
 #include "panels/SettingsPanel.h"
@@ -25,6 +26,7 @@ void RegisterBuiltinPanels(PanelRegistry& registry, std::shared_ptr<LogBuffer> l
     registry.Register<DetailsPanel>();
     registry.Register<SettingsPanel>();
     registry.Register<PhysicsPanel>();
+    registry.Register<InputPanel>();
     registry.Register<CodeEditorPanel>();
     registry.Register<UploadsPanel>();
     registry.Register<AnimationPanel>();

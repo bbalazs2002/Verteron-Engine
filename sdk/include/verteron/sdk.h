@@ -31,6 +31,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <initializer_list>
+
 #include "verteron/abi.h"
 
 #define VT_SDK_VERSION_MAJOR 0
@@ -613,6 +615,109 @@ inline void SetGravity(vec3 gravity) {
     detail::Host().physicsGravity(detail::Host().context, g, nullptr);
 }
 
+// ---- Input (module ABI 7, docs/Architecture.md 11.6) ----
+// Key codes: the browser's KeyboardEvent.keyCode values.
+namespace Key {
+inline constexpr uint32_t Backspace = 8, Tab = 9, Enter = 13, Shift = 16, Control = 17, Alt = 18, Escape = 27,
+                          Space = 32, PageUp = 33, PageDown = 34, End = 35, Home = 36, Left = 37, Up = 38, Right = 39,
+                          Down = 40, Insert = 45, Delete = 46;
+inline constexpr uint32_t D0 = 48, D1 = 49, D2 = 50, D3 = 51, D4 = 52, D5 = 53, D6 = 54, D7 = 55, D8 = 56, D9 = 57;
+inline constexpr uint32_t A = 65, B = 66, C = 67, D = 68, E = 69, F = 70, G = 71, H = 72, I = 73, J = 74, K = 75,
+                          L = 76, M = 77, N = 78, O = 79, P = 80, Q = 81, R = 82, S = 83, T = 84, U = 85, V = 86,
+                          W = 87, X = 88, Y = 89, Z = 90;
+inline constexpr uint32_t F1 = 112, F2 = 113, F3 = 114, F4 = 115, F5 = 116, F6 = 117, F7 = 118, F8 = 119, F9 = 120,
+                          F10 = 121, F11 = 122, F12 = 123;
+} // namespace Key
+
+enum class MouseButton : uint32_t { Left = 0, Right = 1, Middle = 2 };
+enum class MouseAxis : uint32_t { X = 0, Y = 1, Wheel = 2 };
+
+// A default binding of an input action. For axis actions `scale` is the value of a held key or button (D = +1,
+// A = -1) or the sensitivity of a mouse axis (value = scale * pixels moved this frame).
+struct Binding {
+    uint32_t source;
+    uint32_t code;
+    float scale;
+    static constexpr Binding Key(uint32_t key, float scale = 1.0f) { return {VT_INPUT_KEY, key, scale}; }
+    static constexpr Binding Mouse(MouseButton b, float scale = 1.0f) {
+        return {VT_INPUT_MOUSE_BUTTON, static_cast<uint32_t>(b), scale};
+    }
+    static constexpr Binding Axis(MouseAxis a, float scale = 1.0f) {
+        return {VT_INPUT_MOUSE_AXIS, static_cast<uint32_t>(a), scale};
+    }
+};
+static_assert(sizeof(Binding) == sizeof(VtInputBinding), "vt::Binding has VtInputBinding's layout");
+
+// A named input action declared with Registry::ButtonAction / AxisAction; the player rebinds it in the editor's
+// Input panel. Keep it in a global and query it from systems.
+class Action {
+public:
+    Action() = default;
+    explicit Action(int32_t id) : m_id(id) {}
+    bool Valid() const { return m_id >= 0; }
+    bool Down() const { return Query(VT_INPUT_DOWN) != 0.0f; }         // held (axis: non-zero)
+    bool Pressed() const { return Query(VT_INPUT_PRESSED) != 0.0f; }   // went down this frame
+    bool Released() const { return Query(VT_INPUT_RELEASED) != 0.0f; } // went up this frame
+    float Value() const { return Query(VT_INPUT_VALUE); }              // button 0/1; axis: the sum
+
+private:
+    float Query(uint32_t what) const {
+        return m_id < 0 ? 0.0f : detail::Host().inputAction(detail::Host().context, m_id, what);
+    }
+    int32_t m_id = -1;
+};
+
+inline bool KeyHeld(uint32_t key) {
+    return detail::Host().inputQuery(detail::Host().context, VT_INPUT_KEY, key, VT_INPUT_DOWN) != 0.0f;
+}
+inline bool KeyPressed(uint32_t key) {
+    return detail::Host().inputQuery(detail::Host().context, VT_INPUT_KEY, key, VT_INPUT_PRESSED) != 0.0f;
+}
+inline bool KeyReleased(uint32_t key) {
+    return detail::Host().inputQuery(detail::Host().context, VT_INPUT_KEY, key, VT_INPUT_RELEASED) != 0.0f;
+}
+inline bool MouseHeld(MouseButton b) {
+    return detail::Host().inputQuery(detail::Host().context, VT_INPUT_MOUSE_BUTTON, static_cast<uint32_t>(b),
+                                     VT_INPUT_DOWN) != 0.0f;
+}
+inline bool MousePressed(MouseButton b) {
+    return detail::Host().inputQuery(detail::Host().context, VT_INPUT_MOUSE_BUTTON, static_cast<uint32_t>(b),
+                                     VT_INPUT_PRESSED) != 0.0f;
+}
+inline bool MouseReleased(MouseButton b) {
+    return detail::Host().inputQuery(detail::Host().context, VT_INPUT_MOUSE_BUTTON, static_cast<uint32_t>(b),
+                                     VT_INPUT_RELEASED) != 0.0f;
+}
+// Pixels moved this frame (also while the pointer is locked).
+inline vec2 MouseDelta() {
+    const auto& h = detail::Host();
+    return {h.inputQuery(h.context, VT_INPUT_MOUSE_AXIS, 0, VT_INPUT_VALUE),
+            h.inputQuery(h.context, VT_INPUT_MOUSE_AXIS, 1, VT_INPUT_VALUE)};
+}
+// Wheel notches this frame (positive: scrolled down / towards the user).
+inline float MouseWheel() {
+    return detail::Host().inputQuery(detail::Host().context, VT_INPUT_MOUSE_AXIS, 2, VT_INPUT_VALUE);
+}
+// The pointer in the game screen's pixels (top left 0, 0).
+inline vec2 MousePosition() {
+    float m[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    detail::Host().inputMouse(detail::Host().context, m);
+    return {m[0], m[1]};
+}
+inline bool MouseInside() {
+    float m[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    detail::Host().inputMouse(detail::Host().context, m);
+    return m[2] != 0.0f;
+}
+inline bool PointerLocked() {
+    float m[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    detail::Host().inputMouse(detail::Host().context, m);
+    return m[3] != 0.0f;
+}
+// Hides the pointer and keeps MouseDelta coming (first-person cameras). The browser grants it after a click
+// or key press; Escape always releases it.
+inline void LockPointer(bool locked) { detail::Host().inputSetPointerLock(detail::Host().context, locked ? 1 : 0); }
+
 struct Contact {
     bool begin = true; // false: the two stopped touching
     Entity a;
@@ -916,9 +1021,24 @@ public:
         m_ok = m_ok && status == 0;
         return status == 0;
     }
+    // Input actions (call in the module body). The defaults apply until the project rebinds the action.
+    vt::Action ButtonAction(const char* name, const char* description, std::initializer_list<Binding> defaults) {
+        return RegisterAction(name, VT_INPUT_ACTION_BUTTON, description, defaults);
+    }
+    vt::Action AxisAction(const char* name, const char* description, std::initializer_list<Binding> defaults) {
+        return RegisterAction(name, VT_INPUT_ACTION_AXIS, description, defaults);
+    }
     bool Ok() const { return m_ok; }
 
 private:
+    vt::Action RegisterAction(const char* name, uint32_t kind, const char* description,
+                              std::initializer_list<Binding> defaults) {
+        const VtInputActionDesc desc{name, kind, description, reinterpret_cast<const VtInputBinding*>(defaults.begin()),
+                                     static_cast<uint32_t>(defaults.size())};
+        const int32_t id = detail::Host().inputActionRegister(detail::Host().context, &desc);
+        m_ok = m_ok && id >= 0;
+        return vt::Action(id);
+    }
     static void Trampoline(void* user, const VtFrame* frame) {
         SystemContext context(frame);
         reinterpret_cast<SystemFunction>(user)(context);

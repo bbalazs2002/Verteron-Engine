@@ -8,21 +8,26 @@
 // so the chunks a query hands out stay valid for the whole system call.
 //
 // Parallel queries (ABI 3) spread a query's chunks over the job system's workers; the module is instantiated
-// on every worker (ModuleLoader with the same JobSystem). Inside a parallel call only log, keyDown and the curve
-// queries are allowed (not the physics calls); any other host function ends the call with an error.
+// on every worker (ModuleLoader with the same JobSystem). Inside a parallel call only log, keyDown, the curve,
+// animation and input queries are allowed (not the physics calls); any other host function ends the call with an
+// error.
 
 #include <atomic>
 #include <bitset>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "animation/AnimationLibrary.h"
 #include "core/jobs/JobSystem.h"
 #include "ecs/World.h"
 #include "geometry/curves/GeometryLibrary.h"
+#include "input/InputActions.h"
+#include "input/InputState.h"
 #include "module/ModuleAbi.h"
 #include "module/ModuleLoader.h"
 #include "physics/IPhysicsWorld.h"
@@ -71,9 +76,23 @@ public:
     // The animation clips (ABI 6 queries); null answers "no clip".
     void SetAnimations(const AnimationLibrary* animations) { m_animations = animations; }
 
-    // Keyboard state for the module (browser keyCode values).
-    void SetKeyDown(u32 key, bool down);
-    void ClearKeys() { m_keys.reset(); }
+    // Keyboard and mouse of the running game (ABI 7; keyDown since ABI 2). The application feeds it and calls
+    // EndInputFrame after the game's systems.
+    InputState& Input() { return m_input; }
+    const InputState& Input() const { return m_input; }
+    void SetKeyDown(u32 key, bool down) { m_input.SetKey(key, down); }
+    void ClearKeys() { m_input.Clear(); }
+    void EndInputFrame() { m_input.EndFrame(); }
+    // The input actions the module declared (taken back with the other registrations); the revision changes
+    // whenever the list does.
+    const std::vector<InputAction>& InputActions() const { return m_actions; }
+    u64 InputActionsRevision() const { return m_actionsRevision; }
+    // The project's bindings (null: the declared defaults). Must outlive the host or be reset.
+    void SetInputBindings(const InputBindings* bindings) { m_bindings = bindings; }
+    InputActionValue EvaluateInputAction(usize action) const;
+    // Pointer lock: the module's latest request (consumed by the application), and whether it is locked now.
+    std::optional<bool> TakePointerLockRequest() { return std::exchange(m_pointerLockRequest, std::nullopt); }
+    void SetPointerLocked(bool locked) { m_pointerLocked = locked; }
 
     ParallelStats Parallel() const {
         return {m_parallelQueries, m_parallelChunks, m_chunksOnWorkers.load(std::memory_order_relaxed)};
@@ -121,6 +140,11 @@ private:
     static i32 BodyVelocity(void* context, const VtEntity* entity, f32* outLinear, f32* outAngular);
     static u32 PhysicsContacts(void* context, u32 first, VtContact* out, u32 capacity);
     static void PhysicsGravity(void* context, const f32* value, f32* out);
+    static i32 InputActionRegister(void* context, const VtInputActionDesc* desc);
+    static f32 InputActionQuery(void* context, i32 action, u32 what);
+    static f32 InputQuery(void* context, u32 source, u32 code, u32 what);
+    static void InputMouse(void* context, f32* out);
+    static void InputSetPointerLock(void* context, i32 locked);
 
     bool ValidComponent(u32 component) const;
     // The chunks of every entity with all `count` components; columns in `writeMask` are marked changed.
@@ -148,7 +172,12 @@ private:
     std::vector<Query> m_queries;
     std::vector<Deferred> m_deferred;
     bool m_inSystem = false;
-    std::bitset<256> m_keys;
+    InputState m_input;
+    std::vector<InputAction> m_actions;
+    u64 m_actionsRevision = 0;
+    const InputBindings* m_bindings = nullptr;
+    std::optional<bool> m_pointerLockRequest;
+    bool m_pointerLocked = false;
     // Parallel query in progress.
     std::atomic<bool> m_inParallel{false};
     std::vector<VtChunk> m_parallel;

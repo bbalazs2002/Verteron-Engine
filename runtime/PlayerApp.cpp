@@ -17,6 +17,7 @@
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
 #include "scene/SceneComponents.h"
+#include "platform/PlatformServices.h"
 #include "scene/SceneSerializer.h"
 
 #if VT_PLATFORM_WEB
@@ -219,6 +220,7 @@ bool PlayerApp::StartContent() {
     m_jobs = std::make_unique<JobSystem>(std::min(JobSystem::DefaultWorkerCount(), kMaxGameWorkers));
     m_loader = std::make_unique<ModuleLoader>(HeapFor(MemoryTag::UserModule), m_jobs.get());
     m_game = std::make_unique<GameCode>(*m_world, *m_loader, m_jobs.get());
+    m_game->Host().SetInputBindings(&m_inputBindings);
     m_game->Host().SetGeometry(&m_geometry);
     m_game->Host().SetAnimations(&m_animations);
     std::string error;
@@ -233,6 +235,19 @@ bool PlayerApp::StartContent() {
 bool PlayerApp::StartGame() {
     const std::string path = std::string(kPlayerProjectRoot) + "/" + m_manifest->scene;
     NativeFileReader reader;
+    // The project's input bindings (optional: without them the game code's defaults apply).
+    if (const std::optional<std::string> bindings =
+            reader.ReadText(std::string(kPlayerProjectRoot) + "/" + kInputBindingsPath)) {
+        JsonValue json;
+        std::string error;
+        std::vector<std::string> warnings;
+        if (!ParseJson(*bindings, json, error) || !LoadInputBindings(json, m_inputBindings, error, &warnings)) {
+            VT_LOG_WARN("player: {}: {} (default bindings)", kInputBindingsPath, error);
+        }
+        for (const std::string& warning : warnings) {
+            VT_LOG_WARN("player: {}: {}", kInputBindingsPath, warning);
+        }
+    }
     const std::optional<std::string> text = reader.ReadText(path);
     if (!text) {
         Fail("The game package lacks its scene (" + m_manifest->scene + ").");
@@ -352,9 +367,16 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
     }
     if (m_game && m_game->Loaded() && !m_game->Failed()) {
         std::string error;
+        m_game->Host().SetPointerLocked(platform::IsPointerLocked());
         if (!m_game->Update(delta, error)) {
             VT_LOG_ERROR("game: {}", error); // the game's systems stop; the scene keeps rendering
         }
+        if (const std::optional<bool> lock = m_game->Host().TakePointerLockRequest()) {
+            platform::SetPointerLock(*lock);
+        }
+    }
+    if (m_game) {
+        m_game->Host().EndInputFrame(); // this frame's presses, releases and movement were read
     }
     if (m_frameIndex > 0 || m_manifest) {
         UpdateAnimators(*m_world, m_animations, delta); // after the game code (it may start or seek clips)
@@ -448,7 +470,22 @@ void PlayerApp::OnEvent(const Event& event) {
             } else if constexpr (std::is_same_v<T, MouseMoveEvent>) {
                 m_uiPointer.position = {e.x, e.y};
                 m_uiPointer.inside = true;
+                if (m_game) {
+                    m_game->Host().Input().SetMousePosition({e.x, e.y}, true);
+                    m_game->Host().Input().AddMouseDelta({e.deltaX, e.deltaY});
+                }
+            } else if constexpr (std::is_same_v<T, MouseWheelEvent>) {
+                if (m_game) {
+                    m_game->Host().Input().AddWheel({e.deltaX, e.deltaY});
+                }
             } else if constexpr (std::is_same_v<T, MouseButtonEvent>) {
+                if (m_game && e.button != MouseButton::Other) {
+                    const InputMouseButton button = e.button == MouseButton::Left    ? InputMouseButton::Left
+                                                    : e.button == MouseButton::Right ? InputMouseButton::Right
+                                                                                     : InputMouseButton::Middle;
+                    m_game->Host().Input().SetMousePosition({e.x, e.y}, true);
+                    m_game->Host().Input().SetMouseButton(button, e.pressed);
+                }
                 if (e.button == MouseButton::Left) {
                     m_uiPointer.position = {e.x, e.y};
                     m_uiPointer.inside = true;

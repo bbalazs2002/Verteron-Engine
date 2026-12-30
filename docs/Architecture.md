@@ -782,6 +782,28 @@ méret; az új mezők alapértéket kapnak). Hibás új modulnál a régi marad.
 leállítja a Play-t, és utána törli a visszavonási előzményeket. A be nem töltött játékkód komponensei a
 jelenetben megmaradnak (`PendingComponent`), és a típus regisztrálásakor visszakerülnek.
 
+### 11.6 Bemenet (billentyűzet és egér)
+
+**Állapot:** kész (M8; SDK 0.6.0, module ABI 7). Érintés és gamepad: M10.
+
+- **Állapot** (`engine/input/InputState`): lenyomott billentyűk (a böngésző `keyCode`-jai, ismétlés nélkül) és
+  egérgombok, a képkockán belüli `pressed`/`released`, az egér helye (a játék képének pixelei), a képkocka
+  elmozdulása és görgetése. A futtató képkocka végén (`EndInputFrame`) törli az egy képkockás értékeket;
+  fókuszvesztéskor minden felenged.
+- **Akciók** (`engine/input/InputActions`): a játékkód a modul törzsében nevesített akciókat ad meg
+  alapértelmezett kötésekkel (`registry.ButtonAction("Jump", ...)`, `registry.AxisAction("Move X", ...)`).
+  A gomb akció bármelyik kötésére lenyomott; a tengely a lenyomott billentyűk/gombok `scale` értékeit
+  összegzi (-1..1 közé vágva), és hozzáadja az egértengelyek `scale` × elmozdulását.
+- **Kötések:** a projekt felülírásai akciónév szerint a `settings/input.vtinput` fájlban (`verteron.input`
+  v1); egy akció felülírt listája teljesen lecseréli az alapértelmezést. A szerkesztő *Input* panelje
+  (*Edit > Input...*) szerkeszti (visszavonható, Play közben is azonnal hat); az export a játékcsomagba teszi.
+- **SDK:** `vt::Action` (`Down`, `Pressed`, `Released`, `Value`), közvetlen lekérdezések (`vt::KeyHeld`,
+  `vt::KeyPressed`, `vt::MousePressed`, `vt::MouseDelta`, `vt::MouseWheel`, `vt::MousePosition`) és
+  `vt::LockPointer` (a böngésző Pointer Lock API-ja; a kérést a futtató a képkocka végén teljesíti, az Esc
+  mindig felold, a Stop is). A lekérdezések párhuzamos query-ből is hívhatók (csak olvasnak).
+- **Szerkesztőben** Play módban a viewport egere és (szövegmező fókusza nélkül) a billentyűzet a játéké;
+  Pause alatt az elmozdulás nem gyűlik.
+
 ---
 
 ## 12. Szerkesztő
@@ -880,6 +902,10 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
   ha a panel látszik, és a kamera, a jelenet, a méret vagy a nézet változott, illetve Play módban. *Create > Camera*
   a szerkesztő kamerájának helyén és irányában hoz létre kamerát (inaktívat, ha már van aktív).
 - **Physics panel:** a jelenet fizikai beállításai ([6.4](#64-fizika)).
+- **Input panel** (*Edit > Input...*): a játékkód akciói és kötéseik ([11.6](#116-bemenet-billentyűzet-és-egér));
+  *+ Key* a következő billentyűleütést köti (az alkalmazás ilyenkor nem adja tovább a felületnek, Esc
+  megszakít), *+ Mouse* egérgombot vagy -tengelyt; tengelynél a `scale` húzható; *Reset* az alapértelmezésre áll
+  vissza; a játékkód által nem deklarált akciók kötései külön listában törölhetők.
 - **Kijelölés Play és Pause módban: nincs.** A Play gomb megszünteti a kijelölést; sem az Outlinerben, sem a
   viewportban nem lehet kijelölni (a közben létrehozott entitás sem marad kijelölve). Stop után üres a kijelölés.
 
@@ -1066,7 +1092,7 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M5 — Játékkód | SDK, fordító, modulbetöltő, hot reload | kész (kézi ellenőrzés hátra) |
 | M6 — Export és telepítés | lejátszó, export, release-folyamat | kiadva (v0.1.0); első telepítés hátra |
 | M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész |
-| M8 — Játékfunkciók | fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, billentyűzet- és egérbemenet a játékkódnak, egyszerű GPU-részecskék; utána az 1.0.0 kiadás, amellyel már kész játék készíthető | folyamatban (fizika, animáció és a játék UI alapjai kész; hátra: billentyűzet- és egérbemenet, GPU-részecskék) |
+| M8 — Játékfunkciók | fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, billentyűzet- és egérbemenet a játékkódnak, egyszerű GPU-részecskék; utána az 1.0.0 kiadás, amellyel már kész játék készíthető | folyamatban (fizika, animáció, a játék UI alapjai és a billentyűzet-/egérbemenet kész; hátra: GPU-részecskék) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
 | M10 — Gyűjtőhely (később több részre bontjuk) | a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 

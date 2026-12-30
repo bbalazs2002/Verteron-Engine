@@ -86,6 +86,7 @@ private:
     std::vector<PendingComponent> m_pending;
     std::string m_statusText;
     bool m_playing = false;
+    u64 m_actionsRevision = 0; // of the input actions last handed to the context
     bool m_loadIsReload = false;
     bool m_autoBuild = true;
     f64 m_buildAt = -1.0; // when the debounced automatic build is due (< 0: none)

@@ -54,6 +54,8 @@ add_library(vt_core STATIC
     scene/SceneComponents.cpp
     physics/PhysicsComponents.cpp
     physics/ScenePhysics.cpp
+    input/InputState.cpp
+    input/InputActions.cpp
     ui/UiComponents.cpp
     ui/UiFont.cpp
     ui/UiSystem.cpp

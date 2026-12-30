@@ -81,7 +81,12 @@ playing) and `vt::FindAnimation(name)` / `vt::AnimationDuration(clip)`; clips ar
 `assets/`, made in the editor's Animation panel; the engine applies them after the game's systems. Game UI
 (SDK 0.6.0, module ABI 6): the components `vt::UiRect`, `vt::UiPanel`, `vt::UiText`, `vt::UiButton` (read
 `clicked`) and `vt::UiSlider` (read `value`, `changed`); the engine runs the buttons and sliders before the
-game's systems and draws the UI over the scene. Library parts
+game's systems and draws the UI over the scene. Input (SDK 0.6.0, module ABI 7): declare named actions with
+default keys in the module body (`registry.ButtonAction("Jump", "Jump up", {vt::Binding::Key(vt::Key::Space)})`,
+`registry.AxisAction(...)`) and read them in systems (`Pressed()`, `Down()`, `Value()`); the editor's Input
+panel rebinds them for the project (`settings/input.vtinput`). Keys and the mouse can also be read directly
+(`vt::KeyPressed`, `vt::MouseDelta`, `vt::MousePressed`, ...); `vt::LockPointer(true)` hides the pointer for
+first-person cameras. Library parts
 that need compiled code (`std::string`, `std::to_string`, `std::unordered_map`, iostreams, threads, files)
 are not available; the build names the function and suggests a replacement. `ctx.ParallelEach<A, B>(fn)`
 spreads a query over the engine's worker threads: `fn` may only change the components it is given and may

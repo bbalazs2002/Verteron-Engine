@@ -13,11 +13,12 @@
 //
 // Version history: 1 = log only (M1 prototype); 2 = components, systems, queries, entities, input (M5);
 // 3 = parallel queries (the module runs on the engine's worker threads too); 4 = curve queries;
-// 5 = physics (raycasts, forces, velocities, contacts, gravity).
+// 5 = physics (raycasts, forces, velocities, contacts, gravity); 6 = animation clips; 7 = input actions, keyboard and
+// mouse queries, pointer lock.
 
 #include <stdint.h>
 
-#define VT_MODULE_ABI_VERSION 6u
+#define VT_MODULE_ABI_VERSION 7u
 
 #ifdef __cplusplus
 #define VT_MODULE_EXPORT extern "C" __attribute__((used, visibility("default")))
@@ -125,6 +126,26 @@ enum {
     VT_BODY_ANGULAR_VELOCITY = 4 // sets it (radians per second about each axis)
 };
 
+// ABI 7: input (docs/Architecture.md 11.6).
+enum { VT_INPUT_KEY = 0, VT_INPUT_MOUSE_BUTTON = 1, VT_INPUT_MOUSE_AXIS = 2 }; // binding sources
+enum { VT_INPUT_ACTION_BUTTON = 0, VT_INPUT_ACTION_AXIS = 1 };                 // action kinds
+enum { VT_INPUT_DOWN = 0, VT_INPUT_PRESSED = 1, VT_INPUT_RELEASED = 2, VT_INPUT_VALUE = 3 };
+
+typedef struct VtInputBinding {
+    uint32_t source; // VT_INPUT_KEY (code: KeyboardEvent.keyCode), VT_INPUT_MOUSE_BUTTON (0 left, 1 right, 2 middle),
+                     // VT_INPUT_MOUSE_AXIS (0 x, 1 y, 2 wheel)
+    uint32_t code;
+    float scale; // axis actions: the value of a held key or button, the sensitivity of a mouse axis
+} VtInputBinding;
+
+typedef struct VtInputActionDesc {
+    const char* name; // unique, e.g. "Jump"; the editor's Input panel rebinds it by this name
+    uint32_t kind;    // VT_INPUT_ACTION_*
+    const char* description;
+    const VtInputBinding* defaults;
+    uint32_t defaultCount;
+} VtInputActionDesc;
+
 typedef struct VtModuleHost {
     uint32_t abiVersion;
     void* context; // passed back to every host function
@@ -162,8 +183,8 @@ typedef struct VtModuleHost {
     // ---- ABI 3 ----
     // Calls fn(user, chunk) for every chunk of the query (arguments as for queryBegin), spread over the
     // engine's worker threads, and returns when every call has finished. Inside fn only log, keyDown, (ABI 4)
-    // the curve queries and (ABI 6) the animation queries may be called; any other host function, or a trap in
-    // one of the calls, ends the calling system with an error. Returns the number of chunks.
+    // the curve queries, (ABI 6) the animation queries and (ABI 7) the input queries may be called; any other
+    // host function, or a trap in one of the calls, ends the calling system with an error. Returns the number of chunks.
     uint32_t (*queryParallel)(void* context, const uint32_t* components, uint32_t count, uint32_t writeMask,
                               VtChunkFn fn, void* user);
 
@@ -205,6 +226,20 @@ typedef struct VtModuleHost {
     uint32_t (*animationFind)(void* context, const char* name);
     // The clip's duration in seconds; 0 if the clip does not exist.
     float (*animationDuration)(void* context, uint32_t clip);
+
+    // ---- ABI 7 ----
+    // Input actions: register while the module registers (returns the id >= 0, or -1); the project's bindings
+    // replace the defaults. Queries are allowed inside parallel calls.
+    int32_t (*inputActionRegister)(void* context, const VtInputActionDesc* desc);
+    // what: VT_INPUT_DOWN / PRESSED / RELEASED (1 or 0) or VT_INPUT_VALUE (button 0..1; axis: the sum).
+    float (*inputAction)(void* context, int32_t action, uint32_t what);
+    // One key, mouse button or mouse axis directly (source and code as in VtInputBinding). For an axis, VALUE is the
+    // movement this frame (pixels; wheel notches).
+    float (*inputQuery)(void* context, uint32_t source, uint32_t code, uint32_t what);
+    // out: 4 floats: pointer x, y (pixels from the game screen's top left), inside the screen (0/1), locked (0/1).
+    void (*inputMouse)(void* context, float* out);
+    // Hides the pointer and keeps reporting its movement (first-person cameras); Escape always releases it.
+    void (*inputSetPointerLock)(void* context, int32_t locked);
 } VtModuleHost;
 
 #ifdef __cplusplus

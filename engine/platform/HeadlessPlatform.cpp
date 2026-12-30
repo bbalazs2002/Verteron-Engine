@@ -104,4 +104,16 @@ void SetFullscreen(bool on) {
     g_fullscreen = on;
 }
 
+namespace {
+bool g_pointerLocked = false;
+}
+
+bool IsPointerLocked() {
+    return g_pointerLocked;
+}
+
+void SetPointerLock(bool locked) {
+    g_pointerLocked = locked;
+}
+
 } // namespace vt::platform

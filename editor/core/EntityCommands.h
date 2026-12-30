@@ -12,7 +12,6 @@
 
 #include "core/UndoStack.h"
 #include "ecs/EntitySnapshot.h"
-#include "physics/ScenePhysics.h"
 
 namespace vt::editor {
 
@@ -116,29 +115,38 @@ private:
     bool m_built = false;
 };
 
-// Sets the scene's physics settings (the Physics panel). Continuous edits (drags) merge into one undo step.
-class SetScenePhysicsCommand final : public IUndoableCommand {
+// Replaces a settings value the editor keeps outside the world (the scene's physics settings, the project's input
+// bindings) and bumps its revision. Continuous edits (drags, typing) merge into one undo step.
+template <typename T>
+class SetValueCommand final : public IUndoableCommand {
 public:
-    SetScenePhysicsCommand(std::string name, ScenePhysics& target, u64& revision, ScenePhysics after, bool continuous)
+    SetValueCommand(std::string name, T& target, u64& revision, T after, bool continuous)
         : m_name(std::move(name)), m_target(target), m_revision(revision), m_before(target), m_after(std::move(after)),
           m_continuous(continuous) {}
 
     std::string_view Name() const override { return m_name; }
     void Execute(CommandContext&) override { Apply(m_after); }
     void Undo(CommandContext&) override { Apply(m_before); }
-    bool MergeWith(const IUndoableCommand& next) override;
+    bool MergeWith(const IUndoableCommand& next) override {
+        const auto* other = dynamic_cast<const SetValueCommand*>(&next);
+        if (other == nullptr || !m_continuous || !other->m_continuous || &other->m_target != &m_target) {
+            return false;
+        }
+        m_after = other->m_after; // keep our `before`: one undo returns to the state before the drag
+        return true;
+    }
 
 private:
-    void Apply(const ScenePhysics& value) {
+    void Apply(const T& value) {
         m_target = value;
         ++m_revision;
     }
 
     std::string m_name;
-    ScenePhysics& m_target;
+    T& m_target;
     u64& m_revision;
-    ScenePhysics m_before;
-    ScenePhysics m_after;
+    T m_before;
+    T m_after;
     bool m_continuous;
 };
 

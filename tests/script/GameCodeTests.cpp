@@ -119,6 +119,36 @@ TEST_F(GameCodeTest, RunsSystemsAndHotReloadKeepsState) {
     EXPECT_EQ(loader.LoadedCount(), 0u);
 }
 
+TEST_F(GameCodeTest, InputActionsReachTheModuleAndFollowTheProjectBindings) {
+    std::string error;
+    ASSERT_TRUE(game.Load(Bytes(k_game_v1_wasm, k_game_v1_wasm_size), "game", error)) << error;
+    ASSERT_EQ(game.Host().InputActions().size(), 1u);
+    EXPECT_EQ(game.Host().InputActions()[0].name, "Jump");
+    game.BeginPlay();
+    ASSERT_TRUE(game.Update(0.05f, error)) << error; // Start spawns (and the first Update moves)
+    MoverView view{};
+    OnlyMover(view);
+    EXPECT_EQ(view.Field<i32>("steps"), 1);
+    game.Host().SetKeyDown(32, true); // Space: the default binding
+    ASSERT_TRUE(game.Update(0.05f, error)) << error;
+    OnlyMover(view);
+    EXPECT_EQ(view.Field<i32>("steps"), 101);
+    // The project rebinds Jump to J: Space no longer counts.
+    InputBindings bindings;
+    bindings.actions["Jump"] = {InputBinding{InputSource::Key, 'J', 1.0f}};
+    game.Host().SetInputBindings(&bindings);
+    ASSERT_TRUE(game.Update(0.05f, error)) << error;
+    OnlyMover(view);
+    EXPECT_EQ(view.Field<i32>("steps"), 102);
+    game.Host().SetKeyDown('J', true);
+    ASSERT_TRUE(game.Update(0.05f, error)) << error;
+    OnlyMover(view);
+    EXPECT_EQ(view.Field<i32>("steps"), 202);
+    game.Host().SetInputBindings(nullptr);
+    ASSERT_TRUE(game.Load(Bytes(k_game_v2_wasm, k_game_v2_wasm_size), "game", error)) << error;
+    EXPECT_TRUE(game.Host().InputActions().empty()); // version 2 declares none
+}
+
 TEST_F(GameCodeTest, TrapStopsTheSystemsAndAFailedReloadKeepsThePreviousModule) {
     std::string error;
     ASSERT_TRUE(game.Load(Bytes(k_game_trap_wasm, k_game_trap_wasm_size), "trap", error)) << error;

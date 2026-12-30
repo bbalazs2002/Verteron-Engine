@@ -42,6 +42,10 @@ std::string QueryParameter(std::string_view name);
 // entering needs a recent user gesture, Esc leaves). Native headless: a flag only.
 bool IsFullscreen();
 void SetFullscreen(bool on);
+// Pointer lock on the canvas (hidden pointer, movement still reported; web: needs a recent user gesture, Esc
+// releases it). Native headless: a flag only.
+bool IsPointerLocked();
+void SetPointerLock(bool locked);
 
 } // namespace platform
 } // namespace vt

@@ -258,6 +258,31 @@ TEST_F(EditorFixture, GroupingMovesTheSelectionIntoANewGroupAsOneStep) {
     EXPECT_EQ(ParentOf(world, b), group);
 }
 
+TEST_F(EditorFixture, InputBindingEditsAreUndoableAndTheKeyCaptureHandsOverOneKey) {
+    EXPECT_TRUE(context.GetInputBindings().actions.empty());
+    const u64 revision = context.InputBindingsRevision();
+    InputBindings edited;
+    edited.actions["Jump"] = {{InputSource::Key, 'J', 1.0f}};
+    context.EditInputBindings(edited, false, "Bind J to Jump");
+    EXPECT_EQ(context.GetInputBindings(), edited);
+    EXPECT_GT(context.InputBindingsRevision(), revision);
+    context.EditInputBindings(edited, false); // unchanged: no undo step
+    context.UndoLast();
+    EXPECT_TRUE(context.GetInputBindings().actions.empty());
+    context.RedoLast();
+    EXPECT_EQ(context.GetInputBindings(), edited);
+    context.ResetInputBindings(); // a new project: defaults, no undo step
+    EXPECT_TRUE(context.GetInputBindings().actions.empty());
+
+    context.SetCapturingKey(true);
+    EXPECT_TRUE(context.CapturingKey());
+    EXPECT_FALSE(context.TakeCapturedKey().has_value());
+    context.CaptureKey('K');
+    EXPECT_FALSE(context.CapturingKey());
+    EXPECT_EQ(context.TakeCapturedKey(), std::optional<u32>('K'));
+    EXPECT_FALSE(context.TakeCapturedKey().has_value());
+}
+
 TEST_F(EditorFixture, ScenePhysicsEditsAreUndoableAndPlayRestoresThem) {
     EXPECT_EQ(context.GetScenePhysics(), ScenePhysics{});
     ScenePhysics edited = context.GetScenePhysics();
@@ -506,7 +531,7 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     context.SetViewport(&viewport);
     PanelRegistry panels;
     RegisterBuiltinPanels(panels, log);
-    EXPECT_EQ(panels.Entries().size(), 12u);
+    EXPECT_EQ(panels.Entries().size(), 13u);
     // The Animation panel with a keyed clip on the selection.
     AnimationLibrary clips;
     AnimationEditor animation(clips, catalog);
@@ -523,7 +548,14 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     ScenePhysics physics;
     physics.forces.push_back(GlobalForce{});
     context.ResetScenePhysics(physics); // the Physics panel draws a force card too
-    for (const char* id : {"settings", "uploads", "physics"}) { // closed by default; drawn here too
+    // The Input panel: a button and an axis action, one rebound, plus a binding of an undeclared action.
+    context.SetInputActions({InputAction{"Jump", InputActionKind::Button, "Jump up", {{InputSource::Key, 32, 1.0f}}},
+                             InputAction{"Move X", InputActionKind::Axis, "", {{InputSource::Key, 'D', 1.0f}}}});
+    InputBindings inputBindings;
+    inputBindings.actions["Move X"] = {{InputSource::Key, 'L', 1.0f}, {InputSource::MouseAxis, 0, 0.01f}};
+    inputBindings.actions["Old"] = {};
+    context.ResetInputBindings(inputBindings);
+    for (const char* id : {"settings", "uploads", "physics", "input"}) { // closed by default; drawn here too
         ASSERT_NE(panels.Find(id), nullptr) << id;
         panels.Find(id)->open = true;
     }

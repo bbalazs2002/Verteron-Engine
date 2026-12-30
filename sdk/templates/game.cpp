@@ -3,7 +3,7 @@
 //
 // Components are plain structs; VT_COMPONENT lists the fields the editor shows and saves. Systems are
 // functions that run every frame in Play mode over the entities that have the components they ask for.
-// Select an entity and use "Add Component" in the Details panel to give it a Bob or a Rider.
+// Select an entity and use "Add Component" in the Details panel to give it a Bob, a Rider or a Walker.
 #include <verteron/sdk.h>
 
 // Moves an entity up and down.
@@ -78,11 +78,37 @@ static void UpdateRiding(vt::SystemContext& ctx) {
     });
 }
 
+// Walks on the ground with the keyboard (W A S D or the arrows). The keys belong to input actions, declared
+// in the module body below: the editor's Input panel (Edit > Input...) rebinds them for the project.
+// Systems can also read keys and the mouse directly: vt::KeyPressed(vt::Key::E), vt::MouseDelta(), ...
+struct Walker {
+    float speed = 3.0f; // metres per second
+};
+VT_COMPONENT(Walker, 1, VT_FIELD(speed, vt::Range(0.0f, 20.0f)));
+
+static vt::Action g_moveX;
+static vt::Action g_moveZ;
+
+static void UpdateWalking(vt::SystemContext& ctx) {
+    const vt::vec3 step = vt::vec3(g_moveX.Value(), 0.0f, -g_moveZ.Value()) * ctx.DeltaTime();
+    ctx.Each<vt::LocalTransform, const Walker>([&](vt::LocalTransform& transform, const Walker& walker) {
+        transform.position += step * walker.speed;
+    });
+}
+
 VT_GAME_MODULE(game) {
+    g_moveX = game.AxisAction("Move X", "Walk left and right",
+                              {vt::Binding::Key(vt::Key::D), vt::Binding::Key(vt::Key::A, -1.0f),
+                               vt::Binding::Key(vt::Key::Right), vt::Binding::Key(vt::Key::Left, -1.0f)});
+    g_moveZ = game.AxisAction("Move Z", "Walk forward and back",
+                              {vt::Binding::Key(vt::Key::W), vt::Binding::Key(vt::Key::S, -1.0f),
+                               vt::Binding::Key(vt::Key::Up), vt::Binding::Key(vt::Key::Down, -1.0f)});
     game.Component<Bob>();
     game.Component<Rider>();
+    game.Component<Walker>();
     game.System("StartBobbing", vt::Phase::Start, StartBobbing);
     game.System("UpdateBobbing", vt::Phase::Update, UpdateBobbing);
     game.System("StartRiding", vt::Phase::Start, StartRiding);
     game.System("UpdateRiding", vt::Phase::Update, UpdateRiding);
+    game.System("UpdateWalking", vt::Phase::Update, UpdateWalking);
 }

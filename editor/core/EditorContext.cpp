@@ -550,8 +550,25 @@ void EditorContext::EditScenePhysics(ScenePhysics value, bool continuous, std::s
     if (value == m_scenePhysics) {
         return;
     }
-    Execute(std::make_unique<SetScenePhysicsCommand>(std::move(name), m_scenePhysics, m_scenePhysicsRevision,
-                                                     std::move(value), continuous));
+    Execute(std::make_unique<SetValueCommand<ScenePhysics>>(std::move(name), m_scenePhysics, m_scenePhysicsRevision,
+                                                            std::move(value), continuous));
+}
+
+void EditorContext::EditInputBindings(InputBindings value, bool continuous, std::string name) {
+    if (value == m_inputBindings) {
+        return;
+    }
+    Execute(std::make_unique<SetValueCommand<InputBindings>>(std::move(name), m_inputBindings, m_inputBindingsRevision,
+                                                             std::move(value), continuous));
+}
+
+void EditorContext::ResetInputBindings(InputBindings value) {
+    m_inputBindings = std::move(value);
+    ++m_inputBindingsRevision;
+}
+
+void EditorContext::SetInputActions(std::vector<InputAction> actions) {
+    m_inputActions = std::move(actions);
 }
 
 void EditorContext::ResetScenePhysics(ScenePhysics value) {

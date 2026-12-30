@@ -7,6 +7,7 @@
 #include "asset/FileReader.h"
 #include "core/Format.h"
 #include "core/Log.h"
+#include "platform/PlatformServices.h"
 
 namespace vt::editor {
 
@@ -36,7 +37,9 @@ GameCodeController::GameCodeController(EditorContext& context, const AssetNameRe
     : m_context(context), m_assets(assets),
       m_jobs(std::make_unique<JobSystem>(ModuleLoader::IsSupported() ? std::min(JobSystem::DefaultWorkerCount(), kMaxGameWorkers) : 0u)),
       m_loader(std::make_unique<ModuleLoader>(HeapFor(MemoryTag::UserModule), m_jobs.get())),
-      m_game(std::make_unique<GameCode>(context.GetWorld(), *m_loader, m_jobs.get())) {}
+      m_game(std::make_unique<GameCode>(context.GetWorld(), *m_loader, m_jobs.get())) {
+    m_game->Host().SetInputBindings(&context.GetInputBindings()); // the context outlives this controller
+}
 
 GameCodeController::~GameCodeController() {
     m_game.reset(); // unloads the module before the loader goes
@@ -175,12 +178,24 @@ void GameCodeController::Unload() {
 }
 
 void GameCodeController::Tick(f32 deltaSeconds) {
+    ScriptHost& host = m_game->Host();
+    if (host.InputActionsRevision() != m_actionsRevision) { // a module (re)loaded or unloaded
+        m_actionsRevision = host.InputActionsRevision();
+        m_context.SetInputActions(host.InputActions());
+    }
     const EditorMode mode = m_context.Mode();
+    EditorContext::GameMouse& mouse = m_context.GetGameMouse();
     if (mode == EditorMode::Edit) {
         if (m_playing) {
             m_playing = false;
-            m_game->Host().ClearKeys();
+            host.ClearKeys();
+            host.EndInputFrame();
+            if (platform::IsPointerLocked()) {
+                platform::SetPointerLock(false); // Stop gives the pointer back
+            }
         }
+        mouse.delta = glm::vec2(0.0f);
+        mouse.wheel = 0.0f;
         return;
     }
     if (!m_playing) {
@@ -188,13 +203,31 @@ void GameCodeController::Tick(f32 deltaSeconds) {
         m_game->BeginPlay();
     }
     if (mode != EditorMode::Play || !m_game->Loaded()) {
+        mouse.delta = glm::vec2(0.0f); // paused: movement does not pile up for the resume
+        mouse.wheel = 0.0f;
         return;
     }
+    // The mouse over the viewport (written by the Viewport panel during the previous UI frame).
+    InputState& input = host.Input();
+    const bool locked = platform::IsPointerLocked();
+    host.SetPointerLocked(locked);
+    input.SetMousePosition(mouse.position, mouse.inside || locked);
+    for (u32 b = 0; b < kInputMouseButtons; ++b) {
+        input.SetMouseButton(static_cast<InputMouseButton>(b), mouse.buttons[b]);
+    }
+    input.AddMouseDelta(mouse.delta);
+    input.AddWheel(glm::vec2(0.0f, mouse.wheel));
+    mouse.delta = glm::vec2(0.0f);
+    mouse.wheel = 0.0f;
     std::string error;
     if (!m_game->Update(deltaSeconds, error)) {
         VT_LOG_ERROR("game: {}", error);
         m_statusText = "Game code stopped: " + error;
         m_context.SetStatus("Game code stopped (see the Output Log)");
+    }
+    host.EndInputFrame(); // pressed/released and the movement were this frame's
+    if (const std::optional<bool> lock = host.TakePointerLockRequest()) {
+        platform::SetPointerLock(*lock);
     }
 }
 

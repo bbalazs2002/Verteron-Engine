@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,7 @@
 #include "core/Selection.h"
 #include "core/UndoStack.h"
 #include "core/ViewportServices.h"
+#include "input/InputActions.h"
 #include "physics/ScenePhysics.h"
 #include "ecs/EntitySnapshot.h"
 #include "scene/CameraView.h"
@@ -136,6 +138,30 @@ public:
     // Changes on every change of the settings (the running simulation follows it).
     u64 ScenePhysicsRevision() const { return m_scenePhysicsRevision; }
 
+    // Input (the Input panel): the actions the loaded game code declares, and the project's bindings for them
+    // (settings/input.vtinput; edits are undoable). The game runs with these bindings, also while playing.
+    const std::vector<InputAction>& InputActions() const { return m_inputActions; }
+    void SetInputActions(std::vector<InputAction> actions);
+    const InputBindings& GetInputBindings() const { return m_inputBindings; }
+    void EditInputBindings(InputBindings value, bool continuous, std::string name = "Edit input bindings");
+    void ResetInputBindings(InputBindings value = {}); // a loaded or new project (no undo step)
+    u64 InputBindingsRevision() const { return m_inputBindingsRevision; }
+    // The game's mouse over the viewport while playing (the Viewport panel writes it every frame; the wheel and the
+    // movement add up until the game code takes them).
+    struct GameMouse {
+        glm::vec2 position{0.0f};
+        bool inside = false;
+        bool buttons[3] = {false, false, false}; // left, right, middle
+        glm::vec2 delta{0.0f};
+        f32 wheel = 0.0f;
+    };
+    GameMouse& GetGameMouse() { return m_gameMouse; }
+    // The Input panel waits for a key to bind: the application hands the next key press here instead of the UI.
+    bool CapturingKey() const { return m_capturingKey; }
+    void SetCapturingKey(bool capturing) { m_capturingKey = capturing; m_capturedKey.reset(); }
+    void CaptureKey(u32 keyCode) { m_capturedKey = keyCode; m_capturingKey = false; }
+    std::optional<u32> TakeCapturedKey() { return std::exchange(m_capturedKey, std::nullopt); }
+
     // Play and Pause select nothing: clears a selection made meanwhile (e.g. by creating an entity).
     void DropPlaySelection();
     // Runs the gameplay systems when playing. Call once per frame before the scene is synchronized.
@@ -233,6 +259,12 @@ private:
     ScenePhysics m_scenePhysics;
     ScenePhysics m_playScenePhysics; // the settings from before Play
     u64 m_scenePhysicsRevision = 0;
+    std::vector<InputAction> m_inputActions;
+    InputBindings m_inputBindings;
+    u64 m_inputBindingsRevision = 0;
+    GameMouse m_gameMouse;
+    bool m_capturingKey = false;
+    std::optional<u32> m_capturedKey;
     ProjectSession* m_project = nullptr;
     GeometryEditor* m_geometry = nullptr;
     AnimationEditor* m_animation = nullptr;

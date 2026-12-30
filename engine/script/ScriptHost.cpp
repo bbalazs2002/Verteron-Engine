@@ -57,6 +57,11 @@ ScriptHost::ScriptHost(World& world, JobSystem* jobs) : m_world(world), m_jobs(j
     m_host.physicsGravity = &PhysicsGravity;
     m_host.animationFind = &AnimationFind;
     m_host.animationDuration = &AnimationDuration;
+    m_host.inputActionRegister = &InputActionRegister;
+    m_host.inputAction = &InputActionQuery;
+    m_host.inputQuery = &InputQuery;
+    m_host.inputMouse = &InputMouse;
+    m_host.inputSetPointerLock = &InputSetPointerLock;
 }
 
 ScriptHost::~ScriptHost() {
@@ -350,7 +355,113 @@ void ScriptHost::ComponentRemove(void* context, const VtEntity* entity, u32 comp
 }
 
 i32 ScriptHost::KeyDown(void* context, u32 key) {
-    return key < 256 && Self(context).m_keys.test(key) ? 1 : 0;
+    return Self(context).m_input.KeyDown(key) ? 1 : 0;
+}
+
+// ---- ABI 7: input ----
+
+i32 ScriptHost::InputActionRegister(void* context, const VtInputActionDesc* desc) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("inputActionRegister cannot be called inside ParallelEach");
+    if (desc == nullptr || desc->defaultCount > 16 || desc->kind > VT_INPUT_ACTION_AXIS) {
+        VT_LOG_ERROR("game: invalid input action description");
+        return -1;
+    }
+    InputAction action;
+    action.name = ModuleString(desc->name, 64);
+    action.kind = static_cast<InputActionKind>(desc->kind);
+    action.description = ModuleString(desc->description, 256);
+    if (action.name.empty()) {
+        VT_LOG_ERROR("game: an input action has no name");
+        return -1;
+    }
+    for (usize i = 0; i < self.m_actions.size(); ++i) {
+        if (self.m_actions[i].name == action.name) {
+            VT_LOG_ERROR("game: input action '{}' is already registered", action.name);
+            return -1;
+        }
+    }
+    if (desc->defaultCount > 0 && desc->defaults == nullptr) {
+        VT_LOG_ERROR("game: input action '{}': no default bindings", action.name);
+        return -1;
+    }
+    for (u32 i = 0; i < desc->defaultCount; ++i) {
+        const VtInputBinding& b = desc->defaults[i];
+        if (b.source > VT_INPUT_MOUSE_AXIS || (b.source == VT_INPUT_KEY && b.code >= kInputKeys) ||
+            (b.source != VT_INPUT_KEY && b.code > 2) || !std::isfinite(b.scale)) {
+            VT_LOG_WARN("game: input action '{}': default binding {} is invalid (skipped)", action.name, i);
+            continue;
+        }
+        action.defaults.push_back(InputBinding{static_cast<InputSource>(b.source), b.code, b.scale});
+    }
+    self.m_actions.push_back(std::move(action));
+    ++self.m_actionsRevision;
+    return static_cast<i32>(self.m_actions.size() - 1);
+}
+
+InputActionValue ScriptHost::EvaluateInputAction(usize action) const {
+    if (action >= m_actions.size()) {
+        return {};
+    }
+    const InputAction& a = m_actions[action];
+    return EvaluateAction(a.kind, m_bindings != nullptr ? m_bindings->For(a) : std::span<const InputBinding>(a.defaults),
+                          m_input);
+}
+
+namespace {
+f32 Answer(bool down, bool pressed, bool released, f32 value, u32 what) {
+    switch (what) {
+    case VT_INPUT_DOWN: return down ? 1.0f : 0.0f;
+    case VT_INPUT_PRESSED: return pressed ? 1.0f : 0.0f;
+    case VT_INPUT_RELEASED: return released ? 1.0f : 0.0f;
+    case VT_INPUT_VALUE: return value;
+    default: return 0.0f;
+    }
+}
+} // namespace
+
+f32 ScriptHost::InputActionQuery(void* context, i32 action, u32 what) {
+    if (action < 0) {
+        return 0.0f;
+    }
+    const InputActionValue v = Self(context).EvaluateInputAction(static_cast<usize>(action));
+    return Answer(v.down, v.pressed, v.released, v.value, what);
+}
+
+f32 ScriptHost::InputQuery(void* context, u32 source, u32 code, u32 what) {
+    const InputState& input = Self(context).m_input;
+    if (source == VT_INPUT_KEY) {
+        const bool down = input.KeyDown(code);
+        return Answer(down, input.KeyPressed(code), input.KeyReleased(code), down ? 1.0f : 0.0f, what);
+    }
+    if (source == VT_INPUT_MOUSE_BUTTON && code < kInputMouseButtons) {
+        const auto b = static_cast<InputMouseButton>(code);
+        const bool down = input.MouseDown(b);
+        return Answer(down, input.MousePressed(b), input.MouseReleased(b), down ? 1.0f : 0.0f, what);
+    }
+    if (source == VT_INPUT_MOUSE_AXIS && code <= 2) {
+        const InputBinding axis{InputSource::MouseAxis, code, 1.0f};
+        const f32 value = EvaluateAction(InputActionKind::Axis, std::span<const InputBinding>(&axis, 1), input).value;
+        return Answer(value != 0.0f, false, false, value, what);
+    }
+    return 0.0f;
+}
+
+void ScriptHost::InputMouse(void* context, f32* out) {
+    if (out == nullptr) {
+        return;
+    }
+    const ScriptHost& self = Self(context);
+    out[0] = self.m_input.MousePosition().x;
+    out[1] = self.m_input.MousePosition().y;
+    out[2] = self.m_input.MouseInside() ? 1.0f : 0.0f;
+    out[3] = self.m_pointerLocked ? 1.0f : 0.0f;
+}
+
+void ScriptHost::InputSetPointerLock(void* context, i32 locked) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("SetPointerLock cannot be called inside ParallelEach");
+    self.m_pointerLockRequest = locked != 0;
 }
 
 // ---- ABI 4: curve queries (read-only; the library does not change while game code runs) ----
@@ -420,12 +531,6 @@ i32 ScriptHost::CurveClosest(void* context, u32 curve, const f32* point, f32* ou
     return 1;
 }
 
-void ScriptHost::SetKeyDown(u32 key, bool down) {
-    if (key < 256) {
-        m_keys.set(key, down);
-    }
-}
-
 void ScriptHost::ApplyDeferred() {
     std::vector<Deferred> pending;
     pending.swap(m_deferred);
@@ -479,6 +584,10 @@ bool ScriptHost::RunPhase(u32 phase, const VtFrame& frame, std::string& error) {
 }
 
 void ScriptHost::ClearRegistrations() {
+    if (!m_actions.empty()) {
+        m_actions.clear();
+        ++m_actionsRevision;
+    }
     m_systems.clear();
     m_deferred.clear();
     m_queries.clear();

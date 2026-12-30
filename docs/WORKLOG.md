@@ -47,7 +47,7 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M5 — game code (SDK, compiler, hot reload) | done; manual browser check open |
 | M6 — export and deployment | released in v0.1.0; first deployment open |
 | M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done |
-| M8 — game features | in progress: Jolt physics released in v0.3.0 (module ABI 5, SDK 0.4.0); keyframe animation released in v0.4.0 (ABI 6, SDK 0.5.0); game UI basics done (SDK 0.6.0 unreleased); next: keyboard and mouse input for game code, simple GPU particles; then 1.0.0 (a finished game can be made with it) |
+| M8 — game features | in progress: Jolt physics released in v0.3.0 (module ABI 5, SDK 0.4.0); keyframe animation released in v0.4.0 (ABI 6, SDK 0.5.0); game UI basics and keyboard/mouse input done (SDK 0.6.0, ABI 7, unreleased); next: simple GPU particles; then 1.0.0 (a finished game can be made with it) |
 | M9 | not started (Architecture 20) |
 | M10 — collection point (to be split later) | not started, discuss first: game UI touch and gamepad input; CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
@@ -158,6 +158,11 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   strength, global forces with acceleration/force modes); `PhysicsScene::SetScenePhysics` applies the forces
   every step; editor Physics panel (Edit > Physics..., + Add global force), undoable, live in Play, restored
   on Stop; the player reads it too.
+- Keyboard and mouse input (Architecture 11.6, module ABI 7): `InputState` (keys, buttons, pressed/released per
+  frame, position, delta, wheel), named actions with default bindings declared by game code
+  (`registry.ButtonAction` / `AxisAction`, `vt::Action`), direct queries, `vt::LockPointer`; project bindings in
+  `settings/input.vtinput` (exported with the game); editor Input panel (Edit > Input..., + Key capture,
+  + Mouse, axis scale, Reset, undeclared bindings), undoable and live in Play; the starter code gains a Walker.
 
 ## Findings worth remembering
 

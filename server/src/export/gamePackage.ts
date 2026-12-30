@@ -4,7 +4,7 @@
 //
 //   <game>/index.html   the player page (names game.pak in <meta name="verteron-package">)
 //   <game>/index.js, index.wasm, brand/...   the player (build/web-release/runtime)
-//   <game>/game.pak     scenes/, assets/, build/game.wasm, project.json
+//   <game>/game.pak     scenes/, assets/, settings/input.vtinput, build/game.wasm, project.json
 //   <game>/HOSTING.md, serve.py   how to host it (COOP/COEP, MIME types) and a local test server
 
 import { hostingGuide, SERVE_PY } from "./templates.js";
@@ -37,10 +37,13 @@ export function isSafePackagePath(path: string): boolean {
     return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
-// Project files the game needs at run time: the scenes, the assets and the built module. Sources, the
-// build cache and editor-only files stay out.
+// The project's input bindings (the editor's Input panel; engine/input/InputActions.h).
+export const INPUT_BINDINGS_PATH = "settings/input.vtinput";
+
+// Project files the game needs at run time: the scenes, the assets, the input bindings and the built module.
+// Sources, the build cache and editor-only files stay out.
 export function isGameFile(path: string): boolean {
-    return path.startsWith("scenes/") || path.startsWith("assets/") || path === MODULE_PATH;
+    return path.startsWith("scenes/") || path.startsWith("assets/") || path === INPUT_BINDINGS_PATH || path === MODULE_PATH;
 }
 
 export function buildGamePackage(files: ExportFile[]): Uint8Array {

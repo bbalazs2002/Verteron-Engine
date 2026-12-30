@@ -139,6 +139,64 @@ TEST_F(ScriptHostTest, CurveQueriesAnswerFromTheLibrary) {
     host.SetGeometry(nullptr);
 }
 
+TEST_F(ScriptHostTest, InputActionsAndRawInput) {
+    const VtInputBinding jumpKeys[] = {{VT_INPUT_KEY, 32, 1.0f}, {VT_INPUT_MOUSE_BUTTON, 0, 1.0f}};
+    const VtInputActionDesc jump{"Jump", VT_INPUT_ACTION_BUTTON, "Jump up", jumpKeys, 2};
+    const VtInputBinding moveKeys[] = {{VT_INPUT_KEY, 'D', 1.0f}, {VT_INPUT_KEY, 'A', -1.0f}, {VT_INPUT_MOUSE_AXIS, 0, 0.1f},
+                                       {VT_INPUT_KEY, 999, 1.0f}}; // the last one is invalid: skipped
+    const VtInputActionDesc move{"Move X", VT_INPUT_ACTION_AXIS, nullptr, moveKeys, 4};
+    const u64 revision = host.InputActionsRevision();
+    EXPECT_EQ(api.inputActionRegister(api.context, &jump), 0);
+    EXPECT_EQ(api.inputActionRegister(api.context, &move), 1);
+    EXPECT_EQ(api.inputActionRegister(api.context, &jump), -1); // the name is taken
+    EXPECT_EQ(api.inputActionRegister(api.context, nullptr), -1);
+    EXPECT_GT(host.InputActionsRevision(), revision);
+    ASSERT_EQ(host.InputActions().size(), 2u);
+    EXPECT_EQ(host.InputActions()[1].defaults.size(), 3u);
+
+    host.SetKeyDown(32, true);
+    EXPECT_EQ(api.inputAction(api.context, 0, VT_INPUT_PRESSED), 1.0f);
+    EXPECT_EQ(api.inputAction(api.context, 0, VT_INPUT_DOWN), 1.0f);
+    EXPECT_EQ(api.keyDown(api.context, 32), 1);
+    host.EndInputFrame();
+    EXPECT_EQ(api.inputAction(api.context, 0, VT_INPUT_PRESSED), 0.0f); // only in the frame it went down
+    EXPECT_EQ(api.inputAction(api.context, 0, VT_INPUT_DOWN), 1.0f);
+    host.SetKeyDown(32, false);
+    EXPECT_EQ(api.inputAction(api.context, 0, VT_INPUT_RELEASED), 1.0f);
+
+    host.SetKeyDown('A', true);
+    host.Input().AddMouseDelta({5.0f, 2.0f});
+    EXPECT_FLOAT_EQ(api.inputAction(api.context, 1, VT_INPUT_VALUE), -1.0f + 0.5f);
+    EXPECT_FLOAT_EQ(api.inputQuery(api.context, VT_INPUT_MOUSE_AXIS, 1, VT_INPUT_VALUE), 2.0f);
+    EXPECT_FLOAT_EQ(api.inputQuery(api.context, VT_INPUT_KEY, 'A', VT_INPUT_DOWN), 1.0f);
+    EXPECT_EQ(api.inputAction(api.context, 7, VT_INPUT_DOWN), 0.0f); // no such action
+
+    // The project's bindings replace the defaults.
+    InputBindings bindings;
+    bindings.actions["Move X"] = {InputBinding{InputSource::Key, 'L', 1.0f}};
+    host.SetInputBindings(&bindings);
+    EXPECT_FLOAT_EQ(api.inputAction(api.context, 1, VT_INPUT_VALUE), 0.0f);
+    host.SetKeyDown('L', true);
+    EXPECT_FLOAT_EQ(api.inputAction(api.context, 1, VT_INPUT_VALUE), 1.0f);
+    host.SetInputBindings(nullptr);
+
+    host.Input().SetMousePosition({10.0f, 20.0f}, true);
+    host.SetPointerLocked(true);
+    float mouse[4] = {};
+    api.inputMouse(api.context, mouse);
+    EXPECT_EQ(mouse[0], 10.0f);
+    EXPECT_EQ(mouse[1], 20.0f);
+    EXPECT_EQ(mouse[2], 1.0f);
+    EXPECT_EQ(mouse[3], 1.0f);
+    EXPECT_FALSE(host.TakePointerLockRequest().has_value());
+    api.inputSetPointerLock(api.context, 1);
+    EXPECT_EQ(host.TakePointerLockRequest(), std::optional<bool>(true));
+    EXPECT_FALSE(host.TakePointerLockRequest().has_value()); // consumed
+
+    host.ClearRegistrations();
+    EXPECT_TRUE(host.InputActions().empty());
+}
+
 TEST_F(ScriptHostTest, AnimationQueriesFindClips) {
     EXPECT_EQ(api.animationFind(api.context, "assets/animations/Door.vtanim"), 0u); // no library yet
     AnimationLibrary animations;

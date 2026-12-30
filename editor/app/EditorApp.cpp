@@ -276,6 +276,7 @@ void EditorApp::LoadProject() {
     (void)assets;
     m_projectGeometry->LoadAll(); // before the scene, which refers to the curves and surfaces by name
     m_projectAnimations->LoadAll(); // likewise the clips
+    LoadInputBindingsFile();
     // The game module first: the scene may hold its components.
     m_gameCode->LoadFromProject(kProjectRoot);
     if (!LoadProjectScene()) {
@@ -362,8 +363,48 @@ void EditorApp::SaveProject(SaveKind kind, std::string label, std::string replac
     RequestRedraw();
 }
 
+void EditorApp::LoadInputBindingsFile() {
+    InputBindings bindings;
+    NativeFileReader files;
+    if (const std::optional<std::string> text = files.ReadText(std::string(kProjectRoot) + "/" + kInputBindingsPath)) {
+        JsonValue json;
+        std::string error;
+        std::vector<std::string> warnings;
+        if (!ParseJson(*text, json, error) || !LoadInputBindings(json, bindings, error, &warnings)) {
+            VT_LOG_ERROR("project: {}: {} (the game code's default bindings apply)", kInputBindingsPath, error);
+            bindings = {};
+        }
+        for (const std::string& warning : warnings) {
+            VT_LOG_WARN("project: {}: {}", kInputBindingsPath, warning);
+        }
+    }
+    m_context->ResetInputBindings(std::move(bindings));
+    m_inputBindingsWritten = m_context->InputBindingsRevision();
+}
+
+bool EditorApp::WriteInputBindingsFile() {
+    namespace fs = std::filesystem;
+    const std::string path = std::string(kProjectRoot) + "/" + kInputBindingsPath;
+    std::error_code error;
+    fs::create_directories(fs::path(path).parent_path(), error);
+    NativeFileWriter writer;
+    if (!writer.WriteText(path, WriteJson(SaveInputBindings(m_context->GetInputBindings())))) {
+        VT_LOG_ERROR("project: cannot write {}", path);
+        return false;
+    }
+    m_inputBindingsWritten = m_context->InputBindingsRevision();
+    return true;
+}
+
 std::vector<std::string> EditorApp::WrittenProjectFiles() {
     std::vector<std::string> paths{kProjectScene};
+    if (m_context->InputBindingsRevision() != m_inputBindingsWritten) {
+        if (WriteInputBindingsFile()) {
+            paths.push_back(kInputBindingsPath);
+        } else {
+            m_context->SetStatus(std::string("Could not write ") + kInputBindingsPath);
+        }
+    }
     if (m_projectGeometry) {
         std::vector<std::string> failed;
         for (std::string& path : m_projectGeometry->WriteDirty(&failed)) {
@@ -423,6 +464,14 @@ void EditorApp::ApplyChangedFiles(const std::vector<std::string>& paths) {
     }
     m_gameCode->OnFilesChanged(kProjectRoot, paths, m_now);
     const ProjectAssetsResult assets = m_projectAssets->Update(*m_world, paths);
+    if (std::find(paths.begin(), paths.end(), kInputBindingsPath) != paths.end()) {
+        if (m_context->InputBindingsRevision() == m_inputBindingsWritten) {
+            LoadInputBindingsFile(); // edited outside, nothing unsaved here
+        } else {
+            VT_LOG_WARN("project: {} changed outside the editor while the bindings have unsaved edits; saving keeps the "
+                        "editor's version", kInputBindingsPath);
+        }
+    }
     const ProjectGeometryResult geometry = m_projectGeometry->Update(paths);
     if (!geometry.loaded.empty()) {
         m_context->SetStatus("Reloaded " + geometry.loaded.front() + (geometry.loaded.size() > 1 ? " and more" : ""));
@@ -801,6 +850,18 @@ void EditorApp::RunGameCodeCheck() {
 }
 
 void EditorApp::OnEvent(const Event& event) {
+    // The Input panel waits for a key: the next key press is the binding (Escape cancels), not UI input.
+    if (const auto* key = std::get_if<KeyEvent>(&event); key != nullptr && m_context && m_context->CapturingKey()) {
+        if (key->pressed && !key->repeat) {
+            if (key->keyCode == 27) {
+                m_context->SetCapturingKey(false);
+            } else {
+                m_context->CaptureKey(key->keyCode);
+            }
+        }
+        RequestRedraw();
+        return;
+    }
     std::visit(
         [this](const auto& e) {
             using T = std::decay_t<decltype(e)>;
@@ -811,6 +872,12 @@ void EditorApp::OnEvent(const Event& event) {
             } else if constexpr (std::is_same_v<T, KeyEvent>) {
                 if (m_gameCode && (!m_imguiReady || !ImGui::GetIO().WantTextInput)) {
                     m_gameCode->OnKey(e.keyCode, e.pressed); // used only while playing
+                }
+            } else if constexpr (std::is_same_v<T, MouseMoveEvent>) {
+                // The game's mouse movement: over the viewport, or anywhere while the pointer is locked.
+                if (m_context && m_context->Mode() == EditorMode::Play &&
+                    (m_context->GetGameMouse().inside || platform::IsPointerLocked())) {
+                    m_context->GetGameMouse().delta += glm::vec2(e.deltaX, e.deltaY);
                 }
             } else if constexpr (std::is_same_v<T, FocusEvent>) {
                 if (m_gameCode && !e.focused) {

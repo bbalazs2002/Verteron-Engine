@@ -91,6 +91,7 @@ private:
     std::unique_ptr<SweepSync> m_sweeps;
     std::unique_ptr<PhysicsScene> m_physics;
     ScenePhysics m_scenePhysics; // the scene file's gravity and global forces
+    InputBindings m_inputBindings; // settings/input.vtinput of the package (empty: the game code's defaults)
     std::vector<CurveDraw> m_curveDraws;
     UiFont m_uiFont;
     UiPointer m_uiPointer;

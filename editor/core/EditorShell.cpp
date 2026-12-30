@@ -9,6 +9,7 @@
 #include <ImGuizmo.h>
 
 #include "panels/CodeEditorPanel.h"
+#include "panels/InputPanel.h"
 #include "panels/PhysicsPanel.h"
 #include "panels/SettingsPanel.h"
 #include "core/EditorTheme.h"
@@ -607,6 +608,9 @@ void EditorShell::DrawMenus() {
         ImGui::Separator();
         if (ImGui::MenuItem("Physics...")) {
             OpenPanel(PhysicsPanel::kId);
+        }
+        if (ImGui::MenuItem("Input...")) {
+            OpenPanel(InputPanel::kId);
         }
         if (ImGui::MenuItem("Settings...")) {
             OpenPanel(SettingsPanel::kId);

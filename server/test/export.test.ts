@@ -59,6 +59,7 @@ describe("game package", () => {
     it("packs the scenes, assets and module only", () => {
         assert.ok(isGameFile("scenes/main.vtscene") && isGameFile("assets/a/b.png") && isGameFile("build/game.wasm"));
         assert.ok(!isGameFile("src/game.cpp") && !isGameFile("build/cache/x.o") && !isGameFile("notes.txt"));
+        assert.ok(isGameFile("settings/input.vtinput") && !isGameFile("settings/editor.json"));
     });
 
     it("writes the manifest, with the module only when there is one", () => {

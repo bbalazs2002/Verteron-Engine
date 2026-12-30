@@ -77,6 +77,9 @@ private:
     void ExportGame();
     bool LoadProjectScene();
     void ProcessProjectEvents();
+    // The project's input bindings (settings/input.vtinput).
+    void LoadInputBindingsFile();
+    bool WriteInputBindingsFile();
     // The Camera Preview panel's image, in its own submit after the frame's main one.
     void RenderCameraPreview(const ViewportFrame& frame);
     // Writes a finished build's diagnostics into the log.
@@ -111,7 +114,8 @@ private:
     AnimationLibrary m_animations; // animation clips (project, or made in memory)
     std::unique_ptr<SweepSync> m_sweeps;
     std::unique_ptr<PhysicsScene> m_physics; // exists while playing (made on the first Play frame)
-    u64 m_physicsRevision = 0;               // the scene physics settings it was given
+    u64 m_physicsRevision = 0;
+    u64 m_inputBindingsWritten = 0; // the bindings revision last read or written               // the scene physics settings it was given
     u64 m_geometryRevision = ~0ull;
     std::vector<CurveDraw> m_curveDraws;
     UiFont m_uiFont;           // the game UI's font

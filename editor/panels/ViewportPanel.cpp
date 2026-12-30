@@ -101,6 +101,18 @@ void ViewportPanel::OnGui(EditorContext& context) {
     pointer.inside = hovered;
     pointer.down = ImGui::IsMouseDown(ImGuiMouseButton_Left) && (hovered || context.GameUiPointer().down);
     context.SetGameUiPointer(pointer);
+    // The game's mouse (read by the game code in the next frame): a button stays held while it is held after a
+    // press over the image; the wheel counts over the image (ImGui: positive up; the game: positive down).
+    EditorContext::GameMouse& mouse = context.GetGameMouse();
+    mouse.position = pointer.position;
+    mouse.inside = hovered;
+    const ImGuiMouseButton buttons[3] = {ImGuiMouseButton_Left, ImGuiMouseButton_Right, ImGuiMouseButton_Middle};
+    for (int b = 0; b < 3; ++b) {
+        mouse.buttons[b] = ImGui::IsMouseDown(buttons[b]) && (hovered || mouse.buttons[b]);
+    }
+    if (hovered) {
+        mouse.wheel -= ImGui::GetIO().MouseWheel;
+    }
     // Content Browser drops land at the orbit pivot (in front of the camera).
     context.AcceptAssetDrop(kNullEntity, context.Camera().Pivot());
 

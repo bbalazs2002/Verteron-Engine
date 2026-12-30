@@ -328,6 +328,22 @@ EM_JS(void, vt_set_fullscreen, (int on), {
     }
 });
 
+EM_JS(int, vt_is_pointer_locked, (), { return globalThis.document && document.pointerLockElement ? 1 : 0; });
+EM_JS(void, vt_set_pointer_lock, (const char* selector, int on), {
+    if (!globalThis.document) return;
+    const canvas = document.querySelector(UTF8ToString(selector));
+    if (on && canvas && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+        try {
+            const request = canvas.requestPointerLock();
+            if (request && request.catch) request.catch(function (e) { console.warn("pointer lock refused: " + e.message); });
+        } catch (e) {
+            console.warn("pointer lock refused: " + e.message);
+        }
+    } else if (!on && document.pointerLockElement) {
+        document.exitPointerLock();
+    }
+});
+
 EM_JS(char*, vt_query_parameter, (const char* name), {
     const value = new URLSearchParams(window.location.search).get(UTF8ToString(name));
     return stringToNewUTF8(value === null ? "" : value);
@@ -401,6 +417,14 @@ bool IsFullscreen() {
 
 void SetFullscreen(bool on) {
     vt_set_fullscreen(on ? 1 : 0);
+}
+
+bool IsPointerLocked() {
+    return vt_is_pointer_locked() != 0;
+}
+
+void SetPointerLock(bool locked) {
+    vt_set_pointer_lock(g_state.canvas.c_str(), locked ? 1 : 0);
 }
 
 } // namespace vt::platform
