@@ -64,7 +64,7 @@ export async function apiRoutes(app: FastifyInstance, ctx: AppContext): Promise<
     });
 
     app.get("/limits", async () => ({ ...LIMITS, manualSaveLimit: ctx.config.manualSaveLimit }));
-    app.get("/engine/versions", async () => ({ current: ctx.config.version, supported: [ctx.config.version] }));
+    app.get("/engine/versions", async () => ({ current: ctx.config.version, supported: ctx.engines.hosted() }));
 
     // --- Projects ----------------------------------------------------------------------------------------
 
@@ -85,6 +85,12 @@ export async function apiRoutes(app: FastifyInstance, ctx: AppContext): Promise<
     app.patch("/projects/:id", async (request) =>
         projectJson(await ctx.projects.rename(userOf(request), (request.params as Params)["id"]!, (request.body as { name?: unknown } | undefined)?.name)),
     );
+    // Moves the project to another hosted engine; 409 with a code says why not (engine_confirm: send again
+    // with confirm: true after the user agreed to a breaking upgrade).
+    app.put("/projects/:id/engine", async (request) => {
+        const body = (request.body ?? {}) as { version?: unknown; confirm?: unknown };
+        return projectJson(await ctx.engines.change(userOf(request), (request.params as Params)["id"]!, body.version, body.confirm === true));
+    });
     app.delete("/projects/:id", async (request, reply) => {
         await ctx.projects.delete(userOf(request), (request.params as Params)["id"]!);
         return reply.status(204).send();

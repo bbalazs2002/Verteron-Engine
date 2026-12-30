@@ -92,6 +92,60 @@ describe("app service", () => {
         assert.equal((await owner.json("POST", "/api/projects", { name: "" })).status, 400);
     });
 
+    test("engine version: upgrade, breaking upgrade with a system save, downgrade and unknown versions", async () => {
+        const user = await Client.register(t.app);
+        const hosted = t.ctx.config.version; // "0.1.0-test": the only engine this server hosts
+        const versions = await user.json<{ current: string; supported: string[] }>("GET", "/api/engine/versions");
+        assert.deepEqual(versions.body, { current: hosted, supported: [hosted] });
+        const { body: project } = await user.json<Project & { engineVersion: string }>("POST", "/api/projects", { name: "Engine" });
+        const move = (body: unknown) => user.json<{ code: string; engineVersion: string }>("PUT", `/api/projects/${project.id}/engine`, body);
+
+        assert.equal((await move({ version: hosted })).body.code, "engine_same");
+        assert.equal((await move({ version: "9.9.9" })).body.code, "engine_unavailable");
+        assert.equal((await move({})).status, 400);
+
+        // Same line (0.1.x): immediate.
+        await t.ctx.store.projects.update(project.id, { engineVersion: "0.1.0-old" });
+        const upgraded = await move({ version: hosted });
+        assert.equal(upgraded.status, 200);
+        assert.equal(upgraded.body.engineVersion, hosted);
+
+        // Newer project than the engine: refused.
+        await t.ctx.store.projects.update(project.id, { engineVersion: "0.2.0" });
+        const down = await move({ version: hosted });
+        assert.equal(down.status, 409);
+        assert.equal(down.body.code, "engine_downgrade");
+
+        // Breaking (0.0 -> 0.1): asks first, then keeps the latest save as the system save.
+        await t.ctx.store.projects.update(project.id, { engineVersion: "0.0.9" });
+        const data = Buffer.from("old scene");
+        const manifest = manifestOf([{ path: "scenes/main.vtscene", data }]);
+        await user.putBlob(project.id, data);
+        await user.json("POST", `/api/projects/${project.id}/saves`, { manifest, label: "Mine" });
+        const question = await move({ version: hosted });
+        assert.equal(question.status, 409);
+        assert.equal(question.body.code, "engine_confirm");
+        const confirmed = await move({ version: hosted, confirm: true });
+        assert.equal(confirmed.body.engineVersion, hosted);
+        const saves = await user.json<{ saves: Array<Save & { engineVersion: string }> }>("GET", `/api/projects/${project.id}/saves`);
+        const system = saves.body.saves.find((s) => s.kind === "system");
+        assert.ok(system);
+        assert.equal(system.engineVersion, "0.0.9");
+        assert.equal(system.sizeBytes, data.length);
+
+        // The page form: the dialog comes back open with the question, and the confirmed post redirects.
+        await t.ctx.store.projects.update(project.id, { engineVersion: "0.0.9" });
+        const page = await user.form(`/projects/${project.id}/engine`, { _csrf: user.csrf, version: hosted });
+        assert.equal(page.statusCode, 409);
+        assert.match(page.body, /data-modal-open/);
+        assert.match(page.body, /name="confirm" value="yes"/);
+        const done = await user.form(`/projects/${project.id}/engine`, { _csrf: user.csrf, version: hosted, confirm: "yes" });
+        assert.equal(done.statusCode, 303);
+        const list = await user.request("GET", "/projects");
+        assert.match(list.body, /Change engine version/);
+        assert.match(list.body, new RegExp(`only engine ${hosted.replace(/\./g, "\\.")}`));
+    });
+
     test("save flow: missing blobs, upload, manual limit, autosave slot, manifest, download", async () => {
         const user = await Client.register(t.app);
         const { body: project } = await user.json<Project>("POST", "/api/projects", { name: "Saves" });

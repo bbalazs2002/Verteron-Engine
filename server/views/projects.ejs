@@ -32,6 +32,7 @@
                 <label>Name <input type="text" name="name" value="<%= p.name %>" maxlength="80" required></label>
                 <button class="btn-ghost small">Rename</button>
               </form>
+              <button type="button" class="btn-ghost small" data-open-dialog="engine-<%= p.id %>">Change engine version</button>
               <form method="post" action="<%= base %>/projects/<%= p.id %>/delete" data-confirm="Delete '<%= p.name %>' with all its saves? This cannot be undone.">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <button class="btn-danger small">Delete project</button>
@@ -41,6 +42,42 @@
         </li>
       <% } %>
     </ul>
+    <% for (const p of projects) {
+         const answer = engineDialog && engineDialog.projectId === p.id ? engineDialog : null;
+         const selected = answer ? answer.version : (engines.find((v) => v !== p.engineVersion) ?? p.engineVersion);
+         const onlyCurrent = engines.length === 1 && engines[0] === p.engineVersion; %>
+      <dialog id="engine-<%= p.id %>" class="modal" aria-labelledby="engine-<%= p.id %>-title"<% if (answer) { %> open data-modal-open<% } %>>
+        <form method="post" action="<%= base %>/projects/<%= p.id %>/engine" class="stack">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <h2 id="engine-<%= p.id %>-title">Engine version</h2>
+          <p class="muted"><strong><%= p.name %></strong> uses engine <span class="mono"><%= p.engineVersion %></span>.</p>
+          <% if (answer) { %>
+            <p class="alert <%= answer.confirm ? 'warn' : 'err' %>" role="alert"><%= answer.message %></p>
+          <% } %>
+          <% if (answer && answer.confirm) { %>
+            <input type="hidden" name="version" value="<%= answer.version %>">
+            <input type="hidden" name="confirm" value="yes">
+          <% } else { %>
+            <label>Version
+              <select name="version"<% if (onlyCurrent) { %> disabled<% } %>>
+                <% for (const v of engines) { %>
+                  <option value="<%= v %>"<% if (v === selected) { %> selected<% } %>><%= v %><%= v === p.engineVersion ? ' (current)' : '' %></option>
+                <% } %>
+              </select>
+            </label>
+            <p class="hint"><% if (onlyCurrent) { %>This server hosts only engine <%= engines[0] %>, and the project already uses it.<% } else { %>Only the engine versions this server hosts are listed. Upgrades within a compatible line are immediate; a breaking upgrade asks first and keeps a system save; an older engine cannot be chosen automatically.<% } %></p>
+          <% } %>
+          <div class="dialog-actions">
+            <button type="submit" class="btn-ghost small" formmethod="dialog" formnovalidate>Cancel</button>
+            <% if (answer && answer.confirm) { %>
+              <button class="btn-beam small">Upgrade to <%= answer.version %></button>
+            <% } else { %>
+              <button class="btn-beam small"<% if (onlyCurrent) { %> disabled<% } %>>Change version</button>
+            <% } %>
+          </div>
+        </form>
+      </dialog>
+    <% } %>
   <% } %>
 </section>
 <%- include('partials/foot') %>

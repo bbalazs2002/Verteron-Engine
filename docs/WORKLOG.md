@@ -52,12 +52,14 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 ### Open items
 
 - [ ] 0.2.n: review the existing features end to end and fix what is found, before new work.
-- [ ] Release the parametrization (next 0.2.n).
+- [ ] Release the parametrization, the engine version dialog on /projects and the movable code editor
+      window (next 0.2.n).
 - [ ] First deployment through the Installer; manual browser check of the export.
 - [ ] Manual browser checks (real browser with a GPU): local folder with a native IDE (File > Open local
       folder, two-way mirroring, `vt build` / CMake); Monaco; dropzone; ZIP export; hidden-tab autosave;
       edit `src/game.cpp` → automatic build → hot reload keeps the state, errors in the Output Log; the
-      `/browser-check` page (never tried in a real browser).
+      `/browser-check` page (never tried in a real browser); the engine version dialog; moving, resizing
+      and full screen of the code editor window.
 - [ ] Editor follow-ups: Profiler and WGSL Preview panels; project shaders (loading, hot reload); dropzone
       target areas drawn by ImGui (today an HTML overlay); upload pause and cancel; row/column insertion on
       surfaces.

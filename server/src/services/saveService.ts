@@ -83,6 +83,29 @@ export class SaveService {
         }
     }
 
+    // Copies the newest autosave or manual save into the project's system slot (before a breaking engine
+    // upgrade). The blobs are already the user's and already counted, so the quota does not change. A
+    // project without saves has nothing to keep.
+    async keepLatestAsSystem(userId: string, projectId: string, label: string): Promise<ProjectSave | null> {
+        const saves = (await this.list(userId, projectId)).filter((s) => s.kind !== "system");
+        const latest = saves.reduce<ProjectSave | null>((best, s) => (!best || s.createdAt > best.createdAt ? s : best), null);
+        if (!latest) return null;
+        const { manifest } = await this.manifest(userId, projectId, latest.id);
+        const hashes = [...new Set(manifest.files.map((f) => f.hash))];
+        return this.store.saves.insert(
+            {
+                projectId,
+                kind: "system",
+                label: label.slice(0, LIMITS.saveLabelLength),
+                manifestHash: latest.manifestHash,
+                engineVersion: latest.engineVersion,
+                sizeBytes: latest.sizeBytes,
+                blobHashes: [latest.manifestHash, ...hashes],
+            },
+            this.manualLimit,
+        );
+    }
+
     // Bytes of `hashes` that the user's saves already reference (they do not count again).
     private async countedBytes(userId: string, hashes: string[], sizes: Map<string, number>): Promise<number> {
         let total = 0;

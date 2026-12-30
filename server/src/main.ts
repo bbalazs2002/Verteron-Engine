@@ -20,6 +20,7 @@ import { BuildService } from "./services/buildService.js";
 import { HttpCompilerClient } from "./services/compilerClient.js";
 import { Maintenance } from "./services/maintenance.js";
 import { ProjectService } from "./services/projectService.js";
+import { EngineVersionService } from "./services/engineVersionService.js";
 import { SaveService } from "./services/saveService.js";
 import { BlobStore } from "./storage/blobStore.js";
 
@@ -69,10 +70,11 @@ export async function createContext(config: Config, log: (m: string) => void): P
     const projects = new ProjectService(store, config.version);
     const blobs = new BlobService(store, files);
     const saves = new SaveService(store, projects, blobs, config.manualSaveLimit);
+    const engines = new EngineVersionService(store, projects, saves, [config.version]); // one hosted engine build
     const compiler = config.compilerUrl ? new HttpCompilerClient(config.compilerUrl, config.compilerSecret) : null;
     const builds = new BuildService(projects, compiler);
     log(compiler ? `game code builds through ${config.compilerUrl}` : "no compiler service (COMPILER_URL): game code builds are unavailable");
-    return { ctx: { config, store, auth, password, sessions, projects, saves, blobs, builds, ready }, files };
+    return { ctx: { config, store, auth, password, sessions, projects, saves, engines, blobs, builds, ready }, files };
 }
 
 async function main(): Promise<void> {

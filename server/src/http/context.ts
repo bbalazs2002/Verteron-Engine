@@ -7,6 +7,7 @@ import type { Config } from "../config.js";
 import type { Store } from "../repositories/store.js";
 import type { BlobService } from "../services/blobService.js";
 import type { BuildService } from "../services/buildService.js";
+import type { EngineVersionService } from "../services/engineVersionService.js";
 import type { ProjectService } from "../services/projectService.js";
 import type { SaveService } from "../services/saveService.js";
 
@@ -18,6 +19,7 @@ export interface AppContext {
     sessions: SessionService;
     projects: ProjectService;
     saves: SaveService;
+    engines: EngineVersionService;
     blobs: BlobService;
     builds: BuildService;
     ready: () => Promise<boolean>; // database reachable (health check)

@@ -95,12 +95,24 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
     // --- Projects ---------------------------------------------------------------------------------------
 
+    // The engine dialog reopens with the server's answer when a change needs confirmation or is refused.
+    interface EngineDialog { projectId: string; version: string; message: string; confirm: boolean }
+    const projectsView = async (request: FastifyRequest, extra: { error?: string; engineDialog?: EngineDialog } = {}) => {
+        const userId = request.auth!.user.id;
+        return page(request, {
+            title: "Projects",
+            projects: await ctx.projects.list(userId),
+            usage: await ctx.store.blobs.usageForUser(userId),
+            quota: request.auth!.user.storageQuotaBytes,
+            engines: ctx.engines.hosted(),
+            error: extra.error ?? null,
+            engineDialog: extra.engineDialog ?? null,
+        });
+    };
+
     app.get("/projects", async (request, reply) => {
         if (!requireUser(request, reply)) return reply;
-        const userId = request.auth!.user.id;
-        const projects = await ctx.projects.list(userId);
-        const usage = await ctx.store.blobs.usageForUser(userId);
-        return reply.view("projects.ejs", page(request, { title: "Projects", projects, usage, quota: request.auth!.user.storageQuotaBytes, error: null }));
+        return reply.view("projects.ejs", await projectsView(request));
     });
 
     app.post("/projects", async (request, reply) => {
@@ -110,14 +122,21 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext): Promise
             return reply.redirect(url(`/editor/${project.id}`), 303);
         } catch (error) {
             if (!(error instanceof HttpError) || error.status >= 500) throw error;
-            const userId = request.auth!.user.id;
-            return reply.status(error.status).view("projects.ejs", page(request, {
-                title: "Projects",
-                projects: await ctx.projects.list(userId),
-                usage: await ctx.store.blobs.usageForUser(userId),
-                quota: request.auth!.user.storageQuotaBytes,
-                error: error.message,
-            }));
+            return reply.status(error.status).view("projects.ejs", await projectsView(request, { error: error.message }));
+        }
+    });
+
+    app.post("/projects/:id/engine", async (request, reply) => {
+        if (!requireUser(request, reply)) return reply;
+        const projectId = (request.params as { id: string }).id;
+        const form = request.body as Form;
+        try {
+            await ctx.engines.change(request.auth!.user.id, projectId, form["version"], form["confirm"] === "yes");
+            return reply.redirect(url("/projects"), 303);
+        } catch (error) {
+            if (!(error instanceof HttpError) || error.status >= 500 || error.code === "not_found") throw error;
+            const engineDialog = { projectId, version: String(form["version"] ?? ""), message: error.message, confirm: error.code === "engine_confirm" };
+            return reply.status(error.status).view("projects.ejs", await projectsView(request, { engineDialog }));
         }
     });
 

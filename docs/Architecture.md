@@ -751,7 +751,9 @@ registry.Register<OutlinerPanel>();
 
 Mindig elérhető, első megnyitáskor töltődik le (`monaco-editor` ESM-ből csak az `editor.api` + C++ és WGSL
 színezés, kb. 3 MB). Nincs kódkiegészítés, nyelvi worker, minitérkép. Munkamappa esetén oda ír. A fájl a
-fájlkezelőben dupla kattintással nyílik; Ctrl+S ment, Esc bezár. Demó módban a Code Editor panel csak
+fájlkezelőben dupla kattintással nyílik; Ctrl+S ment, Esc bezár. Az ablak a címsoránál mozgatható, minden
+szélén és sarkán átméretezhető (a böngészőablakon belül marad), teljes képernyőre tehető (Fullscreen API,
+ennek hiányában a böngészőablakot tölti ki; dupla kattintás a címsoron is); a gombok ikonok. Demó módban a Code Editor panel csak
 olvasható előnézet.
 
 ### 12.4 Mentések és autosave
@@ -767,8 +769,8 @@ flowchart LR
 ```
 
 - Csak a hiányzó blobok töltődnek fel. A rejtett lapon a JS hívja a `_vt_editor_autosave_now`-t.
-- Rendszermentés (`system`, egy hely): főverzió-frissítés előtt; az adatmodell kész, a frissítési folyamat
-  tervben.
+- Rendszermentés (`system`, egy hely): törő motorfrissítés előtt a szerver a legutóbbi mentést ide másolja
+  ([16](#16-verziókezelés-és-kompatibilitás)); a blobok nem duplikálódnak, a kvóta nem változik.
 - Projektexport: a teljes projekt ZIP-ben, a böngészőben előállítva.
 
 ### 12.5 Feltöltő modul
@@ -839,9 +841,10 @@ erDiagram
 | Metódus | Útvonal | Leírás |
 |---|---|---|
 | `GET` | `/`, `/browser-check`, `/login`, `/register`, `/projects`, `/account`, `/editor/{id}` | oldalak |
-| `POST` | `/login`, `/register`, `/logout`, `/account/password`, `/account/sessions/revoke`, `/projects`, `/projects/{id}/rename`, `/projects/{id}/delete` | űrlapok (CSRF-tokennel) |
+| `POST` | `/login`, `/register`, `/logout`, `/account/password`, `/account/sessions/revoke`, `/projects`, `/projects/{id}/rename`, `/projects/{id}/delete`, `/projects/{id}/engine` | űrlapok (CSRF-tokennel) |
 | `GET` | `/api/me`, `/api/limits`, `/api/engine/versions` | felhasználó, korlátok, motorverziók |
 | `GET`, `POST`, `DELETE` | `/api/projects[/{id}]` | projektek (más projektje: 404) |
+| `PUT` | `/api/projects/{id}/engine` | motorverzió-váltás `{version, confirm}` ([16](#16-verziókezelés-és-kompatibilitás)); 409: `engine_confirm`, `engine_downgrade`, `engine_unavailable`, `engine_same` |
 | `GET`, `POST` | `/api/projects/{id}/saves` | mentések listája; manuális mentés (409 `save_limit`, 409 `missing_blobs`) |
 | `PUT` | `/api/projects/{id}/saves/autosave` | autosave |
 | `GET`, `DELETE` | `/api/projects/{id}/saves/{saveId}[/manifest]` | manifeszt, törlés |
@@ -891,8 +894,13 @@ exportkvóta, és több (2) főverzió SDK-ja egy image-ben.
   megkívánja. Hatókör: az SDK forrás-API-ja és modul-ABI-ja (csak bővül), a motor shader-könyvtára, a
   fájlformátumok (verziószámmal, tűrő olvasással).
 - Az SDK-nak saját verziója van; a motor kiadási jegyzete mondja meg, melyik SDK tartozik hozzá.
-- Tervben: a projekt rögzíti a motorverzióját (`projects.engine_version` már tárolja); major frissítés előtt
-  rendszermentés, utána láncolt migráció; két hosztolt főverzió. A régi SDK-k a release-ekben maradnak.
+- A projekt rögzíti a motorverzióját (`projects.engine_version`). A Projects oldal menüjében a „Change engine
+  version” modál a szerveren hosztolt verziók közül választ (ma egy: a telepített build;
+  `EngineVersionService`). Kompatibilis frissítés (azonos major, 1.0 alatt azonos minor) azonnali; törő
+  frissítés megerősítést kér, és előtte a legutóbbi mentést rendszermentésként (`system`) megőrzi; régebbi
+  motorra váltás nem automatikus (hibaüzenet a modálban: új projekt a régi motoron, fájlok átmásolása).
+- Tervben: láncolt fájlformátum-migráció a törő frissítéskor; két hosztolt főverzió. A régi SDK-k a
+  release-ekben maradnak.
 
 ---
 

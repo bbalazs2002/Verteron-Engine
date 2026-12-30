@@ -19,6 +19,7 @@ import type { Store } from "../src/repositories/store.js";
 import { BlobService } from "../src/services/blobService.js";
 import { ProjectService } from "../src/services/projectService.js";
 import { BuildService, type GameCompilerClient } from "../src/services/buildService.js";
+import { EngineVersionService } from "../src/services/engineVersionService.js";
 import { SaveService } from "../src/services/saveService.js";
 import { BlobStore } from "../src/storage/blobStore.js";
 
@@ -55,8 +56,9 @@ export async function createTestApp(overrides: Partial<Config> = {}, store: Stor
     const projects = new ProjectService(store, config.version);
     const blobs = new BlobService(store, files);
     const saves = new SaveService(store, projects, blobs, config.manualSaveLimit);
+    const engines = new EngineVersionService(store, projects, saves, [config.version]);
     const builds = new BuildService(projects, compiler);
-    const ctx: AppContext = { config, store, auth, password, sessions, projects, saves, blobs, builds, ready: async () => true };
+    const ctx: AppContext = { config, store, auth, password, sessions, projects, saves, engines, blobs, builds, ready: async () => true };
     const app = await buildApp(ctx);
     return {
         app,

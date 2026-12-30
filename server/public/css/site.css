@@ -162,6 +162,18 @@ input[aria-invalid=true] { border-color: var(--verteron-err); }
 .menu-body { position: absolute; right: 0; top: 100%; z-index: 5; width: 280px; display: flex; flex-direction: column; gap: 14px;
   padding: 14px; border: 1px solid var(--verteron-border); border-radius: 6px; background: var(--verteron-elevated);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); }
+.modal { width: min(460px, calc(100vw - 2rem)); padding: 20px; border: 1px solid var(--verteron-border);
+  border-top: 2px solid var(--verteron-beam); border-radius: 8px; background: var(--verteron-surface); color: var(--verteron-text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); }
+.modal::backdrop { background: rgba(5, 7, 10, 0.7); }
+.modal h2 { margin: 0; }
+.modal p { margin: 0; }
+.modal .mono { font-family: var(--font-mono); font-size: 13px; }
+.modal select { padding: 0.5rem 0.6rem; border-radius: 4px; border: 1px solid var(--verteron-border); background: var(--verteron-bg);
+  color: var(--verteron-text); font: 14px var(--font-mono); }
+.modal select:focus { border-color: var(--verteron-beam); outline: none; box-shadow: 0 0 0 2px var(--verteron-beam-soft); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.btn-beam:disabled { opacity: 0.5; cursor: default; }
 .empty { padding: 2rem; border: 1px dashed var(--verteron-border); border-radius: 6px; color: var(--verteron-text-muted); text-align: center; }
 .usage { display: inline-flex; align-items: center; gap: 8px; color: var(--verteron-text-muted); font: 12px var(--font-mono); }
 .usage progress { width: 120px; height: 6px; border: 0; border-radius: 3px; background: var(--verteron-elevated); overflow: hidden; appearance: none; }
