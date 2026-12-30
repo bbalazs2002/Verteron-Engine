@@ -27,7 +27,7 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 - SOLID + design patterns; replaceable modules behind stable interfaces.
 - No memory leaks, ever: every allocation has an owner that frees it. WASM memory cannot shrink, so also
   avoid fragmentation (pools, arenas, dense rows).
-- GPU-first: only control runs on the CPU (exception: Jolt rigid bodies, later).
+- GPU-first: only control runs on the CPU (exception: Jolt rigid bodies).
 - Lazy redraw in the editor only; games render every frame.
 - Mermaid diagrams only. Verteron Display only for titles and the wordmark, never running text.
 - Resources: the server froze once from memory exhaustion. Batch changes into few build and verify cycles;
@@ -47,7 +47,7 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M5 — game code (SDK, compiler, hot reload) | done; manual browser check open |
 | M6 — export and deployment | released in v0.1.0; first deployment open |
 | M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done |
-| M8 — game features | in progress: Jolt physics (rigid bodies, colliders, Play mode, Create > Physics) done natively; next: SDK access (ABI 5), then keyframe animation, game UI basics, simple GPU particles; then 1.0.0 |
+| M8 — game features | in progress: Jolt physics done (rigid bodies, colliders, Play mode, Create > Physics, collider outlines; module ABI 5, SDK 0.4.0 unreleased); next: keyframe animation, game UI basics, simple GPU particles; then 1.0.0 |
 | M9 | not started (Architecture 20) |
 | M10 — object representations and editing | not started, discuss first: CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
@@ -135,8 +135,16 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   optional parameter domain; knots from the control polygon; resampling by arc length; Details controls;
   file fields `exponent`, `intervals`, `domain`.
 
+
+**M8 — game features (Architecture 6.4, 20).**
+- Physics: Jolt v5.7.0 in `vt_physics` (`PhysicsScene` behind `IPhysicsWorld`); `RigidBody` and `Collider`
+  in `vt_core`; ECS sync, fixed 60 Hz steps, write-back under parents, raycast, contacts, forces; editor Play
+  mode, *Create > Physics*, collider outlines; module ABI 5 / SDK 0.4.0 physics calls.
+
 ## Findings worth remembering
 
+- Jolt is built without RTTI: code that includes its headers needs `-fno-sanitize=vptr` under UBSan, or the
+  link misses `typeinfo for JPH::...`. Jolt needs a 1 MB stack on the web (`-sSTACK_SIZE=1MB`).
 - WGSL host-shared structs: no `vec3` padding fields (a `vec3u` aligned to 16 bytes shifted every material
   read); use scalars.
 - On the web a released WebGPU handle's id is reused by the next object: caches hold the object, never
