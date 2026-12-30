@@ -67,6 +67,8 @@ public:
     const GameCode& Game() const { return *m_game; }
     // The curves game code may query (module ABI 4).
     void SetGeometry(const GeometryLibrary* geometry) { m_game->Host().SetGeometry(geometry); }
+    // The running simulation (null outside Play) for the module's physics calls.
+    void SetPhysics(IPhysicsWorld* physics) { m_game->Host().SetPhysics(physics); }
     // Short state for the status bar ("Game code: 2 systems", "Game code stopped: ...").
     const std::string& StatusText() const { return m_statusText; }
 

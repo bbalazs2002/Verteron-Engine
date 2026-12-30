@@ -12,11 +12,12 @@
 // memory, so component data is read and written in place through the pointers the host returns.
 //
 // Version history: 1 = log only (M1 prototype); 2 = components, systems, queries, entities, input (M5);
-// 3 = parallel queries (the module runs on the engine's worker threads too); 4 = curve queries.
+// 3 = parallel queries (the module runs on the engine's worker threads too); 4 = curve queries;
+// 5 = physics (raycasts, forces, velocities, contacts, gravity).
 
 #include <stdint.h>
 
-#define VT_MODULE_ABI_VERSION 4u
+#define VT_MODULE_ABI_VERSION 5u
 
 #ifdef __cplusplus
 #define VT_MODULE_EXPORT extern "C" __attribute__((used, visibility("default")))
@@ -98,6 +99,32 @@ typedef struct VtChunk {
 // Called for one chunk of a parallel query (possibly on several threads at once).
 typedef void (*VtChunkFn)(void* user, const VtChunk* chunk);
 
+// ABI 5: the closest hit of a raycast.
+typedef struct VtRayHit {
+    VtEntity entity;
+    float point[3];
+    float normal[3];
+    float distance;
+} VtRayHit;
+
+// ABI 5: two bodies started (kind 0) or stopped (kind 1) touching; point and normal (from a to b) for kind 0.
+typedef struct VtContact {
+    uint32_t kind;
+    VtEntity a;
+    VtEntity b;
+    float point[3];
+    float normal[3];
+} VtContact;
+
+// ABI 5: what bodyApply does with its vector.
+enum {
+    VT_BODY_FORCE = 0,           // during the next physics step
+    VT_BODY_TORQUE = 1,          // during the next physics step
+    VT_BODY_IMPULSE = 2,         // at once
+    VT_BODY_LINEAR_VELOCITY = 3, // sets it
+    VT_BODY_ANGULAR_VELOCITY = 4 // sets it (radians per second about each axis)
+};
+
 typedef struct VtModuleHost {
     uint32_t abiVersion;
     void* context; // passed back to every host function
@@ -154,6 +181,22 @@ typedef struct VtModuleHost {
     // The curve point closest to point (3 floats): writes it (3 floats) and its arc-length distance. Returns 0 if
     // the curve does not exist.
     int32_t (*curveClosest)(void* context, uint32_t curve, const float* point, float* outPoint, float* outDistance);
+
+    // ---- ABI 5 ----
+    // Physics (docs/Architecture.md 6.4), on the game's rigid bodies (entities with vt::Collider). Not allowed
+    // inside parallel calls. Without a running simulation every call answers "nothing".
+    // The closest non-trigger body along the ray (origin, direction: 3 floats). Returns 1 and fills out on a hit.
+    int32_t (*physicsRaycast)(void* context, const float* origin, const float* direction, float maxDistance,
+                              VtRayHit* out);
+    // Applies value (3 floats) as `what` (VT_BODY_*) to the entity's dynamic body. Returns 0 if it has none.
+    int32_t (*bodyApply)(void* context, const VtEntity* entity, uint32_t what, const float* value);
+    // The body's velocities (3 floats each; either may be null). Returns 0 if the entity has no body.
+    int32_t (*bodyVelocity)(void* context, const VtEntity* entity, float* outLinear, float* outAngular);
+    // Contacts of the last physics update: copies up to capacity of them, starting at `first`, and returns how
+    // many there are in all.
+    uint32_t (*physicsContacts)(void* context, uint32_t first, VtContact* out, uint32_t capacity);
+    // Gravity (3 floats): sets it if value is not null, then writes the current one to out if not null.
+    void (*physicsGravity)(void* context, const float* value, float* out);
 } VtModuleHost;
 
 #ifdef __cplusplus

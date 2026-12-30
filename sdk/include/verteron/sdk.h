@@ -34,7 +34,7 @@
 #include "verteron/abi.h"
 
 #define VT_SDK_VERSION_MAJOR 0
-#define VT_SDK_VERSION_MINOR 3
+#define VT_SDK_VERSION_MINOR 4
 #define VT_SDK_VERSION_PATCH 0
 
 namespace vt {
@@ -218,6 +218,34 @@ struct PathFollower {
     bool orient = true; // -Z along the curve
 };
 static_assert(sizeof(PathFollower) == 16 && alignof(PathFollower) == 4, "vt::PathFollower must match the engine's layout");
+
+// Physics (docs/Architecture.md 6.4). An entity with a Collider takes part in the simulation; without a
+// RigidBody it is static. Same layouts as the engine's components.
+enum class BodyMotion : uint32_t { Static = 0, Kinematic = 1, Dynamic = 2 };
+struct RigidBody {
+    uint32_t motion = 2;        // BodyMotion: dynamic bodies move by forces and contacts, kinematic ones with
+                                // their node (they push dynamic bodies), static ones never
+    float mass = 1.0f;          // kg
+    float friction = 0.5f;
+    float restitution = 0.0f;   // bounciness (0..1)
+    float linearDamping = 0.05f;
+    float angularDamping = 0.05f;
+    float gravityScale = 1.0f;
+    bool continuous = false;    // continuous collision detection for fast bodies
+    bool allowSleeping = true;
+};
+static_assert(sizeof(RigidBody) == 32 && alignof(RigidBody) == 4, "vt::RigidBody must match the engine's layout");
+enum class ColliderShape : uint32_t { Box = 0, Sphere = 1, Capsule = 2 };
+// The shape in the node's space (the node's world scale stretches it). A trigger reports contacts only.
+struct Collider {
+    uint32_t shape = 0;         // ColliderShape
+    vec3 size{1.0f, 1.0f, 1.0f}; // box: edge lengths
+    float radius = 0.5f;        // sphere and capsule
+    float height = 1.0f;        // capsule: the straight part, along the node's Y axis
+    vec3 offset;
+    bool trigger = false;
+};
+static_assert(sizeof(Collider) == 40 && alignof(Collider) == 4, "vt::Collider must match the engine's layout");
 
 // ------------------------------------------------------------------------------------------------
 // Reflection (component descriptions for the engine)
@@ -454,6 +482,107 @@ inline CurveHit CurveClosest(uint32_t curve, vec3 point) {
     hit.found = detail::Host().curveClosest(detail::Host().context, curve, in, out, &hit.distance) != 0;
     hit.point = {out[0], out[1], out[2]};
     return hit;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Physics (ABI 5): the game's rigid bodies. Call them from systems (not inside ParallelEach). The engine
+// steps the simulation after the game's systems, so forces act and contacts appear by the next frame.
+// ------------------------------------------------------------------------------------------------
+
+struct RayHit {
+    Entity entity;
+    vec3 point;
+    vec3 normal{0.0f, 1.0f, 0.0f};
+    float distance = 0.0f;
+    bool hit = false;
+};
+// The closest non-trigger body along the ray (direction need not be unit length).
+inline RayHit Raycast(vec3 origin, vec3 direction, float maxDistance) {
+    const float o[3] = {origin.x, origin.y, origin.z};
+    const float d[3] = {direction.x, direction.y, direction.z};
+    VtRayHit out{};
+    RayHit result;
+    result.hit = detail::Host().physicsRaycast(detail::Host().context, o, d, maxDistance, &out) != 0;
+    if (result.hit) {
+        result.entity = Entity{out.entity.index, out.entity.generation};
+        result.point = {out.point[0], out.point[1], out.point[2]};
+        result.normal = {out.normal[0], out.normal[1], out.normal[2]};
+        result.distance = out.distance;
+    }
+    return result;
+}
+
+namespace detail {
+inline bool BodyApply(Entity e, uint32_t what, vec3 v) {
+    const VtEntity entity{e.index, e.generation};
+    const float value[3] = {v.x, v.y, v.z};
+    return Host().bodyApply(Host().context, &entity, what, value) != 0;
+}
+} // namespace detail
+
+// Dynamic bodies only; false if the entity has none. Forces and torques act during the next physics step.
+inline bool AddForce(Entity e, vec3 force) { return detail::BodyApply(e, VT_BODY_FORCE, force); }
+inline bool AddTorque(Entity e, vec3 torque) { return detail::BodyApply(e, VT_BODY_TORQUE, torque); }
+inline bool AddImpulse(Entity e, vec3 impulse) { return detail::BodyApply(e, VT_BODY_IMPULSE, impulse); }
+inline bool SetVelocity(Entity e, vec3 velocity) { return detail::BodyApply(e, VT_BODY_LINEAR_VELOCITY, velocity); }
+inline bool SetAngularVelocity(Entity e, vec3 velocity) { return detail::BodyApply(e, VT_BODY_ANGULAR_VELOCITY, velocity); }
+// Any body; zero for entities without one.
+inline vec3 Velocity(Entity e) {
+    const VtEntity entity{e.index, e.generation};
+    float v[3] = {0.0f, 0.0f, 0.0f};
+    detail::Host().bodyVelocity(detail::Host().context, &entity, v, nullptr);
+    return {v[0], v[1], v[2]};
+}
+inline vec3 AngularVelocity(Entity e) {
+    const VtEntity entity{e.index, e.generation};
+    float v[3] = {0.0f, 0.0f, 0.0f};
+    detail::Host().bodyVelocity(detail::Host().context, &entity, nullptr, v);
+    return {v[0], v[1], v[2]};
+}
+
+inline vec3 Gravity() {
+    float g[3] = {0.0f, 0.0f, 0.0f};
+    detail::Host().physicsGravity(detail::Host().context, nullptr, g);
+    return {g[0], g[1], g[2]};
+}
+inline void SetGravity(vec3 gravity) {
+    const float g[3] = {gravity.x, gravity.y, gravity.z};
+    detail::Host().physicsGravity(detail::Host().context, g, nullptr);
+}
+
+struct Contact {
+    bool begin = true; // false: the two stopped touching
+    Entity a;
+    Entity b;
+    vec3 point;  // begin only
+    vec3 normal; // begin only, from a to b
+    // The other entity if `e` is one of the two, else a null entity.
+    Entity Other(Entity e) const { return a == e ? b : (b == e ? a : Entity{}); }
+};
+// Calls fn(const Contact&) for every contact that began or ended during the last physics update.
+template <typename Fn>
+void ForEachContact(Fn&& fn) {
+    constexpr uint32_t kBatch = 32;
+    VtContact batch[kBatch];
+    uint32_t first = 0;
+    for (;;) {
+        const uint32_t total = detail::Host().physicsContacts(detail::Host().context, first, batch, kBatch);
+        const uint32_t count = total > first ? (total - first < kBatch ? total - first : kBatch) : 0;
+        for (uint32_t i = 0; i < count; ++i) {
+            const VtContact& c = batch[i];
+            Contact contact;
+            contact.begin = c.kind == 0;
+            contact.a = Entity{c.a.index, c.a.generation};
+            contact.b = Entity{c.b.index, c.b.generation};
+            contact.point = {c.point[0], c.point[1], c.point[2]};
+            contact.normal = {c.normal[0], c.normal[1], c.normal[2]};
+            fn(contact);
+        }
+        first += count;
+        if (count == 0 || first >= total) {
+            return;
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -752,6 +881,8 @@ VT_SDK_ENGINE_COMPONENT(vt::Camera, "vt::Camera");
 VT_SDK_ENGINE_COMPONENT(vt::CurveRenderer, "vt::CurveRenderer");
 VT_SDK_ENGINE_COMPONENT(vt::CurveSweep, "vt::CurveSweep");
 VT_SDK_ENGINE_COMPONENT(vt::PathFollower, "vt::PathFollower");
+VT_SDK_ENGINE_COMPONENT(vt::RigidBody, "vt::RigidBody");
+VT_SDK_ENGINE_COMPONENT(vt::Collider, "vt::Collider");
 
 // Declares a game component and its fields (inspector, saving, hot reload). Use at global namespace scope.
 #define VT_COMPONENT(Type, VersionNumber, ...)                                                                         \

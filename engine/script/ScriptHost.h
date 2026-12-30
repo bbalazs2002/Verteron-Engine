@@ -9,7 +9,7 @@
 //
 // Parallel queries (ABI 3) spread a query's chunks over the job system's workers; the module is instantiated
 // on every worker (ModuleLoader with the same JobSystem). Inside a parallel call only log, keyDown and the curve
-// queries are allowed; any other host function ends the call with an error.
+// queries are allowed (not the physics calls); any other host function ends the call with an error.
 
 #include <atomic>
 #include <bitset>
@@ -24,6 +24,7 @@
 #include "geometry/curves/GeometryLibrary.h"
 #include "module/ModuleAbi.h"
 #include "module/ModuleLoader.h"
+#include "physics/IPhysicsWorld.h"
 
 namespace vt {
 
@@ -64,6 +65,8 @@ public:
 
     // The curves the module may query (ABI 4); null: every curve query answers "no such curve".
     void SetGeometry(const GeometryLibrary* geometry) { m_geometry = geometry; }
+    // The running simulation (ABI 5); null while the game is not running: physics calls answer "nothing".
+    void SetPhysics(IPhysicsWorld* physics) { m_physics = physics; }
 
     // Keyboard state for the module (browser keyCode values).
     void SetKeyDown(u32 key, bool down);
@@ -108,6 +111,11 @@ private:
     static f32 CurveLength(void* context, u32 curve);
     static i32 CurveSample(void* context, u32 curve, f32 distance, f32* outPoint, f32* outTangent);
     static i32 CurveClosest(void* context, u32 curve, const f32* point, f32* outPoint, f32* outDistance);
+    static i32 PhysicsRaycast(void* context, const f32* origin, const f32* direction, f32 maxDistance, VtRayHit* out);
+    static i32 BodyApply(void* context, const VtEntity* entity, u32 what, const f32* value);
+    static i32 BodyVelocity(void* context, const VtEntity* entity, f32* outLinear, f32* outAngular);
+    static u32 PhysicsContacts(void* context, u32 first, VtContact* out, u32 capacity);
+    static void PhysicsGravity(void* context, const f32* value, f32* out);
 
     bool ValidComponent(u32 component) const;
     // The chunks of every entity with all `count` components; columns in `writeMask` are marked changed.
@@ -126,6 +134,7 @@ private:
     World& m_world;
     JobSystem* m_jobs;
     const GeometryLibrary* m_geometry = nullptr;
+    IPhysicsWorld* m_physics = nullptr;
     VtModuleHost m_host{};
     VtFrame m_frame{}; // in engine memory (shared with the module), passed to systems
     std::vector<ComponentId> m_components;

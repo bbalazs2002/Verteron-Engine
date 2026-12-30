@@ -50,6 +50,11 @@ ScriptHost::ScriptHost(World& world, JobSystem* jobs) : m_world(world), m_jobs(j
     m_host.curveLength = &CurveLength;
     m_host.curveSample = &CurveSample;
     m_host.curveClosest = &CurveClosest;
+    m_host.physicsRaycast = &PhysicsRaycast;
+    m_host.bodyApply = &BodyApply;
+    m_host.bodyVelocity = &BodyVelocity;
+    m_host.physicsContacts = &PhysicsContacts;
+    m_host.physicsGravity = &PhysicsGravity;
 }
 
 ScriptHost::~ScriptHost() {
@@ -496,6 +501,108 @@ void ScriptHost::ClearRegistrations() {
         }
     }
     m_components.clear();
+}
+
+// ---- ABI 5: physics (main thread only: the simulation is not thread-safe for writes) ----
+
+namespace {
+glm::vec3 ReadVec3(const f32* v) { return {v[0], v[1], v[2]}; }
+void WriteVec3(f32* out, const glm::vec3& v) {
+    out[0] = v.x;
+    out[1] = v.y;
+    out[2] = v.z;
+}
+} // namespace
+
+i32 ScriptHost::PhysicsRaycast(void* context, const f32* origin, const f32* direction, f32 maxDistance, VtRayHit* out) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("physicsRaycast is not allowed inside a parallel query");
+    if (self.m_physics == nullptr || origin == nullptr || direction == nullptr || out == nullptr) {
+        return 0;
+    }
+    const std::optional<RayHit> hit = self.m_physics->Raycast(ReadVec3(origin), ReadVec3(direction), maxDistance);
+    if (!hit) {
+        return 0;
+    }
+    out->entity = {hit->entity.index, hit->entity.generation};
+    WriteVec3(out->point, hit->point);
+    WriteVec3(out->normal, hit->normal);
+    out->distance = hit->distance;
+    return 1;
+}
+
+i32 ScriptHost::BodyApply(void* context, const VtEntity* entity, u32 what, const f32* value) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("bodyApply is not allowed inside a parallel query");
+    if (self.m_physics == nullptr || entity == nullptr || value == nullptr) {
+        return 0;
+    }
+    const Entity e{entity->index, entity->generation};
+    const glm::vec3 v = ReadVec3(value);
+    switch (what) {
+    case VT_BODY_FORCE: return self.m_physics->AddForce(e, v) ? 1 : 0;
+    case VT_BODY_TORQUE: return self.m_physics->AddTorque(e, v) ? 1 : 0;
+    case VT_BODY_IMPULSE: return self.m_physics->AddImpulse(e, v) ? 1 : 0;
+    case VT_BODY_LINEAR_VELOCITY: return self.m_physics->SetLinearVelocity(e, v) ? 1 : 0;
+    case VT_BODY_ANGULAR_VELOCITY: return self.m_physics->SetAngularVelocity(e, v) ? 1 : 0;
+    default: return 0;
+    }
+}
+
+i32 ScriptHost::BodyVelocity(void* context, const VtEntity* entity, f32* outLinear, f32* outAngular) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("bodyVelocity is not allowed inside a parallel query");
+    if (self.m_physics == nullptr || entity == nullptr) {
+        return 0;
+    }
+    const Entity e{entity->index, entity->generation};
+    const std::optional<glm::vec3> linear = self.m_physics->LinearVelocity(e);
+    if (!linear) {
+        return 0;
+    }
+    if (outLinear != nullptr) {
+        WriteVec3(outLinear, *linear);
+    }
+    if (outAngular != nullptr) {
+        WriteVec3(outAngular, self.m_physics->AngularVelocity(e).value_or(glm::vec3(0.0f)));
+    }
+    return 1;
+}
+
+u32 ScriptHost::PhysicsContacts(void* context, u32 first, VtContact* out, u32 capacity) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("physicsContacts is not allowed inside a parallel query");
+    if (self.m_physics == nullptr) {
+        return 0;
+    }
+    const std::span<const ContactEvent> contacts = self.m_physics->Contacts();
+    for (u32 i = 0; out != nullptr && i < capacity && first + i < contacts.size(); ++i) {
+        const ContactEvent& c = contacts[first + i];
+        VtContact& o = out[i];
+        o.kind = static_cast<u32>(c.kind);
+        o.a = {c.a.index, c.a.generation};
+        o.b = {c.b.index, c.b.generation};
+        WriteVec3(o.point, c.point);
+        WriteVec3(o.normal, c.normal);
+    }
+    return static_cast<u32>(contacts.size());
+}
+
+void ScriptHost::PhysicsGravity(void* context, const f32* value, f32* out) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("physicsGravity is not allowed inside a parallel query");
+    if (self.m_physics == nullptr) {
+        if (out != nullptr) {
+            WriteVec3(out, glm::vec3(0.0f));
+        }
+        return;
+    }
+    if (value != nullptr) {
+        self.m_physics->SetGravity(ReadVec3(value));
+    }
+    if (out != nullptr) {
+        WriteVec3(out, self.m_physics->Gravity());
+    }
 }
 
 } // namespace vt

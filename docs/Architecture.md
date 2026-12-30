@@ -362,6 +362,10 @@ tesszelációs eljárások fölött.
   (szülő alatt is). A test a világskálát létrehozáskor veszi át.
 - Lekérdezések: `Raycast` (a triggereket átlépi; szinkron, a CPU-s Joltnál nincs szükség aszinkronra),
   kontaktesemények (kezdet, vég) az utolsó frissítésből, erő, forgatónyomaték, impulzus, sebesség, gravitáció.
+- Játékkód (module ABI 5, SDK 0.4.0): `vt::RigidBody`, `vt::Collider`, `vt::Raycast`, `vt::AddForce`,
+  `vt::AddTorque`, `vt::AddImpulse`, `vt::SetVelocity`, `vt::SetAngularVelocity`, `vt::Velocity`,
+  `vt::AngularVelocity`, `vt::Gravity` / `vt::SetGravity`, `vt::ForEachContact`. A szimuláció a játékkód
+  rendszerei után lép, és már a `Start` fázis előtt létezik; `ParallelEach`-ből nem hívható.
 - A Jolt egyszálú job systemje a hívó szálon fut; a többszálú illesztés a motor job systeméhez később.
 - Szerkesztő: *Create > Physics* (Ground, Box, Ball), az ütközőformák körvonala a viewportban.
 - Kiegészítő GPU-modulok `IGpuSimulation` mögött (M9): részecskék, ruha, puha testek, tömeges szimulációk

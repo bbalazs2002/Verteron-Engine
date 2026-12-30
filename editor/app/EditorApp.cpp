@@ -116,10 +116,9 @@ bool EditorApp::CreateEditor() {
     m_context->AddSystem([this](World& world, f32 delta) { UpdatePathFollowers(world, m_geometry, delta); });
     // Physics last: it sees what the game code and the systems above moved this frame.
     m_context->AddSystem([this](World& world, f32 delta) {
-        if (!m_physics) {
-            m_physics = std::make_unique<PhysicsScene>();
+        if (m_physics) {
+            m_physics->Update(world, delta);
         }
-        m_physics->Update(world, delta);
     });
     m_sweeps = std::make_unique<SweepSync>(m_renderer->Geometry());
     const std::optional<BridgeInfo> bridge = WebProjectHost::Query();
@@ -571,9 +570,17 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     }
 
     // Gameplay (Play mode), then the scene upload.
+    // The simulation exists while the game runs; it is made before the game code's Start systems, so they
+    // can already query it.
+    if (m_context->Mode() != EditorMode::Edit && !m_physics) {
+        m_physics = std::make_unique<PhysicsScene>();
+        m_physics->Sync(*m_world);
+        m_gameCode->SetPhysics(m_physics.get());
+    }
     m_gameCode->Tick(frame.deltaSeconds);
     m_context->Tick(frame.deltaSeconds);
-    if (m_context->Mode() == EditorMode::Edit) {
+    if (m_context->Mode() == EditorMode::Edit && m_physics) {
+        m_gameCode->SetPhysics(nullptr);
         m_physics.reset(); // Stop: the next Play starts from the restored scene
     }
     m_sweeps->Update(*m_world, m_geometry); // sweep meshes follow their curves and settings

@@ -6,6 +6,8 @@
 
 #include "scene/SceneComponents.h"
 #include "geometry/curves/GeometryLibrary.h"
+#include "physics/PhysicsComponents.h"
+#include "physics/PhysicsScene.h"
 #include "script/ScriptHost.h"
 
 namespace vt {
@@ -135,6 +137,65 @@ TEST_F(ScriptHostTest, CurveQueriesAnswerFromTheLibrary) {
     EXPECT_NEAR(distance, 4.0f, 1e-4f);
     EXPECT_EQ(api.curveClosest(api.context, id + 1, probe, point, &distance), 0);
     host.SetGeometry(nullptr);
+}
+
+TEST_F(ScriptHostTest, PhysicsCallsReachTheSimulation) {
+    RegisterSceneComponents(registry);
+    // Without a simulation every call answers "nothing".
+    const VtEntity none{0, 0};
+    const float down[3] = {0.0f, -1.0f, 0.0f};
+    const float top[3] = {0.0f, 10.0f, 0.0f};
+    VtRayHit hit{};
+    EXPECT_EQ(api.physicsRaycast(api.context, top, down, 100.0f, &hit), 0);
+    EXPECT_EQ(api.bodyApply(api.context, &none, VT_BODY_IMPULSE, down), 0);
+    EXPECT_EQ(api.physicsContacts(api.context, 0, nullptr, 0), 0u);
+
+    const Entity ground = world.Create();
+    world.Add(ground, LocalTransform{glm::vec3(0, -0.5f, 0), glm::quat(1, 0, 0, 0), glm::vec3(1.0f)});
+    Collider slab;
+    slab.size = glm::vec3(20.0f, 1.0f, 20.0f);
+    world.Add(ground, slab);
+    const Entity ball = world.Create();
+    world.Add(ball, LocalTransform{glm::vec3(0, 3, 0), glm::quat(1, 0, 0, 0), glm::vec3(1.0f)});
+    Collider sphere;
+    sphere.shape = static_cast<u32>(ColliderShape::Sphere);
+    world.Add(ball, sphere);
+    world.Add(ball, RigidBody{});
+    PhysicsScene physics;
+    physics.Sync(world);
+    host.SetPhysics(&physics);
+
+    ASSERT_EQ(api.physicsRaycast(api.context, top, down, 100.0f, &hit), 1);
+    EXPECT_EQ(hit.entity.index, ball.index);
+    EXPECT_NEAR(hit.point[1], 3.5f, 1e-3f);
+
+    const VtEntity b{ball.index, ball.generation};
+    const float impulse[3] = {3.0f, 0.0f, 0.0f};
+    EXPECT_EQ(api.bodyApply(api.context, &b, VT_BODY_IMPULSE, impulse), 1);
+    float linear[3] = {};
+    EXPECT_EQ(api.bodyVelocity(api.context, &b, linear, nullptr), 1);
+    EXPECT_NEAR(linear[0], 3.0f, 1e-3f);
+    const VtEntity g{ground.index, ground.generation};
+    EXPECT_EQ(api.bodyApply(api.context, &g, VT_BODY_IMPULSE, impulse), 0); // static
+
+    const float zero[3] = {0.0f, 0.0f, 0.0f};
+    EXPECT_EQ(api.bodyApply(api.context, &b, VT_BODY_LINEAR_VELOCITY, zero), 1);
+    u32 contacts = 0;
+    for (int i = 0; i < 180 && contacts == 0; ++i) {
+        physics.Update(world, 1.0f / 60.0f);
+        contacts = api.physicsContacts(api.context, 0, nullptr, 0);
+    }
+    ASSERT_GT(contacts, 0u);
+    VtContact contact{};
+    EXPECT_EQ(api.physicsContacts(api.context, 0, &contact, 1), contacts);
+    EXPECT_EQ(contact.kind, 0u);
+    EXPECT_EQ(api.physicsContacts(api.context, contacts, &contact, 1), contacts); // past the end: nothing copied
+
+    float gravity[3] = {};
+    const float moon[3] = {0.0f, -1.62f, 0.0f};
+    api.physicsGravity(api.context, moon, gravity);
+    EXPECT_FLOAT_EQ(gravity[1], -1.62f);
+    host.SetPhysics(nullptr);
 }
 
 } // namespace

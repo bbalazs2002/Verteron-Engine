@@ -71,11 +71,16 @@ index is the game's view); curves (SDK 0.3.0, module ABI 4): the components `vt:
 `vt::CurveSweep` and `vt::PathFollower`, and the queries `vt::FindCurve(name)`, `vt::CurveLength`,
 `vt::CurvePoint(curve, distance)`, `vt::CurveTangent` and `vt::CurveClosest(curve, point)` (evaluated by the
 engine in double precision; curves are `.vtcurve` files under `assets/`, made in the editor). The starter
-project's `Rider` follows `assets/curves/Path.vtcurve` with them. Library parts
+project's `Rider` follows `assets/curves/Path.vtcurve` with them. Physics (SDK 0.4.0, module ABI 5): the
+components `vt::RigidBody` and `vt::Collider` (box, sphere, capsule, trigger) and `vt::Raycast`,
+`vt::AddForce`, `vt::AddTorque`, `vt::AddImpulse`, `vt::SetVelocity`, `vt::SetAngularVelocity`,
+`vt::Velocity`, `vt::AngularVelocity`, `vt::Gravity` / `vt::SetGravity` and `vt::ForEachContact(fn)` (the
+contacts that began or ended during the last physics update); the engine steps the simulation after the
+game's systems. Library parts
 that need compiled code (`std::string`, `std::to_string`, `std::unordered_map`, iostreams, threads, files)
 are not available; the build names the function and suggests a replacement. `ctx.ParallelEach<A, B>(fn)`
 spreads a query over the engine's worker threads: `fn` may only change the components it is given and may
-log, read keys and query curves; anything else stops the system with an error. See the engine's architecture
+log, read keys and query curves (not physics); anything else stops the system with an error. See the engine's architecture
 document, chapter 11, for the details.
 
 ## Commands

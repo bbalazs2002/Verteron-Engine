@@ -314,6 +314,13 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
     if (m_manifest) {
         delta = m_lastTime < 0.0 ? 0.0f : std::clamp(static_cast<f32>(frame.timeSeconds - m_lastTime), 0.0f, kMaxGameDelta);
     }
+    if ((m_frameIndex > 0 || m_manifest) && !m_physics) {
+        m_physics = std::make_unique<PhysicsScene>(); // before the game code's Start systems
+        m_physics->Sync(*m_world);
+    }
+    if (m_game) {
+        m_game->Host().SetPhysics(m_physics.get());
+    }
     if (m_frameIndex > 0 || m_manifest) {
         UpdateSpin(*m_world, delta);
         UpdatePathFollowers(*m_world, m_geometry, delta);
@@ -324,10 +331,7 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
             VT_LOG_ERROR("game: {}", error); // the game's systems stop; the scene keeps rendering
         }
     }
-    if (m_frameIndex > 0 || m_manifest) {
-        if (!m_physics) {
-            m_physics = std::make_unique<PhysicsScene>();
-        }
+    if (m_physics) {
         m_physics->Update(*m_world, delta); // after the game code: it sees this frame's moves and forces
     }
     RenderFrame(frame, delta);
