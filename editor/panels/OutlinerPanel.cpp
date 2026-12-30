@@ -209,9 +209,8 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
             ImDrawList* draw = ImGui::GetWindowDrawList();
             draw->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), Palette::Rgb(0xf59e0b, 140), 4.0f);
         }
-        // Selecting works in every mode (in Play and Pause the Details panel shows the running state; Stop restores
-        // the selection made before Play).
-        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen()) {
+        // No selection while the scene plays (Play and Pause), as in the viewport.
+        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen() && context.Mode() == EditorMode::Edit) {
             const ImGuiIO& io = ImGui::GetIO();
             if (io.KeyCtrl || io.KeySuper) {
                 context.GetSelection().Toggle(entity);

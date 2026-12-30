@@ -1079,7 +1079,7 @@ TEST_F(EditorFixture, FileManagerDrawsAndNavigatesHeadlessly) {
     EXPECT_EQ(view.Folder(), "");
 }
 
-TEST_F(EditorFixture, PlayModeSelectsExceptThroughTheGameCamera) {
+TEST_F(EditorFixture, NoSelectionInPlayOrPause) {
     HeadlessUi ui(context);
     ui.Frame(4);
     const ImGuiWindow* window = ImGui::FindWindowByName("Viewport###viewport");
@@ -1091,21 +1091,23 @@ TEST_F(EditorFixture, PlayModeSelectsExceptThroughTheGameCamera) {
         ui.Button(0, true);
         ui.Button(0, false);
     };
+    context.GetSelection().Set(Find("Sun"));
     context.Play();
-    ActiveCamera game;
-    game.entity = Find("Sun");
-    context.SetGameCamera(game); // the viewport shows the game camera: clicks belong to the game
-    ASSERT_TRUE(context.GameViewActive());
+    EXPECT_TRUE(context.GetSelection().Empty()) << "Play clears the selection";
     click();
-    EXPECT_EQ(ui.viewport.picks, 0u) << "no GPU pick through the game camera while playing";
-    context.SetGameCamera(std::nullopt); // the editor camera: clicks select again, also while playing
+    EXPECT_EQ(ui.viewport.picks, 0u) << "no GPU pick while playing";
+    context.CreateEmpty("Made in Play", kNullEntity);
+    context.Tick(0.0f);
+    EXPECT_TRUE(context.GetSelection().Empty()) << "nothing gets selected while playing";
+    context.Pause();
     ui.Frame(2);
     click();
-    EXPECT_EQ(ui.viewport.picks, 1u);
+    EXPECT_EQ(ui.viewport.picks, 0u) << "no GPU pick while paused";
     context.Stop();
+    EXPECT_TRUE(context.GetSelection().Empty()) << "Stop does not bring the old selection back";
     ui.Frame(2);
     click();
-    EXPECT_EQ(ui.viewport.picks, 2u) << "picking works after Stop";
+    EXPECT_EQ(ui.viewport.picks, 1u) << "picking works again after Stop";
 }
 
 TEST_F(EditorFixture, HidingIsUndoableAndCoversTheChildren) {

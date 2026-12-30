@@ -644,6 +644,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     ImGui::NewFrame();
     m_shell->SetDeviceStatus("WebGPU · " + std::to_string(m_gpu.Width()) + "×" + std::to_string(m_gpu.Height()), true);
     m_shell->Draw();
+    m_context->DropPlaySelection(); // e.g. an entity created from a menu while playing
     if (m_selfTest && !m_selfTest->Step(*m_context)) {
         m_selfTest.reset();
     }

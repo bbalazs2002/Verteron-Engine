@@ -126,6 +126,8 @@ public:
     void Pause();  // Play -> Paused
     void Stop();   // Play/Paused -> Edit (restores the captured scene)
     void AddSystem(GameSystem system) { m_systems.push_back(std::move(system)); }
+    // Play and Pause select nothing: clears a selection made meanwhile (e.g. by creating an entity).
+    void DropPlaySelection();
     // Runs the gameplay systems when playing. Call once per frame before the scene is synchronized.
     void Tick(f32 deltaSeconds);
     // Replaces the scene (clears undo, selection; leaves Play mode first). `build` fills the empty world.
@@ -204,7 +206,6 @@ private:
 
     EditorMode m_mode = EditorMode::Edit;
     EntitySnapshot m_playSnapshot;
-    std::vector<Entity> m_playSelection;
     std::vector<GameSystem> m_systems;
 
     GizmoTool m_tool = GizmoTool::Move;

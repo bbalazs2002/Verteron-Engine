@@ -47,7 +47,7 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M5 — game code (SDK, compiler, hot reload) | done; manual browser check open |
 | M6 — export and deployment | released in v0.1.0; first deployment open |
 | M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done |
-| M8 — game features | in progress: Jolt physics released in v0.3.0 (module ABI 5, SDK 0.4.0); keyframe animation released in v0.4.0 (ABI 6, SDK 0.5.0); game UI basics done (SDK 0.6.0 unreleased); next: simple GPU particles; then 1.0.0 |
+| M8 — game features | in progress: Jolt physics released in v0.3.0 (module ABI 5, SDK 0.4.0); keyframe animation released in v0.4.0 (ABI 6, SDK 0.5.0); game UI basics done (SDK 0.6.0 unreleased); next: keyboard and mouse input for game code, simple GPU particles; then 1.0.0 (a finished game can be made with it) |
 | M9 | not started (Architecture 20) |
 | M10 — collection point (to be split later) | not started, discuss first: game UI touch and gamepad input; CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
@@ -153,7 +153,7 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   paste, the selection published to the copy/cut event); Outliner groups (*Create > Group*, Ctrl+G, dragging
   a selected entity moves the selection); the entity type in the Details header; Camera Preview panel (the
   shared SceneRenderer in its own submit after the main one, at the viewport's size); *Create > Camera*;
-  selection in Play and Pause (Outliner always, viewport except through the game camera in Play).
+  no selection in Play and Pause (Play clears it; neither the Outliner nor the viewport selects).
 
 ## Findings worth remembering
 

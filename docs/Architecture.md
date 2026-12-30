@@ -871,8 +871,8 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
   célpufferek és a Hi-Z nem méreteződnek oda-vissza), a játék görbéivel és UI-jával. Lusta: csak akkor renderel,
   ha a panel látszik, és a kamera, a jelenet, a méret vagy a nézet változott, illetve Play módban. *Create > Camera*
   a szerkesztő kamerájának helyén és irányában hoz létre kamerát (inaktívat, ha már van aktív).
-- **Kijelölés Play és Pause módban:** az Outlinerben mindig, a viewportban Pause-ban és a szerkesztő kamerájával;
-  Play módban a játék kamerájának nézetében a kattintás a játéké. Stop után a Play előtti kijelölés áll vissza.
+- **Kijelölés Play és Pause módban: nincs.** A Play gomb megszünteti a kijelölést; sem az Outlinerben, sem a
+  viewportban nem lehet kijelölni (a közben létrehozott entitás sem marad kijelölve). Stop után üres a kijelölés.
 
 ---
 
@@ -1057,7 +1057,7 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M5 — Játékkód | SDK, fordító, modulbetöltő, hot reload | kész (kézi ellenőrzés hátra) |
 | M6 — Export és telepítés | lejátszó, export, release-folyamat | kiadva (v0.1.0); első telepítés hátra |
 | M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész |
-| M8 — Játékfunkciók | ebben a sorrendben: fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, egyszerű GPU-részecskék; utána az 1.0.0 kiadás | folyamatban (fizika, animáció és a játék UI alapjai kész; következnek a GPU-részecskék) |
+| M8 — Játékfunkciók | fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, billentyűzet- és egérbemenet a játékkódnak, egyszerű GPU-részecskék; utána az 1.0.0 kiadás, amellyel már kész játék készíthető | folyamatban (fizika, animáció és a játék UI alapjai kész; hátra: billentyűzet- és egérbemenet, GPU-részecskék) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
 | M10 — Gyűjtőhely (később több részre bontjuk) | a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 

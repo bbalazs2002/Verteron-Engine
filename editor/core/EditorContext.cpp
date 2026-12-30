@@ -511,7 +511,7 @@ void EditorContext::Play() {
     m_undo.BreakMerge();
     m_playSnapshot.Clear();
     m_playSnapshot.CaptureAll(m_world);
-    m_playSelection.assign(m_selection.Entities().begin(), m_selection.Entities().end());
+    m_selection.Clear(); // nothing is selected while the game runs (Play and Pause)
     m_undo.SetRecording(false);
     m_mode = EditorMode::Play;
     m_events.Post(ModeChangedEvent{m_mode});
@@ -534,8 +534,7 @@ void EditorContext::Stop() {
         VT_LOG_WARN("editor: some entities could not be restored after Play");
     }
     m_playSnapshot.Clear();
-    m_selection.Set(m_playSelection);
-    m_selection.Prune(m_world);
+    m_selection.Clear();
     m_undo.SetRecording(true);
     m_mode = EditorMode::Edit;
     m_hierarchyDirty = true;
@@ -543,7 +542,14 @@ void EditorContext::Stop() {
     VT_LOG_INFO("editor: stop (scene restored)");
 }
 
+void EditorContext::DropPlaySelection() {
+    if (m_mode != EditorMode::Edit && !m_selection.Empty()) {
+        m_selection.Clear();
+    }
+}
+
 void EditorContext::Tick(f32 deltaSeconds) {
+    DropPlaySelection();
     if (m_mode != EditorMode::Play) {
         return;
     }

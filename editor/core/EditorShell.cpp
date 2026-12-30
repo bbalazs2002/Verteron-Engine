@@ -224,6 +224,7 @@ void EditorShell::Draw() {
     ImGuizmo::BeginFrame();
     DispatchEvents();
     m_context.GetSelection().Prune(m_context.GetWorld());
+    m_context.DropPlaySelection();
     DrawTopBar();
     DrawStatusBar();
 

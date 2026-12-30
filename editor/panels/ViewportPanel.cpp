@@ -234,9 +234,8 @@ Entity ViewportPanel::SceneIconAt(EditorContext& context, ImVec2 mouse) const {
 void ViewportPanel::HandleSelection(EditorContext& context, bool hovered) {
     ImGuiIO& io = ImGui::GetIO();
     IViewportRenderer* renderer = context.Viewport();
-    // Clicks select in Edit and Pause, and in Play through the editor camera. In Play through the game camera the
-    // clicks belong to the game (its UI and input): select in the Outliner then.
-    const bool selectable = !(context.Mode() == EditorMode::Play && context.GameViewActive());
+    // Play and Pause: the scene runs as the game; nothing can be selected (Play clears the selection).
+    const bool selectable = context.Mode() == EditorMode::Edit;
     // A finished GPU pick.
     if (renderer != nullptr && m_pickPending) {
         if (const std::optional<Entity> picked = renderer->TakePickResult()) {
