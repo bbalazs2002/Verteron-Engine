@@ -338,10 +338,14 @@ flowchart LR
 
 ### 6.3 Adaptív tesszeláció: Concurrent Binary Tree (CBT)
 
-**Állapot:** tervben (M7 hátralévő része). A WebGPU-ban nincs hardveres tesszeláció, ezért compute-alapú:
+**Állapot:** tervben (M10), előtte megbeszélés. A WebGPU-ban nincs hardveres tesszeláció, ezért compute-alapú:
 **CBT** (Dupuy 2020; tetszőleges hálózatra Benyoub és Dupuy 2024). Felhasználás: terep, görbült felületek
 (a felületek `ISurfaceTessellator` mögött, [8.4](#84-gpu-folyamat)), távoli objektumok. A SolidMesh nem tárol
-éleket, ezért a CBT-hez GPU-n származtatott szomszédsági buffer kell; ez a SolidMeshsel együtt az M10-ben.
+éleket, ezért a CBT-hez GPU-n származtatott szomszédsági buffer kell.
+
+Megbeszélendő: a két tesszelációs shaderfokozat (tessellation control / hull és tessellation evaluation /
+domain) modellezése compute-ban, mivel a WebGPU nem támogatja őket: egységes felület a CBT és más
+tesszelációs eljárások fölött.
 
 ### 6.4 Fizika
 
@@ -412,8 +416,7 @@ Tervben: 2D (instanced sprite-ok, atlaszok, tilemap), bloom, FXAA/TAA.
 ## 8. Geometria: görbék, felületek, SolidMesh
 
 **Állapot:** a görbék és felületek (G1–G5) kiadva a v0.2.0-ban, a paraméterezés (8.6) a 0.2.n során; a
-felületek CBT-tesszelációja tervben (M7), a SolidMesh és a további reprezentációk és szerkesztőműveletek az
-M10-ben.
+CBT-tesszeláció, a SolidMesh és a további reprezentációk és szerkesztőműveletek az M10-ben.
 
 ### 8.1 Hatókör, döntések, a Geommod javításai
 
@@ -970,10 +973,10 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M4 — Perzisztencia | szerver, hitelesítés, mentések, feltöltés, munkamappa, Monaco | kész (kézi böngészős ellenőrzés hátra) |
 | M5 — Játékkód | SDK, fordító, modulbetöltő, hot reload | kész (kézi ellenőrzés hátra) |
 | M6 — Export és telepítés | lejátszó, export, release-folyamat | kiadva (v0.1.0); első telepítés hátra |
-| M7 — Haladó geometria | görbék és felületek (kiadva v0.2.0), paraméterezés (0.2.n); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) | folyamatban |
+| M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész (kézi böngészős ellenőrzés hátra) |
 | M8 — Játékfunkciók | játék UI, fizika (Jolt), animáció, részecskék | tervben |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
-| M10 — Objektumreprezentációk és -szerkesztés | SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
+| M10 — Objektumreprezentációk és -szerkesztés | CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 
 ---
 
@@ -983,10 +986,10 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 |---|---|---|
 | R1 | Saját modulbetöltő | megoldva (M1–M5, [11.4](#114-saját-modulbetöltő-szivárgásmentes-hot-reload)) |
 | R2 | SolidMesh nagy hálózatokon, nyitott hálók, GPU-s műveletek | megbeszélés és prototípus az M10 előtt |
-| R3 | CBT + SolidMesh szomszédsági buffer | a CBT az M7-ben indexelt hálón és felületen; a SolidMesh-szomszédság az M10-ben |
+| R3 | CBT + SolidMesh szomszédsági buffer | prototípus az M10-ben |
 | R4 | GPU-szimulációk csatolása a Jolttal | kutatás az M8–M9 között |
 | K1 | A vertexbuffer `Storage` használata minden meshre | eddig nem okozott gondot; ha mérés szerint lassít, külön procedurális pool |
-| K2 | A felületek rögzített rácsfelbontása | asset-szintű `resolution`; a valódi megoldás a CBT |
+| K2 | A felületek rögzített rácsfelbontása | asset-szintű `resolution`; a valódi megoldás a CBT (M10) |
 | K3 | Sok kontrollpont kijelölése zsúfolt | csak a kijelölt entitás pontjai látszanak; sor- és dobozkijelölés az M10-ben |
 
 ---

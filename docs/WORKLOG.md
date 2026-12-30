@@ -46,9 +46,9 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M4 — server and persistence | done; manual browser check open |
 | M5 — game code (SDK, compiler, hot reload) | done; manual browser check open |
 | M6 — export and deployment | released in v0.1.0; first deployment open |
-| M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; left: CBT adaptive tessellation (Architecture 6.3) |
+| M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done (manual browser check open) |
 | M8, M9 | not started (Architecture 20) |
-| M10 — object representations and editing | not started: SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
+| M10 — object representations and editing | not started, discuss first: CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
 ### Open items
 
