@@ -193,6 +193,21 @@ TEST_F(ScriptHostTest, InputActionsAndRawInput) {
     EXPECT_EQ(host.TakePointerLockRequest(), std::optional<bool>(true));
     EXPECT_FALSE(host.TakePointerLockRequest().has_value()); // consumed
 
+    // Without defaults, and an action defined in the project (its kind comes from there).
+    const VtInputActionDesc bare{"Crouch", VT_INPUT_ACTION_BUTTON, nullptr, nullptr, 0};
+    EXPECT_EQ(api.inputActionRegister(api.context, &bare), 2);
+    const VtInputActionDesc project{"Lean", VT_INPUT_ACTION_PROJECT, nullptr, nullptr, 0};
+    EXPECT_EQ(api.inputActionRegister(api.context, &project), 3);
+    EXPECT_TRUE(host.InputActions()[3].fromProject);
+    EXPECT_EQ(api.inputAction(api.context, 2, VT_INPUT_DOWN), 0.0f); // unbound
+    InputBindings projectBindings;
+    projectBindings.defined["Lean"] = ProjectInputAction{InputActionKind::Axis, ""};
+    projectBindings.actions["Lean"] = {InputBinding{InputSource::Key, 'Q', -1.0f}};
+    host.SetKeyDown('Q', true);
+    host.SetInputBindings(&projectBindings);
+    EXPECT_FLOAT_EQ(api.inputAction(api.context, 3, VT_INPUT_VALUE), -1.0f); // an axis: the scale counts
+    host.SetInputBindings(nullptr);
+
     host.ClearRegistrations();
     EXPECT_TRUE(host.InputActions().empty());
 }

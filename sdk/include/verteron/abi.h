@@ -128,7 +128,9 @@ enum {
 
 // ABI 7: input (docs/Architecture.md 11.6).
 enum { VT_INPUT_KEY = 0, VT_INPUT_MOUSE_BUTTON = 1, VT_INPUT_MOUSE_AXIS = 2 }; // binding sources
-enum { VT_INPUT_ACTION_BUTTON = 0, VT_INPUT_ACTION_AXIS = 1 };                 // action kinds
+// Action kinds. PROJECT: an action defined in the project (the editor's Input panel), found by name; its kind,
+// description and bindings come from the project.
+enum { VT_INPUT_ACTION_BUTTON = 0, VT_INPUT_ACTION_AXIS = 1, VT_INPUT_ACTION_PROJECT = 2 };
 enum { VT_INPUT_DOWN = 0, VT_INPUT_PRESSED = 1, VT_INPUT_RELEASED = 2, VT_INPUT_VALUE = 3 };
 
 typedef struct VtInputBinding {
@@ -141,8 +143,8 @@ typedef struct VtInputBinding {
 typedef struct VtInputActionDesc {
     const char* name; // unique, e.g. "Jump"; the editor's Input panel rebinds it by this name
     uint32_t kind;    // VT_INPUT_ACTION_*
-    const char* description;
-    const VtInputBinding* defaults;
+    const char* description;        // may be null
+    const VtInputBinding* defaults; // may be null when defaultCount is 0 (the action starts unbound)
     uint32_t defaultCount;
 } VtInputActionDesc;
 

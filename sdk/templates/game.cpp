@@ -79,7 +79,7 @@ static void UpdateRiding(vt::SystemContext& ctx) {
 }
 
 // Walks on the ground with the keyboard (W A S D or the arrows). The keys belong to input actions, declared
-// in the module body below: the editor's Input panel (Edit > Input...) rebinds them for the project.
+// in the module body below: the editor's Input panel (Window > Input) rebinds them for the project.
 // Systems can also read keys and the mouse directly: vt::KeyPressed(vt::Key::E), vt::MouseDelta(), ...
 struct Walker {
     float speed = 3.0f; // metres per second

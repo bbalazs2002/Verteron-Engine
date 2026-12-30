@@ -397,7 +397,7 @@ tesszelációs eljárások fölött.
   listája (név, mód, irány, erősség, be/ki). Mód: *Acceleration* (minden testet egyformán gyorsít, mint a
   gravitáció) vagy *Force* (newtonban, a könnyebb test jobban mozdul). A globális erők minden lépésben minden
   dinamikus testre hatnak (a Jolt lépésenként törli az erőket; a tolt test ébren marad); a test gravitációs
-  szorzója csak a gravitációt skálázza. Szerkesztő: **Physics panel** (*Edit > Physics...*): gravitáció,
+  szorzója csak a gravitációt skálázza. Szerkesztő: **Physics panel** (*Window > Physics*): gravitáció,
   *+ Add global force*; visszavonható, Play alatt az élő játékra hat, Stop visszaállítja. A további
   jelenetszintű fizikai beállítások is ide kerülnek. A játékkód `vt::SetGravity`-je felülírja a gravitációt.
 - Kiegészítő GPU-modulok `IGpuSimulation` mögött (M9): részecskék, ruha, puha testek, tömeges szimulációk
@@ -790,13 +790,15 @@ jelenetben megmaradnak (`PendingComponent`), és a típus regisztrálásakor vis
   egérgombok, a képkockán belüli `pressed`/`released`, az egér helye (a játék képének pixelei), a képkocka
   elmozdulása és görgetése. A futtató képkocka végén (`EndInputFrame`) törli az egy képkockás értékeket;
   fókuszvesztéskor minden felenged.
-- **Akciók** (`engine/input/InputActions`): a játékkód a modul törzsében nevesített akciókat ad meg
-  alapértelmezett kötésekkel (`registry.ButtonAction("Jump", ...)`, `registry.AxisAction("Move X", ...)`).
+- **Akciók** (`engine/input/InputActions`): a játékkód a modul törzsében nevesített akciókat ad meg, opcionális
+  leírással és alapértelmezett kötésekkel (`registry.ButtonAction("Jump")`, `registry.AxisAction("Move X", ...)`);
+  vagy a projekt definiálja őket az Input panelen (név, típus, leírás), és a játékkód név szerint kéri
+  (`registry.Action("Use")`, `VT_INPUT_ACTION_PROJECT`: a típust a projekt adja, definíció nélkül gomb).
   A gomb akció bármelyik kötésére lenyomott; a tengely a lenyomott billentyűk/gombok `scale` értékeit
   összegzi (-1..1 közé vágva), és hozzáadja az egértengelyek `scale` × elmozdulását.
-- **Kötések:** a projekt felülírásai akciónév szerint a `settings/input.vtinput` fájlban (`verteron.input`
-  v1); egy akció felülírt listája teljesen lecseréli az alapértelmezést. A szerkesztő *Input* panelje
-  (*Edit > Input...*) szerkeszti (visszavonható, Play közben is azonnal hat); az export a játékcsomagba teszi.
+- **Kötések:** a projekt akciói (`defined`) és kötései akciónév szerint (`actions`) a `settings/input.vtinput`
+  fájlban (`verteron.input` v1); egy akció kötéslistája teljesen lecseréli az alapértelmezést. A szerkesztő *Input* panelje
+  (*Window > Input*) szerkeszti (visszavonható, Play közben is azonnal hat); az export a játékcsomagba teszi.
 - **SDK:** `vt::Action` (`Down`, `Pressed`, `Released`, `Value`), közvetlen lekérdezések (`vt::KeyHeld`,
   `vt::KeyPressed`, `vt::MousePressed`, `vt::MouseDelta`, `vt::MouseWheel`, `vt::MousePosition`) és
   `vt::LockPointer` (a böngésző Pointer Lock API-ja; a kérést a futtató a képkocka végén teljesíti, az Esc
@@ -902,7 +904,11 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
   ha a panel látszik, és a kamera, a jelenet, a méret vagy a nézet változott, illetve Play módban. *Create > Camera*
   a szerkesztő kamerájának helyén és irányában hoz létre kamerát (inaktívat, ha már van aktív).
 - **Physics panel:** a jelenet fizikai beállításai ([6.4](#64-fizika)).
-- **Input panel** (*Edit > Input...*): a játékkód akciói és kötéseik ([11.6](#116-bemenet-billentyűzet-és-egér));
+- **Window menü:** minden szerkesztőablak (panel) innen nyitható, ábécérendben; megnyitáskor előtérbe kerül.
+  Más menü nem nyit panelt.
+- **Input panel** (*Window > Input*): a játékkód és a projekt akciói és kötéseik
+  ([11.6](#116-bemenet-billentyűzet-és-egér)); *+ Add action* projektakciót hoz létre (név, Button/Axis, leírás;
+  kötés nélkül is);
   *+ Key* a következő billentyűleütést köti (az alkalmazás ilyenkor nem adja tovább a felületnek, Esc
   megszakít), *+ Mouse* egérgombot vagy -tengelyt; tengelynél a `scale` húzható; *Reset* az alapértelmezésre áll
   vissza; a játékkód által nem deklarált akciók kötései külön listában törölhetők.

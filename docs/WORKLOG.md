@@ -156,13 +156,15 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   no selection in Play and Pause (Play clears it; neither the Outliner nor the viewport selects).
 - Scene physics (Architecture 6.4): `ScenePhysics` in the scene file ("physics": gravity direction and
   strength, global forces with acceleration/force modes); `PhysicsScene::SetScenePhysics` applies the forces
-  every step; editor Physics panel (Edit > Physics..., + Add global force), undoable, live in Play, restored
+  every step; editor Physics panel (Window > Physics, + Add global force), undoable, live in Play, restored
   on Stop; the player reads it too.
 - Keyboard and mouse input (Architecture 11.6, module ABI 7): `InputState` (keys, buttons, pressed/released per
   frame, position, delta, wheel), named actions with default bindings declared by game code
   (`registry.ButtonAction` / `AxisAction`, `vt::Action`), direct queries, `vt::LockPointer`; project bindings in
-  `settings/input.vtinput` (exported with the game); editor Input panel (Edit > Input..., + Key capture,
+  `settings/input.vtinput` (exported with the game); editor Input panel (Window > Input, + Key capture,
   + Mouse, axis scale, Reset, undeclared bindings), undoable and live in Play; the starter code gains a Walker.
+  Project-defined actions (+ Add action: name, button/axis, description; `registry.Action(name)` in code);
+  defaults and descriptions are optional. Every editor window opens from the Window menu (sorted), and only there.
 
 ## Findings worth remembering
 

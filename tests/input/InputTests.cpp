@@ -84,6 +84,8 @@ TEST(InputActions, BindingsFileRoundTripsAndOverridesDefaults) {
     bindings.actions["Jump"] = {{InputSource::Key, 'J', 1.0f}, {InputSource::MouseButton, 1, 1.0f}};
     bindings.actions["Look X"] = {{InputSource::MouseAxis, 0, 0.02f}};
     bindings.actions["Unbound"] = {};
+    bindings.defined["Use"] = ProjectInputAction{InputActionKind::Axis, "Open doors"};
+    bindings.defined["Wave"] = ProjectInputAction{}; // no binding at all
     const std::string text = WriteJson(SaveInputBindings(bindings));
     JsonValue json;
     std::string error;
@@ -96,6 +98,11 @@ TEST(InputActions, BindingsFileRoundTripsAndOverridesDefaults) {
     EXPECT_EQ(loaded.For(jump).size(), 2u); // the project's list replaces the defaults
     InputAction other{"Other", InputActionKind::Button, "", {{InputSource::Key, 32, 1.0f}}};
     EXPECT_EQ(loaded.For(other).size(), 1u);
+    InputAction use{"Use", InputActionKind::Button, "", {}, true}; // the game code asks for the project's "Use"
+    EXPECT_EQ(loaded.KindOf(use), InputActionKind::Axis);
+    use.name = "Missing";
+    EXPECT_EQ(loaded.KindOf(use), InputActionKind::Button);
+    EXPECT_TRUE(loaded.For(use).empty());
 
     // Unknown inputs are skipped with a warning; a wrong format fails.
     ASSERT_TRUE(ParseJson(R"({"format":"verteron.input","version":1,"actions":{"Jump":[{"input":"Banana"},{"input":"K"}]}})",

@@ -363,14 +363,15 @@ i32 ScriptHost::KeyDown(void* context, u32 key) {
 i32 ScriptHost::InputActionRegister(void* context, const VtInputActionDesc* desc) {
     ScriptHost& self = Self(context);
     self.RefuseInParallel("inputActionRegister cannot be called inside ParallelEach");
-    if (desc == nullptr || desc->defaultCount > 16 || desc->kind > VT_INPUT_ACTION_AXIS) {
+    if (desc == nullptr || desc->defaultCount > 16 || desc->kind > VT_INPUT_ACTION_PROJECT) {
         VT_LOG_ERROR("game: invalid input action description");
         return -1;
     }
     InputAction action;
     action.name = ModuleString(desc->name, 64);
-    action.kind = static_cast<InputActionKind>(desc->kind);
-    action.description = ModuleString(desc->description, 256);
+    action.fromProject = desc->kind == VT_INPUT_ACTION_PROJECT;
+    action.kind = action.fromProject ? InputActionKind::Button : static_cast<InputActionKind>(desc->kind);
+    action.description = desc->description != nullptr ? ModuleString(desc->description, 256) : std::string();
     if (action.name.empty()) {
         VT_LOG_ERROR("game: an input action has no name");
         return -1;
@@ -385,7 +386,7 @@ i32 ScriptHost::InputActionRegister(void* context, const VtInputActionDesc* desc
         VT_LOG_ERROR("game: input action '{}': no default bindings", action.name);
         return -1;
     }
-    for (u32 i = 0; i < desc->defaultCount; ++i) {
+    for (u32 i = 0; i < desc->defaultCount && !action.fromProject; ++i) {
         const VtInputBinding& b = desc->defaults[i];
         if (b.source > VT_INPUT_MOUSE_AXIS || (b.source == VT_INPUT_KEY && b.code >= kInputKeys) ||
             (b.source != VT_INPUT_KEY && b.code > 2) || !std::isfinite(b.scale)) {
@@ -404,8 +405,10 @@ InputActionValue ScriptHost::EvaluateInputAction(usize action) const {
         return {};
     }
     const InputAction& a = m_actions[action];
-    return EvaluateAction(a.kind, m_bindings != nullptr ? m_bindings->For(a) : std::span<const InputBinding>(a.defaults),
-                          m_input);
+    if (m_bindings == nullptr) {
+        return EvaluateAction(a.kind, a.defaults, m_input);
+    }
+    return EvaluateAction(m_bindings->KindOf(a), m_bindings->For(a), m_input);
 }
 
 namespace {

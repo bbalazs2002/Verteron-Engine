@@ -162,7 +162,24 @@ std::span<const InputBinding> InputBindings::For(const InputAction& action) cons
     return it != actions.end() ? std::span<const InputBinding>(it->second) : std::span<const InputBinding>(action.defaults);
 }
 
+InputActionKind InputBindings::KindOf(const InputAction& action) const {
+    if (action.fromProject) {
+        const auto it = defined.find(action.name);
+        return it != defined.end() ? it->second.kind : InputActionKind::Button;
+    }
+    return action.kind;
+}
+
 JsonValue SaveInputBindings(const InputBindings& bindings) {
+    JsonValue defined = JsonValue::MakeObject();
+    for (const auto& [name, action] : bindings.defined) {
+        JsonValue item = JsonValue::MakeObject();
+        item.Set("kind", action.kind == InputActionKind::Axis ? "axis" : "button");
+        if (!action.description.empty()) {
+            item.Set("description", action.description);
+        }
+        defined.Set(name, std::move(item));
+    }
     JsonValue actions = JsonValue::MakeObject();
     for (const auto& [name, list] : bindings.actions) {
         JsonValue items = JsonValue::MakeArray();
@@ -179,6 +196,9 @@ JsonValue SaveInputBindings(const InputBindings& bindings) {
     JsonValue json = JsonValue::MakeObject();
     json.Set("format", kInputBindingsFormat);
     json.Set("version", kInputBindingsVersion);
+    if (!bindings.defined.empty()) {
+        json.Set("defined", std::move(defined));
+    }
     json.Set("actions", std::move(actions));
     return json;
 }
@@ -200,6 +220,25 @@ bool LoadInputBindings(const JsonValue& json, InputBindings& out, std::string& e
         return false;
     }
     InputBindings bindings;
+    if (const JsonValue* defined = json.Find("defined"); defined != nullptr && defined->IsObject()) {
+        for (const auto& [name, item] : defined->AsObject()) {
+            if (name.empty()) {
+                continue;
+            }
+            ProjectInputAction action;
+            const JsonValue* kind = item.Find("kind");
+            const std::string kindText = kind != nullptr ? kind->AsString() : std::string("button");
+            if (kindText == "axis") {
+                action.kind = InputActionKind::Axis;
+            } else if (kindText != "button") {
+                warn(Format("action '{}': unknown kind '{}' (button)", name, kindText));
+            }
+            if (const JsonValue* description = item.Find("description")) {
+                action.description = description->AsString();
+            }
+            bindings.defined[name] = std::move(action);
+        }
+    }
     if (const JsonValue* actions = json.Find("actions")) {
         for (const auto& [name, items] : actions->AsObject()) {
             std::vector<InputBinding>& list = bindings.actions[name];

@@ -1,6 +1,6 @@
 #pragma once
 
-// Editor preferences of this user (Edit > Settings): today the interface size. Not part of the default
+// Editor preferences of this user (Window > Settings): today the interface size. Not part of the default
 // layout; it opens docked next to Details.
 
 #include "core/IEditorPanel.h"

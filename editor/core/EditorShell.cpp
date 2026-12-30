@@ -9,9 +9,6 @@
 #include <ImGuizmo.h>
 
 #include "panels/CodeEditorPanel.h"
-#include "panels/InputPanel.h"
-#include "panels/PhysicsPanel.h"
-#include "panels/SettingsPanel.h"
 #include "core/EditorTheme.h"
 #include "core/IconsVerteron.h"
 #include "platform/PlatformServices.h"
@@ -605,16 +602,6 @@ void EditorShell::DrawMenus() {
         if (ImGui::MenuItem("Select none", "Esc", false, any)) {
             c.GetSelection().Clear();
         }
-        ImGui::Separator();
-        if (ImGui::MenuItem("Physics...")) {
-            OpenPanel(PhysicsPanel::kId);
-        }
-        if (ImGui::MenuItem("Input...")) {
-            OpenPanel(InputPanel::kId);
-        }
-        if (ImGui::MenuItem("Settings...")) {
-            OpenPanel(SettingsPanel::kId);
-        }
         EndBarMenu();
     }
     if (BeginBarMenu("Create")) {
@@ -714,11 +701,23 @@ void EditorShell::DrawMenus() {
         EndBarMenu();
     }
     if (BeginBarMenu("Window")) {
+        // Every editor window opens here (the only place), by title; opening one also brings it to the front.
+        std::vector<PanelRegistry::Entry*> entries;
         for (PanelRegistry::Entry& entry : m_panels.Entries()) {
-            const std::string title(entry.info.title);
-            if (ImGui::MenuItem(title.c_str(), nullptr, entry.open)) {
-                entry.open = !entry.open;
-                ImGui::MarkIniSettingsDirty();
+            entries.push_back(&entry);
+        }
+        std::sort(entries.begin(), entries.end(), [](const PanelRegistry::Entry* a, const PanelRegistry::Entry* b) {
+            return a->info.title < b->info.title;
+        });
+        for (PanelRegistry::Entry* entry : entries) {
+            const std::string title(entry->info.title);
+            if (ImGui::MenuItem(title.c_str(), nullptr, entry->open)) {
+                if (entry->open) {
+                    entry->open = false;
+                    ImGui::MarkIniSettingsDirty();
+                } else {
+                    OpenPanel(entry->info.id);
+                }
             }
         }
         ImGui::Separator();

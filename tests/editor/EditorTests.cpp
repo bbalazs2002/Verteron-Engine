@@ -23,6 +23,7 @@
 #include "panels/BuiltinPanels.h"
 #include "panels/CameraPreviewPanel.h"
 #include "panels/CodeEditorPanel.h"
+#include "panels/InputPanel.h"
 #include "core/EntityType.h"
 #include "panels/FileManagerView.h"
 #include "platform/PlatformServices.h"
@@ -273,6 +274,25 @@ TEST_F(EditorFixture, InputBindingEditsAreUndoableAndTheKeyCaptureHandsOverOneKe
     EXPECT_EQ(context.GetInputBindings(), edited);
     context.ResetInputBindings(); // a new project: defaults, no undo step
     EXPECT_TRUE(context.GetInputBindings().actions.empty());
+
+    // Rows: game code actions, project actions, and a project action the game code asks for.
+    context.SetInputActions({InputAction{"Jump", InputActionKind::Button, "", {}},
+                             InputAction{"Use", InputActionKind::Button, "", {}, true}});
+    InputBindings project;
+    project.defined["Use"] = ProjectInputAction{InputActionKind::Axis, "Doors"};
+    project.defined["Wave"] = ProjectInputAction{};
+    context.EditInputBindings(project, false, "Define actions");
+    const std::vector<InputPanel::Row> rows = InputPanel::Rows(context);
+    ASSERT_EQ(rows.size(), 3u);
+    EXPECT_TRUE(rows[0].declaredInCode && !rows[0].definedInProject);
+    EXPECT_EQ(rows[1].action.kind, InputActionKind::Axis);
+    EXPECT_EQ(rows[1].action.description, "Doors");
+    EXPECT_TRUE(rows[1].declaredInCode && rows[1].definedInProject);
+    EXPECT_EQ(rows[2].action.name, "Wave");
+    EXPECT_FALSE(rows[2].declaredInCode);
+    context.UndoLast();
+    EXPECT_EQ(InputPanel::Rows(context).size(), 2u);
+    context.SetInputActions({});
 
     context.SetCapturingKey(true);
     EXPECT_TRUE(context.CapturingKey());
@@ -554,6 +574,7 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     InputBindings inputBindings;
     inputBindings.actions["Move X"] = {{InputSource::Key, 'L', 1.0f}, {InputSource::MouseAxis, 0, 0.01f}};
     inputBindings.actions["Old"] = {};
+    inputBindings.defined["Wave"] = ProjectInputAction{InputActionKind::Axis, "Say hello"};
     context.ResetInputBindings(inputBindings);
     for (const char* id : {"settings", "uploads", "physics", "input"}) { // closed by default; drawn here too
         ASSERT_NE(panels.Find(id), nullptr) << id;

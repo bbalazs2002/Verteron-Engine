@@ -1,13 +1,14 @@
 #pragma once
 
-// Input actions (docs/Architecture.md 11.6): the game code declares named actions ("Jump", "Move") with default
-// bindings; the project may rebind them (the editor's Input panel, settings/input.vtinput, exported with the
-// game). A button action is held while any of its bindings is; an axis action sums its bindings: keys and mouse
+// Input actions (docs/Architecture.md 11.6): named actions ("Jump", "Move") come from the game code (with optional
+// default bindings) or from the project (defined in the editor's Input panel; the game code finds them by name);
+// the project binds them (settings/input.vtinput, exported with the game). A button action is held while any of its bindings is; an axis action sums its bindings: keys and mouse
 // buttons give their scale while held (e.g. D = +1, A = -1; clamped to -1..1), mouse axes give scale * movement.
 //
 //   settings/input.vtinput: {"format": "verteron.input", "version": 1,
+//                            "defined": {"Interact": {"kind": "button", "description": "Use a door"}},
 //                            "actions": {"Jump": [{"input": "Space"}], "Move X": [{"input": "D"},
-//                                        {"input": "A", "scale": -1}]}}
+//                                        {"input": "A", "scale": -1}], "Interact": [{"input": "E"}]}}
 
 #include <map>
 #include <optional>
@@ -37,7 +38,15 @@ struct InputAction {
     std::string name;
     InputActionKind kind = InputActionKind::Button;
     std::string description;
-    std::vector<InputBinding> defaults; // as declared by the game code
+    std::vector<InputBinding> defaults; // as declared by the game code (may be empty)
+    bool fromProject = false;           // the game code uses a project-defined action: kind and text from there
+};
+
+// An action defined in the project (the Input panel) rather than in the game code.
+struct ProjectInputAction {
+    InputActionKind kind = InputActionKind::Button;
+    std::string description;
+    friend bool operator==(const ProjectInputAction&, const ProjectInputAction&) = default;
 };
 
 struct InputActionValue {
@@ -57,14 +66,19 @@ inline constexpr std::string_view kInputBindingsFormat = "verteron.input";
 inline constexpr u32 kInputBindingsVersion = 1;
 inline constexpr const char* kInputBindingsPath = "settings/input.vtinput";
 
-// The project's bindings: actions listed here use these instead of the game code's defaults (an empty list
-// unbinds the action). Actions the game no longer declares are kept, so a rename in code loses nothing.
+// The project's input settings: the actions it defines, and bindings by action name. Bound actions use these
+// instead of the game code's defaults (an empty list unbinds the action). Bindings of actions nobody declares
+// are kept, so a rename in code loses nothing.
 struct InputBindings {
+    std::map<std::string, ProjectInputAction, std::less<>> defined;
     std::map<std::string, std::vector<InputBinding>, std::less<>> actions;
 
     // The bindings an action uses: the project's, else the declared defaults.
     std::span<const InputBinding> For(const InputAction& action) const;
+    // The kind an action evaluates as (a project-defined action's kind when the game code asked for one).
+    InputActionKind KindOf(const InputAction& action) const;
     bool Overrides(std::string_view name) const { return actions.find(name) != actions.end(); }
+    bool Defines(std::string_view name) const { return defined.find(name) != defined.end(); }
     friend bool operator==(const InputBindings&, const InputBindings&) = default;
 };
 
