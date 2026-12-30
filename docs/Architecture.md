@@ -456,7 +456,8 @@ A Geommod hibái, amelyeket a port javít (mindegyikre teszt van):
 ```
 
 - `kind`: `bezier`, `bspline`, `polyline`. A `points` homogén, de a fájlban nem szorzott (`[x, y, z, w]`).
-- `knots: null` egyenletes clamped (zártnál periodikus) csomóvektor; megadva `points + degree + 1` hosszú.
+- `knots: null` egyenletes clamped (zártnál periodikus) csomóvektor; megadva `points + degree + 1` hosszú,
+  zártnál egy periódus `points + 1` nem csökkenő töréspontja (egy érték legfeljebb `degree`-szer ismétlődhet).
 - `interpolated`: bemeneti pontok és paraméterezés,
   `{"points": [...], "parametrization": "centripetal", "exponent": 0.5, "intervals": [...]}` ([8.6](#86-paraméterezés)).
 - `domain` (opcionális): a paramétertartomány; hiányában a csomók saját tartománya.
@@ -498,7 +499,7 @@ flowchart LR
 
 ### 8.5 Szerkesztő
 
-- *Create > Curve* (Bézier, B-spline, NURBS-kör, törött vonal) és *Create > Surface* (Bézier-folt,
+- *Create > Curve* (Bézier, B-spline, NURBS-kör zárt görbeként, törött vonal) és *Create > Surface* (Bézier-folt,
   B-spline-folt, domb): új fájl az `assets/curves/` vagy `assets/surfaces/` alatt, és egy entitás.
 - A kijelölt alakzat kontrollpoligonja és pontjai a viewport fölött; kattintás és Shift+kattintás jelöl, a
   Move gizmó mozgat (interpolált alakzatnál a bemeneti pontokat).

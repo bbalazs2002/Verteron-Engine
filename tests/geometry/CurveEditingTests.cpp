@@ -31,13 +31,35 @@ TEST(CurveEditing, PresetsAreValid) {
     for (const SurfacePreset preset : {SurfacePreset::BezierPatch, SurfacePreset::BSplinePatch, SurfacePreset::Hill}) {
         EXPECT_TRUE(ValidateSurface(MakeSurfacePreset(preset), error)) << SurfacePresetName(preset) << ": " << error;
     }
-    // The circle preset is exact: radius 2 everywhere.
+    // The circle preset is closed and exact: radius 2 everywhere, starting at (2, 0, 0).
+    EXPECT_TRUE(MakeCurvePreset(CurvePreset::Circle).closed);
     const NurbsCurve circle = BuildNurbsCurve(MakeCurvePreset(CurvePreset::Circle));
+    EXPECT_NEAR(glm::length(CurvePoint(circle, circle.start) - glm::dvec3(2, 0, 0)), 0.0, 1e-12);
+    EXPECT_NEAR(glm::length(CurvePoint(circle, circle.end) - glm::dvec3(2, 0, 0)), 0.0, 1e-12);
     for (int i = 0; i <= 64; ++i) {
         const glm::dvec3 p = CurvePoint(circle, circle.start + (circle.end - circle.start) * i / 64.0);
         EXPECT_NEAR(glm::length(p), 2.0, 1e-12);
         EXPECT_NEAR(p.y, 0.0, 1e-12);
     }
+}
+
+TEST(CurveEditing, ClosedBreakpointsMayRepeatUpToTheDegree) {
+    CurveData curve;
+    curve.kind = CurveKind::BSpline;
+    curve.degree = 2;
+    curve.closed = true;
+    curve.points = {{0, 0, 0, 1}, {1, 0, 0, 1}, {1, 0, 1, 1}, {0, 0, 1, 1}};
+    std::string error;
+    curve.knots = {0, 0, 0.5, 0.5, 1};
+    EXPECT_TRUE(ValidateCurve(curve, error)) << error;
+    curve.knots = {0, 0.5, 0.5, 0.5, 1}; // three times at degree 2
+    EXPECT_FALSE(ValidateCurve(curve, error));
+    curve.knots = {0, 0, 0.5, 1, 1}; // the last breakpoint is the first one again: three times
+    EXPECT_FALSE(ValidateCurve(curve, error));
+    curve.knots = {0, 0.5, 0.25, 0.75, 1};
+    EXPECT_FALSE(ValidateCurve(curve, error));
+    curve.knots = {0, 0, 0, 0, 0};
+    EXPECT_FALSE(ValidateCurve(curve, error));
 }
 
 TEST(CurveEditing, MoveInsertDeleteKeepTheCurveValid) {

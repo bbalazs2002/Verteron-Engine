@@ -47,11 +47,34 @@ bool CheckKnots(const std::vector<f64>& knots, u32 count, u32 degree, bool close
                            knots.size());
             return false;
         }
-        for (usize i = 1; i < knots.size(); ++i) {
-            if (!(knots[i] > knots[i - 1])) {
-                error = Format("{}: the breakpoints of a closed B-spline must increase (at {})", what, i);
+        // Non-decreasing over a positive period; a breakpoint may repeat at most `degree` times (the
+        // last one is the first of the next period, so the runs at both ends add up).
+        if (!(knots.back() > knots.front())) {
+            error = Format("{}: the breakpoints of a closed B-spline must span a positive period", what);
+            return false;
+        }
+        const usize n = knots.size() - 1;
+        usize firstRun = 0;
+        for (usize start = 0; start < n;) {
+            usize end = start + 1;
+            while (end < n && knots[end] == knots[start]) {
+                ++end;
+            }
+            if (knots[start] < (start > 0 ? knots[start - 1] : knots[start])) {
+                error = Format("{}: the breakpoints of a closed B-spline must not decrease (at {})", what, start);
                 return false;
             }
+            firstRun = start == 0 ? end : firstRun;
+            usize run = end - start;
+            if (end == n && knots[start] == knots[n]) {
+                run += firstRun; // the same knot as the first breakpoint, one period later
+            }
+            if (run > degree) {
+                error = Format("{}: a breakpoint of a closed B-spline repeats more than {} times (at {})", what,
+                               degree, start);
+                return false;
+            }
+            start = end;
         }
         return true;
     }

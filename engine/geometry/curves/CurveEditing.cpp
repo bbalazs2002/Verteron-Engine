@@ -76,15 +76,17 @@ CurveData MakeCurvePreset(CurvePreset preset) {
         curve.points = {{-3, 0, 0, 1}, {-2, 0, -1.5, 1}, {-0.5, 0, 1.5, 1}, {0.5, 0, -1.5, 1}, {2, 0, 1.5, 1}, {3, 0, 0, 1}};
         break;
     case CurvePreset::Circle: {
-        // The exact rational quadratic circle of radius 2: nine points, the corners weighted 1/sqrt(2),
-        // double interior knots (an open curve whose ends meet).
+        // The exact rational quadratic circle of radius 2 as a closed curve: eight points (the square's
+        // corners weighted 1/sqrt(2), the points on the circle between them) and double breakpoints, so
+        // each quarter is one rational Bezier arc. The curve starts at (r, 0, 0).
         curve.kind = CurveKind::BSpline;
         curve.degree = 2;
+        curve.closed = true;
         const f64 w = std::sqrt(0.5);
         const f64 r = 2.0;
-        curve.points = {{r, 0, 0, 1},   {r, 0, r, w},   {0, 0, r, 1},   {-r, 0, r, w}, {-r, 0, 0, 1},
-                        {-r, 0, -r, w}, {0, 0, -r, 1},  {r, 0, -r, w},  {r, 0, 0, 1}};
-        curve.knots = {0, 0, 0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1, 1, 1};
+        curve.points = {{r, 0, -r, w}, {r, 0, 0, 1},  {r, 0, r, w},   {0, 0, r, 1},
+                        {-r, 0, r, w}, {-r, 0, 0, 1}, {-r, 0, -r, w}, {0, 0, -r, 1}};
+        curve.knots = {0, 0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1};
         break;
     }
     case CurvePreset::Polyline:
