@@ -37,10 +37,10 @@
     #status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--verteron-beam);
                       box-shadow: 0 0 8px rgba(245, 158, 11, 0.7); }
     /* Loading screen: the animated logo (reserved for loading states, VisualDesign) until the editor is ready. */
-    /* A plain background: the WebP logo is opaque on exactly this colour (#0b0d12, see .github/workflows/
-       loader-logo.yml), so its box does not show. */
     #loader { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
-              justify-content: center; gap: 18px; background: var(--verteron-bg); transition: opacity 0.25s ease; }
+              justify-content: center; gap: 18px; background:
+                radial-gradient(ellipse 55% 45% at 50% 40%, rgba(245, 158, 11, 0.08), transparent 70%),
+                var(--verteron-bg); transition: opacity 0.25s ease; }
     #loader .logo { position: relative; width: min(360px, 60vw); }
     #loader .logo img { display: block; width: 100%; height: auto; }
     /* The loop lies on the intro and shows once decoded; until then the intro's last frame shows through. */

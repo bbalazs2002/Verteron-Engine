@@ -1057,7 +1057,8 @@ erDiagram
   semmit nem cserél; a cserét visszaállításként tölti újra, és autosave-ként menti.
 - Betöltőképernyő: a logó két animált WebP (`verteron-logo-dark-intro.webp`, egyszer lejátszva, 7,2 s;
   `verteron-logo-dark-loop.webp`, hézagmentes 6,4 s-os ciklus), az animált SVG-ből renderelve (*Loader logo*
-  workflow, `tools/logo/render_loader_webp.mjs`; átlátszatlan, a betöltő `#0b0d12` hátterén). A motor
+  workflow, `tools/logo/render_loader_webp.mjs`; 1,5×, 25 fps, q55, átlátszó; a változatok összehasonlítása
+  alapján választva). A motor
   `main()`-je kb. fél másodpercig blokkolja a főszálat; az SVG-animáció ilyenkor megáll (mérés: 0.8.1, egy
   480 ms-os long task), az animált kép tovább játszik, ezért a `main()` azonnal indul. Csak az intróról a
   ciklusra váltás főszálas időzítő; ha késik, az intró utolsó képe áll addig. `prefers-reduced-motion` mellett

@@ -1,19 +1,17 @@
 # Renders the editor's loading-screen logo (docs/design/logos/verteron-logo-dark-animated.svg) into the animated
-# WebP intro and loop (tools/logo/render_loader_webp.mjs), by default 2x of 360 px, 30 fps, quality 85 with
-# sharp YUV (the thin grid lines smeared at quality 70 and plain RGB-to-YUV conversion), on the
-# loading screen's background colour (#0b0d12, --verteron-bg in web/editor-shell.html; opaque frames are about
-# four times smaller than with an alpha channel). The result is an artifact: check it, then commit the
-# two files to docs/design/logos/ (the build copies them into the editor's brand/ folder).
+# WebP intro and loop (tools/logo/render_loader_webp.mjs), by default 1.5x of 360 px, 25 fps, quality 55, with
+# an alpha channel (chosen by the user on a comparison page of the variants). The result is an artifact: check
+# it, then commit the two files to docs/design/logos/ (the build copies them into the editor's brand/ folder).
 name: Loader logo
 
 on:
   workflow_dispatch:
     inputs:
-      quality: { description: "WebP quality (0-100)", default: "85" }
-      fps: { description: "Frames per second", default: "30" }
-      scale: { description: "Pixels per CSS pixel (the logo is 360 CSS px wide)", default: "2" }
-      background: { description: "transparent or the loading screen's CSS colour", default: "#0b0d12" }
-      encoder: { description: "img2webp mode options (replace -lossy)", default: "-lossy -sharp_yuv" }
+      quality: { description: "WebP quality (0-100)", default: "55" }
+      fps: { description: "Frames per second (6.4 s must be whole frames)", default: "25" }
+      scale: { description: "Pixels per CSS pixel (the logo is 360 CSS px wide)", default: "1.5" }
+      background: { description: "transparent or the loading screen's CSS colour", default: "transparent" }
+      encoder: { description: "img2webp mode options (replace -lossy)", default: "-lossy" }
   push:
     branches: [main]
     paths:
@@ -41,9 +39,9 @@ jobs:
           CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
           node tools/logo/render_loader_webp.mjs --chrome "$CHROME" \
             --svg docs/design/logos/verteron-logo-dark-animated.svg --out out --name verteron-logo-dark \
-            --quality "${{ inputs.quality || '85' }}" --fps "${{ inputs.fps || '30' }}" --scale "${{ inputs.scale || '2' }}" \
-            --background "${{ inputs.background || '#0b0d12' }}" --encoder "${{ inputs.encoder || '-lossy -sharp_yuv' }}"
+            --quality "${{ inputs.quality || '55' }}" --fps "${{ inputs.fps || '25' }}" --scale "${{ inputs.scale || '1.5' }}" \
+            --background "${{ inputs.background || 'transparent' }}" --encoder "${{ inputs.encoder || '-lossy' }}"
       - uses: actions/upload-artifact@v7
         with:
-          name: loader-logo-webp-${{ github.run_id }}-q${{ inputs.quality || '85' }}-${{ inputs.fps || '30' }}fps-x${{ inputs.scale || '2' }}-${{ inputs.background == 'transparent' && 'alpha' || 'opaque' }}
+          name: loader-logo-webp-${{ github.run_id }}-q${{ inputs.quality || '55' }}-${{ inputs.fps || '25' }}fps-x${{ inputs.scale || '1.5' }}-${{ (inputs.background || 'transparent') == 'transparent' && 'alpha' || 'opaque' }}
           path: out/*.webp
