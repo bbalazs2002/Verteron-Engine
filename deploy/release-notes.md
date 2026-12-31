@@ -2,6 +2,26 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.8.0: Spire improvements, rotation lock and ambient light (SDK 0.8.1)
+
+- Game code: the [SDK 0.8.1](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.8.1)
+  (same module ABI 8, modules built with older SDKs keep working) adds `vt::RigidBody::lockRotation`
+  (a dynamic body only translates, for upright characters) and `vt::LightType::Ambient` (scene ambient
+  light; *Create > Ambient light*).
+- Editor Play input: the game gets the mouse and keyboard only after a click in the viewport;
+  Ctrl+Shift+Esc or Shift+F1 gives them back to the editor. **These keys will change to Shift+Esc in the
+  next release.** Pointer lock uses unadjusted (raw) mouse movement where the browser supports it.
+- Spire sample game: a solid pillar, the player's rotation lock, an ambient light in the tower, stronger
+  gravity for the player, muzzle flash and tracer, grouped menus and HUD, Escape opens the menu.
+- Projects page: *Import project* creates a project from an exported `-project.zip` (a `-game.zip` is
+  refused). Export zips end in `-project` / `-game`.
+- Editor: *File > Upload files* (was *Import files*); the Uploads panel names the destination folder; the
+  loading animation is preloaded.
+- Server: a lost database connection no longer ends the process; requests fail meanwhile, `/healthz`
+  reports the database as not ready, and the pool reconnects by itself.
+- Docs: M10 material editor and configurable skybox.
+- No new settings, volumes or migrations: updating from 0.7.1 needs no input (Installer 0.6.1 or newer).
+
 ## New in 0.7.1: data in the installation folder (Installer 0.6)
 
 A fix release for the Installer's new volume rules; the engine, the editor and the SDK (0.8.0) are
