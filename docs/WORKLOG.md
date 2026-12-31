@@ -53,6 +53,13 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 
 ### Open items
 
+- [ ] **GPU device lost in Spire Play (user, v0.8.0, Chrome 159 on Windows):** pressing Play with Spire loaded
+      loses the device and afterwards `requestAdapter()` returns null until the browser restarts (the GPU
+      process crashed); the demo scene is fine. Not reproduced yet; waiting for the console line
+      "WebGPU device lost (...)" / the page's reason and `chrome://gpu` Log Messages. Suspects: what Spire
+      Play adds over the demo (game UI pages, the game camera with near plane 0.05, the game module).
+- [ ] **Loading animation stutter:** measure with `?trace=loader` (long tasks and frame gaps against the
+      start-up marks) before changing more.
 - [ ] **Next round (user, 2026-12-31):** in the editor's Play mode the mouse and keyboard are released with
       **Shift+Esc** only; remove Ctrl+Shift+Esc and Shift+F1 (`EditorApp.cpp` KeyEvent, the viewport overlay
       and status texts, Architecture's Editor Play input paragraph, Spire.md, the tests). Mind that the plain
@@ -283,6 +290,9 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
 - Tests must not pump a fixed number of iterations waiting for a worker (a slow WASM worker start broke
   CI): bound by time instead.
 - The arc-length parametrization's fixed-point iteration diverges on zigzag data: stop when the change grows.
+- A file the pages load must be copied in `server/scripts/build-client.mjs`: an ignored local copy in
+  `server/public/` hid that `VerteronDisplay-Regular.woff2` never existed (the deployed pages had no Verteron
+  Display until 0.8.1); `server/test/staticAssets.test.ts` checks it now.
 - The Installer only considers SemVer tags (`sdk-v*` releases never look like app updates) and passes env
   values only through `.env.production`; `deploy.json` carries no version (the Installer reads `/healthz`).
 

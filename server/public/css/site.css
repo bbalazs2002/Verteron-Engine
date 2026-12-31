@@ -1,7 +1,7 @@
 /* Verteron app pages. Tokens: docs/design/VisualDesign.md (CSS custom properties verbatim). */
 @font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/static/fonts/Inter-Regular.ttf") format("truetype"); }
 @font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/static/fonts/Inter-SemiBold.ttf") format("truetype"); }
-@font-face { font-family: "Verteron Display"; font-weight: 400; font-display: swap; src: url("/static/fonts/VerteronDisplay-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Verteron Display"; font-weight: 400; font-display: swap; src: url("/static/fonts/VerteronDisplay-Regular.ttf") format("truetype"); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url("/static/fonts/JetBrainsMono-Regular.ttf") format("truetype"); }
 
 :root {

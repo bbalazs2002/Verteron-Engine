@@ -78,6 +78,10 @@ void ProjectSession::ImportFiles() {
     Send(Request("import_files"));
 }
 
+void ProjectSession::ImportProject() {
+    Send(Request("import_project"));
+}
+
 void ProjectSession::OpenWorkspace() {
     Send(Request("workspace_open"));
 }

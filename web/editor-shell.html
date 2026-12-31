@@ -82,6 +82,45 @@
     window.verteronShowError = verteronShowError;
     // The loading screen stays until the logo's intro has played once (its looping details are not
     // waited for): the intro ends at about 3.95 s after the SVG loaded (verteron-logo-dark-animated.svg).
+    // Loader trace (add ?trace=loader to the URL): the console gets the start-up timeline, the main-thread long
+    // tasks and the frame gaps (a gap is where the logo animation stood still), to find what makes it stutter.
+    var loaderTrace = /[?&]trace=loader\b/.test(location.search);
+    function traceMark(name) { if (loaderTrace) performance.mark('vt:' + name); }
+    window.verteronTraceMark = traceMark;
+    if (loaderTrace) {
+      var traceLongTasks = [];
+      var traceGaps = [];
+      try {
+        new PerformanceObserver(function (list) {
+          list.getEntries().forEach(function (e) {
+            traceLongTasks.push({ start: Math.round(e.startTime), ms: Math.round(e.duration),
+                                  source: (e.attribution && e.attribution[0] && e.attribution[0].containerType) || e.name });
+          });
+        }).observe({ type: 'longtask', buffered: true });
+      } catch (e) { console.warn('loader trace: no long task support', e); }
+      var traceLast = performance.now();
+      (function traceFrame(now) {
+        if (now - traceLast > 50) traceGaps.push({ at: Math.round(traceLast), ms: Math.round(now - traceLast) });
+        traceLast = now;
+        if (!document.getElementById('loader').classList.contains('done')) requestAnimationFrame(traceFrame);
+      })(traceLast);
+      window.verteronTraceReport = function () {
+        var marks = performance.getEntriesByType('mark').filter(function (m) { return m.name.indexOf('vt:') === 0; })
+          .map(function (m) { return { mark: m.name.slice(3), at: Math.round(m.startTime) }; });
+        performance.getEntriesByType('resource').forEach(function (r) {
+          if (/index\.(js|wasm)|animated\.svg|editor-bridge/.test(r.name)) {
+            marks.push({ mark: 'fetched ' + r.name.split('/').pop().split('?')[0] + ' (' + Math.round(r.transferSize / 1024) + ' KB)',
+                         at: Math.round(r.responseEnd) });
+          }
+        });
+        marks.sort(function (a, b) { return a.at - b.at; });
+        console.log('%cVerteron loader trace (ms since navigation)', 'font-weight:bold');
+        console.table(marks);
+        console.log('Main-thread long tasks (> 50 ms):'); console.table(traceLongTasks);
+        console.log('Frame gaps (> 50 ms, the animation stood still):'); console.table(traceGaps);
+      };
+    }
+    traceMark('shell script');
     var LOGO_INTRO_MS = 4000;
     var loaderStart = performance.now();
     var logo = document.getElementById('loader-logo');
@@ -92,20 +131,24 @@
     function logoReady() {
       if (logoShown) return;
       logoShown = true;
+      traceMark('logo painted (main() may start)');
       if (logoWaiting) Module.removeRunDependency('verteron-loader-logo');
     }
     function afterPaint() { requestAnimationFrame(function () { requestAnimationFrame(logoReady); }); }
     if (logo.complete) {
       afterPaint();
     } else {
-      logo.addEventListener('load', function () { loaderStart = performance.now(); afterPaint(); });
+      logo.addEventListener('load', function () { loaderStart = performance.now(); traceMark('logo loaded'); afterPaint(); });
       logo.addEventListener('error', logoReady);
     }
     setTimeout(logoReady, 1500);
     // Called from C++ once the first editor frame with a viewport image was presented.
     window.verteronEditorReady = function () {
+      traceMark('first editor frame');
       var wait = Math.max(0, LOGO_INTRO_MS - (performance.now() - loaderStart));
       setTimeout(function () {
+        traceMark('loader hidden');
+        if (window.verteronTraceReport) setTimeout(window.verteronTraceReport, 0);
         document.getElementById('loader').classList.add('done');
         document.getElementById('canvas').focus();
       }, wait);
@@ -153,8 +196,9 @@
         document.getElementById('status').textContent = text;
         if (text) document.getElementById('loader-hint').textContent = text;
       },
-      onRuntimeInitialized: function () { document.getElementById('status').style.display = 'none'; },
+      onRuntimeInitialized: function () { traceMark('runtime initialized (wasm ready)'); document.getElementById('status').style.display = 'none'; },
       preRun: [function () {
+        traceMark('preRun (index.js running)');
         if (!logoShown) {
           logoWaiting = true;
           Module.addRunDependency('verteron-loader-logo');

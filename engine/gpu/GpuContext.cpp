@@ -109,6 +109,7 @@ void GpuContext::OnAdapter(wgpu::RequestAdapterStatus status, wgpu::Adapter adap
                 return; // orderly shutdown
             }
             VT_LOG_ERROR("WebGPU device lost ({}): {}", static_cast<u32>(reason), ToStringView(text));
+            m_lostReason = std::string(ToStringView(text));
             m_state = GpuState::Lost;
         });
 
@@ -210,6 +211,14 @@ void GpuContext::Shutdown() {
     if (m_state != GpuState::Failed) {
         m_state = GpuState::Uninitialized;
     }
+}
+
+std::string GpuLostMessage(const std::string& reason) {
+    std::string message = "The GPU device was lost\n";
+    message += reason.empty() ? std::string() : "Reason: " + reason + "\n";
+    message += "Reload the page. If the browser then finds no GPU adapter (see the browser check), its GPU "
+               "process crashed and the browser must be restarted; chrome://gpu lists the reason under Log Messages.";
+    return message;
 }
 
 } // namespace vt

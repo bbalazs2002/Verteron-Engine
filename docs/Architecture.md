@@ -1052,9 +1052,15 @@ erDiagram
   rejtett fájlokat és az esetleges közös felső mappát, létrehozza a projektet, feltölti a szerver által nem
   ismert blobokat (nagyokat darabolva), egy kézi mentést készít, és megnyitja a szerkesztőt. Hibánál a
   félkész projektet törli. Egy `-game.zip`-et (benne `game.pak`) elutasít, mert az nem szerkeszthető.
+  Ugyanez a szerkesztőben: *File > Import project (.zip)...* (a nyitott projektet előbb menti, ha változott,
+  majd megnyitja az újat).
 - Betöltőképernyő: a logóanimáció `preload`-dal, magas prioritással töltődik, és a motor `main()`-je (egy
   futási függőséggel, legfeljebb 1,5 s-ig) megvárja, hogy a logó kirajzolódjon, így az induló munka nem
-  akasztja meg az animáció első képkockáit.
+  akasztja meg az animáció első képkockáit. Mérés: a szerkesztő URL-je `?trace=loader`-rel a konzolba írja az
+  indulás idővonalát (letöltések, `preRun`, WASM kész, projektfájlok, első képkocka), a főszál long taskjait
+  és a képkocka-kimaradásokat (ahol az animáció megállt).
+- GPU-eszköz elvesztésekor a hibaoldal a böngésző okát is kiírja; ha utána nincs adapter, a böngésző
+  GPU-folyamata összeomlott (újraindítás kell, a `chrome://gpu` *Log Messages* része mondja meg, miért).
 - Telepítés: saját aldomain (`<subdomain>`), gyökérútvonal. Az opcionális `BASE_PATH` alútvonalas proxyhoz
   van, a telepítés nem használja.
 

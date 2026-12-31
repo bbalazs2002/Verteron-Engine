@@ -42,6 +42,8 @@ public:
     // The first uncaptured WebGPU error (validation, out of memory), empty if none. Applications stop
     // rendering and show it: after a validation error every later frame would fail the same way.
     const std::string& FirstError() const { return m_firstError; }
+    // The browser's reason after a device loss ("" before), e.g. the GPU process crashed or was reset.
+    const std::string& LostReason() const { return m_lostReason; }
 
     const wgpu::Device& Device() const { return m_device; }
     const wgpu::Queue& Queue() const { return m_queue; }
@@ -58,6 +60,7 @@ private:
     GpuState m_state = GpuState::Uninitialized;
     std::string m_failureReason;
     std::string m_firstError;
+    std::string m_lostReason;
     wgpu::Instance m_instance;
     wgpu::Surface m_surface;
     wgpu::Adapter m_adapter;
@@ -67,5 +70,8 @@ private:
     u32 m_width = 0;
     u32 m_height = 0;
 };
+
+// The page error after a device loss: a title line, then the browser's reason and what usually helps.
+std::string GpuLostMessage(const std::string& reason);
 
 } // namespace vt

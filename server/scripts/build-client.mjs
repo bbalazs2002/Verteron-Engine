@@ -53,7 +53,7 @@ for (const name of ["verteron-icon.svg", "verteron-logo-dark.svg", "verteron-mar
     await cp(path.join(repo, "docs", "design", "logos", name), path.join(out, "brand", name));
 }
 await mkdir(path.join(out, "fonts"), { recursive: true });
-for (const name of ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "JetBrainsMono-Regular.ttf", "Inter-OFL.txt", "JetBrainsMono-OFL.txt"]) {
+for (const name of ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "JetBrainsMono-Regular.ttf", "VerteronDisplay-Regular.ttf", "Inter-OFL.txt", "JetBrainsMono-OFL.txt"]) {
     await cp(path.join(repo, "editor", "assets", "fonts", name), path.join(out, "fonts", name));
 }
 console.log("client built");

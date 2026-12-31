@@ -11,6 +11,7 @@ import type { Bootstrap, BridgeEvent, BridgeRequest, EmscriptenModule } from "./
 import { Workspace } from "./workspace.js";
 import { WorkingCopy, sha256Hex } from "./workingCopy.js";
 import { buildZip } from "./zip.js";
+import { importProject } from "../projectImport.js";
 import { assembleGameExport, PLAYER_FILES } from "../../src/export/gamePackage.js";
 
 declare global {
@@ -18,6 +19,7 @@ declare global {
         verteronProject?: Bootstrap;
         verteronBridge?: unknown;
         verteronShowError?: (message: string, detailsHtml?: string) => void;
+        verteronTraceMark?: (name: string) => void;
         Module: EmscriptenModule;
     }
 }
@@ -98,6 +100,9 @@ function start(boot: Bootstrap): void {
                 break;
             case "import_files":
                 pickFiles();
+                break;
+            case "import_project":
+                pickProjectZip();
                 break;
             case "workspace_open":
                 await workspace?.open();
@@ -183,6 +188,41 @@ function start(boot: Bootstrap): void {
     }
 
     // --- Import: file picker and drag and drop ------------------------------------------------------------
+
+    // Import project: an exported -project.zip becomes a new project (as on the Projects page); this project is
+    // saved first if it has changes, then the page opens the new one.
+    function pickProjectZip(): void {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".zip,application/zip";
+        input.addEventListener("change", () => {
+            const file = input.files?.[0];
+            if (!file) return;
+            // The stages go to the Output Log; the upload percentage only in quarters.
+            let quarter = -1;
+            const status = (text: string) => {
+                const percent = /^Uploading (\d+)%/.exec(text);
+                if (percent) {
+                    const q = Math.floor(Number(percent[1]) / 25);
+                    if (q === quarter) return;
+                    quarter = q;
+                }
+                emit({ type: "message", level: "info", text: `import project: ${text}` });
+            };
+            importProject(api, file, status)
+                .then(async (id) => {
+                    if (dirty) Module._vt_editor_autosave_now?.();
+                    await running; // let the save finish
+                    dirty = false;
+                    emit({ type: "message", level: "info", text: `imported ${file.name}; opening the new project` });
+                    window.location.href = `${boot.projectsUrl.replace(/\/projects$/, "")}/editor/${id}`;
+                })
+                .catch((error: unknown) => {
+                    emit({ type: "message", level: "error", text: `import project: ${(error as Error).message ?? String(error)}` });
+                });
+        });
+        input.click();
+    }
 
     function pickFiles(): void {
         const input = document.createElement("input");
@@ -294,10 +334,12 @@ function start(boot: Bootstrap): void {
         code = new CodeEditor(copy, boot.staticBase, (path) => filesChanged([path], "code"));
         builder = new GameBuilder(api, boot.project.id, copy, emit, (paths) => filesChanged(paths, "build"));
         (async () => {
+            window.verteronTraceMark?.("loading the project files");
             const latest = await sync!.latestSaveId();
             if (latest) {
                 await sync!.loadSave(latest, (done, total) => Module.setStatus?.(`Loading project files ${done}/${total}`));
             }
+            window.verteronTraceMark?.("project files loaded");
             await sync!.emitSaves();
             bridge.ready = true;
             Module.removeRunDependency("verteron-project");

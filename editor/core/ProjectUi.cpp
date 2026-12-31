@@ -85,7 +85,14 @@ void ProjectUi::DrawFileMenuItems() {
     }
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Upload files into the project's assets/ folder (or drop them onto the editor).\n"
-                          "An exported project (.zip) is opened from the Projects page: Import project.");
+                          "An exported project (.zip) is opened with Import project.");
+    }
+    if (ImGui::MenuItem("Import project (.zip)...")) {
+        m_session.ImportProject();
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Make a new project from an exported project (a -project.zip) and open it.\n"
+                          "This project is saved first; it stays in the Projects list.");
     }
     switch (m_session.Workspace()) {
     case WorkspaceState::Connected:
@@ -135,11 +142,11 @@ void ProjectUi::DrawUnavailableFileMenuItems() {
         const char* label;
         const char* shortcut;
     };
-    static constexpr Item kGroups[][4] = {
-        {{"Save", "Ctrl+S"}, {"Save version...", nullptr}, {"Saves...", nullptr}, {nullptr, nullptr}},
-        {{"Build game code", "Ctrl+B"}, {"Build on save", nullptr}, {nullptr, nullptr}, {nullptr, nullptr}},
-        {{"Upload files...", nullptr}, {"Open local folder...", nullptr}, {"Export project (.zip)", nullptr},
-         {"Export game (.zip)", nullptr}},
+    static constexpr Item kGroups[][5] = {
+        {{"Save", "Ctrl+S"}, {"Save version...", nullptr}, {"Saves...", nullptr}, {nullptr, nullptr}, {nullptr, nullptr}},
+        {{"Build game code", "Ctrl+B"}, {"Build on save", nullptr}, {nullptr, nullptr}, {nullptr, nullptr}, {nullptr, nullptr}},
+        {{"Upload files...", nullptr}, {"Import project (.zip)...", nullptr}, {"Open local folder...", nullptr},
+         {"Export project (.zip)", nullptr}, {"Export game (.zip)", nullptr}},
     };
     bool first = true;
     for (const auto& group : kGroups) {

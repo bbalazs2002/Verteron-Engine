@@ -33,7 +33,20 @@ namespace {
 // Shows a message in the page (the HTML shell provides window.verteronShowError).
 EM_JS(void, vt_show_page_error, (const char* message), {
     if (window.verteronShowError) {
-        window.verteronShowError(UTF8ToString(message));
+        // The first line is the title, the rest (if any) the explanation below it.
+        const text = UTF8ToString(message);
+        const lines = text.split('\n');
+        let details;
+        if (lines.length > 1) {
+            const box = document.createElement('div');
+            for (const line of lines.slice(1)) {
+                const paragraph = document.createElement('p');
+                paragraph.textContent = line;
+                box.appendChild(paragraph);
+            }
+            details = box.innerHTML;
+        }
+        window.verteronShowError(lines[0], details);
     }
 });
 void ShowPageError(const std::string& message) {
@@ -297,7 +310,7 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
     case GpuState::Lost:
         if (!m_failureReported) {
             m_failureReported = true;
-            ShowPageError(m_gpu.State() == GpuState::Lost ? "The GPU device was lost." : m_gpu.FailureReason());
+            ShowPageError(m_gpu.State() == GpuState::Lost ? GpuLostMessage(m_gpu.LostReason()) : m_gpu.FailureReason());
         }
         return true; // keep the page alive so the message stays visible
     default:
