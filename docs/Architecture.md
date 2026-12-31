@@ -1055,11 +1055,14 @@ erDiagram
   A szerkesztőben *File > Import project (.zip)...* a nyitott projekt fájljait cseréli a zip tartalmára:
   figyelmeztet, előbb kézi mentést készít („Before import”, a *Saves...* visszahozza), és ha az nem sikerül,
   semmit nem cserél; a cserét visszaállításként tölti újra, és autosave-ként menti.
-- Betöltőképernyő: a logóanimáció `preload`-dal, magas prioritással töltődik, és a motor `main()`-je (egy
-  futási függőséggel, legfeljebb 1,5 s-ig) megvárja, hogy a logó kirajzolódjon, így az induló munka nem
-  akasztja meg az animáció első képkockáit. Mérés: a szerkesztő URL-je `?trace=loader`-rel a konzolba írja az
-  indulás idővonalát (letöltések, `preRun`, WASM kész, projektfájlok, első képkocka), a főszál long taskjait
-  és a képkocka-kimaradásokat (ahol az animáció megállt).
+- Betöltőképernyő: a logóanimáció `preload`-dal, magas prioritással töltődik. A motor `main()`-je (GPU-eszköz,
+  shaderek és pipeline-ok, jelenet) kb. fél másodpercig blokkolja a főszálat, ami az SVG-animációt az intró
+  közepén megállította (mérés: 0.8.1, egy 480 ms-os long task). Ezért a `main()` egy futási függőséggel az
+  intró végéig vár (a WASM és a projektfájlok közben töltődnek), az animáció helyére az álló logó úszik be
+  (az intró utolsó képe, ugyanabban a dobozban), és csak utána indul a motor; az állókép nem tud akadni. Ha a
+  logó 1,5 s alatt nem töltődik be, semmi nem vár rá. Mérés: a szerkesztő URL-je `?trace=loader`-rel a
+  konzolba írja az indulás idővonalát (letöltések, `preRun`, WASM kész, projektfájlok, első képkocka), a
+  főszál long taskjait és a képkocka-kimaradásokat (ahol az animáció megállt).
 - GPU-eszköz elvesztésekor a hibaoldal a böngésző okát is kiírja; ha utána nincs adapter, a böngésző
   GPU-folyamata összeomlott (újraindítás kell, a `chrome://gpu` *Log Messages* része mondja meg, miért).
 - Telepítés: saját aldomain (`<subdomain>`), gyökérútvonal. Az opcionális `BASE_PATH` alútvonalas proxyhoz

@@ -58,8 +58,11 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       process crashed); the demo scene is fine. Not reproduced yet; waiting for the console line
       "WebGPU device lost (...)" / the page's reason and `chrome://gpu` Log Messages. Suspects: what Spire
       Play adds over the demo (game UI pages, the game camera with near plane 0.05, the game module).
-- [ ] **Loading animation stutter:** measure with `?trace=loader` (long tasks and frame gaps against the
-      start-up marks) before changing more.
+- [x] **Loading animation stutter:** `?trace=loader` (v0.8.1, user) showed one 480 ms long task right after
+      "runtime initialized" (main(): device, shaders, pipelines, scene) at 1.3 s into the intro. main() now
+      waits for the intro's end, and a still logo fades in over the animation before it starts.
+- [ ] Shorter editor start-up: the 480 ms main() task (createRenderPipelineAsync / compute pipelines in
+      the background, lazy panel resources) would let the editor appear sooner.
 - [ ] **Next round (user, 2026-12-31):** in the editor's Play mode the mouse and keyboard are released with
       **Shift+Esc** only; remove Ctrl+Shift+Esc and Shift+F1 (`EditorApp.cpp` KeyEvent, the viewport overlay
       and status texts, Architecture's Editor Play input paragraph, Spire.md, the tests). Mind that the plain

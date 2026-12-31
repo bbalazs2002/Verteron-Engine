@@ -7,6 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="brand/verteron-icon.svg">
   <!-- The loading animation first: it must be ready before the engine's start-up keeps the main thread busy. -->
   <link rel="preload" href="brand/verteron-logo-dark-animated.svg" as="image" type="image/svg+xml" fetchpriority="high">
+  <link rel="preload" href="brand/verteron-logo-dark.svg" as="image" type="image/svg+xml">
   <style>
     /* Verteron design tokens (docs/design/VisualDesign.md). Fonts fall back to system fonts here:
        the shell must not wait for web fonts before showing loading or error states. */
@@ -39,7 +40,13 @@
               justify-content: center; gap: 18px; background:
                 radial-gradient(ellipse 55% 45% at 50% 40%, rgba(245, 158, 11, 0.08), transparent 70%),
                 var(--verteron-bg); transition: opacity 0.25s ease; }
-    #loader img { width: min(360px, 60vw); height: auto; }
+    #loader .logo { position: relative; width: min(360px, 60vw); }
+    #loader .logo img { display: block; width: 100%; height: auto; transition: opacity 0.3s ease; }
+    /* The still logo (the intro's last frame) replaces the animation before the engine's start-up blocks the
+       main thread for a moment: a still image cannot stutter. Same artwork box as the animated file. */
+    #loader .logo #loader-still { position: absolute; inset: 0; opacity: 0; }
+    #loader .logo.still #loader-still { opacity: 1; }
+    #loader .logo.still #loader-logo { opacity: 0; }
     #loader .hint { color: var(--verteron-text-muted); font: 11px/1.6 var(--font-mono); letter-spacing: 0.04em; }
     #loader.done { opacity: 0; pointer-events: none; }
     #error { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; padding: 16px;
@@ -61,7 +68,9 @@
 </head>
 <body>
   <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
-  <div id="loader"><img id="loader-logo" src="brand/verteron-logo-dark-animated.svg" alt="Verteron Engine" fetchpriority="high" decoding="sync">
+  <div id="loader"><div class="logo" id="loader-logo-box">
+    <img id="loader-logo" src="brand/verteron-logo-dark-animated.svg" alt="Verteron Engine" fetchpriority="high" decoding="sync">
+    <img id="loader-still" src="brand/verteron-logo-dark.svg" alt="" aria-hidden="true"></div>
     <div class="hint" id="loader-hint">Starting the editor…</div></div>
   <div id="status">Loading…</div>
   <div id="error"><div class="box" role="alert">
@@ -82,6 +91,7 @@
     window.verteronShowError = verteronShowError;
     // The loading screen stays until the logo's intro has played once (its looping details are not
     // waited for): the intro ends at about 3.95 s after the SVG loaded (verteron-logo-dark-animated.svg).
+    // With the start-up after the intro the wait below is normally zero.
     // Loader trace (add ?trace=loader to the URL): the console gets the start-up timeline, the main-thread long
     // tasks and the frame gaps (a gap is where the logo animation stood still), to find what makes it stutter.
     var loaderTrace = /[?&]trace=loader\b/.test(location.search);
@@ -124,24 +134,37 @@
     var LOGO_INTRO_MS = 4000;
     var loaderStart = performance.now();
     var logo = document.getElementById('loader-logo');
-    // The engine's main() waits until the logo is loaded and painted (at most 1.5 s), so that the heavy
-    // start-up work does not compete with the animation's first frames, which made it stutter.
+    // The engine's start-up (main(): GPU device, shaders and pipelines, the scene) blocks the main thread for
+    // about half a second, which froze the SVG animation in the middle of its intro (measured with
+    // ?trace=loader). So main() waits (a run dependency) until the intro has played; the still logo then
+    // fades in over the animation, and the engine starts once it is shown. The project files and the WASM
+    // load meanwhile. A logo that does not load within 1.5 s holds nothing up.
+    var LOGO_FADE_MS = 300;
     var logoShown = false;
     var logoWaiting = false;
+    var logoLoaded = false;
     function logoReady() {
       if (logoShown) return;
       logoShown = true;
-      traceMark('logo painted (main() may start)');
+      traceMark('still logo shown (main() may start)');
       if (logoWaiting) Module.removeRunDependency('verteron-loader-logo');
     }
-    function afterPaint() { requestAnimationFrame(function () { requestAnimationFrame(logoReady); }); }
-    if (logo.complete) {
-      afterPaint();
+    function afterIntro() {
+      var left = Math.max(0, LOGO_INTRO_MS - (performance.now() - loaderStart));
+      setTimeout(function () {
+        traceMark('logo intro played');
+        document.getElementById('loader-logo-box').classList.add('still');
+        setTimeout(logoReady, LOGO_FADE_MS + 20);
+      }, left);
+    }
+    function onLogoLoaded() { if (!logoLoaded) { logoLoaded = true; afterIntro(); } }
+    if (logo.complete && logo.naturalWidth > 0) {
+      onLogoLoaded();
     } else {
-      logo.addEventListener('load', function () { loaderStart = performance.now(); traceMark('logo loaded'); afterPaint(); });
+      logo.addEventListener('load', function () { loaderStart = performance.now(); traceMark('logo loaded'); onLogoLoaded(); });
       logo.addEventListener('error', logoReady);
     }
-    setTimeout(logoReady, 1500);
+    setTimeout(function () { if (!logoLoaded) logoReady(); }, 1500);
     // Called from C++ once the first editor frame with a viewport image was presented.
     window.verteronEditorReady = function () {
       traceMark('first editor frame');
