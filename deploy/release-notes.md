@@ -2,6 +2,22 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.8.2: Smooth editor loading animation
+
+A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
+
+- Editor loading screen: the animated logo is now an animated WebP, an intro played once (7.2 s)
+  followed by a seamless 6.4 s loop, instead of the animated SVG. The SVG stood still while the engine's
+  start-up blocked the browser's main thread (`?trace=loader` showed one 480 ms task); animated images
+  keep playing during the start-up. 1.5x size, 25 fps, quality 55 with alpha (658 KB intro, 760 KB loop;
+  the loop file only loads if the start-up takes longer than the intro). The engine starts at once again,
+  without waiting for the intro. Reduced motion shows the still logo.
+- The logo SVGs' idle loop animations share one 6.4 s period.
+- A new *Loader logo* GitHub workflow (`tools/logo/render_loader_webp.mjs`) renders the WebP files from
+  the SVG.
+- Editor Play keys are unchanged in this release (Ctrl+Shift+Esc or Shift+F1); Shift+Esc comes later.
+- No new settings, volumes or migrations: updating from 0.8.1 needs no input (Installer 0.6.1 or newer).
+
 ## New in 0.8.1: Import project in the editor, display font and diagnostics
 
 A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.

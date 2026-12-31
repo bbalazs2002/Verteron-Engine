@@ -1,6 +1,6 @@
 # Verteron Engine — Architektúra
 
-> Állapot: **2026-12-31**, v0.8.1 után. A fejezetek elején az **Állapot** sor mondja meg, mi készült el és mi
+> Állapot: **2026-12-31**, v0.8.2 után. A fejezetek elején az **Állapot** sor mondja meg, mi készült el és mi
 > terv még; a részletes haladás és a nyitott tételek a [WORKLOG.md](WORKLOG.md)-ben vannak.
 > Referencia: `reference/ConeStepMapping_thesis` (*thesis*), `reference/Geommod_Beadendo_2` (*Geommod*).
 > Nyelv: ez a terv magyar; a dokumentáció, a kódkommentek, a felület szövegei, a mappák és a fájlok nevei
