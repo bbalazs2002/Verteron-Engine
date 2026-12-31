@@ -2,6 +2,24 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.7.0: game flow and prefabs for game code (SDK 0.8.0)
+
+This is the release candidate for 1.0.0, and 1.0.0 may ship with the same content.
+
+- Game code: the [SDK 0.8.0](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.8.0)
+  (module ABI 8) adds `SystemContext::Clone` (copies an entity with its subtree, for prefabs),
+  `vt::FindMesh` / `vt::FindMaterial` (look up catalog assets by name for `vt::MeshRenderer`),
+  `vt::ResetScene()` (restarts the scene from the snapshot taken when Play or the game started),
+  `vt::SetTimeScale` / `vt::TimeScale` (scales world systems, physics, particles and `DeltaTime`;
+  `UnscaledDeltaTime()` keeps menus running while paused), and the engine components `vt::Visibility`,
+  `vt::MeshRenderer`, `vt::Light` and `vt::Spin`. Modules built with older SDKs keep working.
+- Editor: *File > Load demo > Demo / Spire* loads a sample scene (Spire, a first-person sample game, is
+  disabled until it ships); *Duplicate* uses the same subtree copy as `Clone`.
+- Docs: the Spire sample game plan, 2D mode and more game code services in M10, new development
+  opportunities (SDF implicit shapes, spatial partitioning, bounding geometry, resolving name lookups at
+  export), and the manual verification plan for 1.0.0.
+- No new settings, volumes or migrations: updating from 0.6.0 needs no input.
+
 ## New in 0.6.0: GPU particles; release candidate for 1.0 (M8 complete)
 
 This is the release candidate for 1.0.0: M8 (physics, animation, game UI, keyboard and mouse input and
