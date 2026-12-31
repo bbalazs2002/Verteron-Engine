@@ -5,6 +5,10 @@ name: Loader logo
 
 on:
   workflow_dispatch:
+    inputs:
+      quality: { description: "WebP quality (0-100)", default: "80" }
+      fps: { description: "Frames per second", default: "30" }
+      scale: { description: "Pixels per CSS pixel (the logo is 360 CSS px wide)", default: "2" }
   push:
     branches: [main]
     paths:
@@ -31,8 +35,9 @@ jobs:
         run: |
           CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
           node tools/logo/render_loader_webp.mjs --chrome "$CHROME" \
-            --svg docs/design/logos/verteron-logo-dark-animated.svg --out out --name verteron-logo-dark
+            --svg docs/design/logos/verteron-logo-dark-animated.svg --out out --name verteron-logo-dark \
+            --quality "${{ inputs.quality || '80' }}" --fps "${{ inputs.fps || '30' }}" --scale "${{ inputs.scale || '2' }}"
       - uses: actions/upload-artifact@v7
         with:
-          name: loader-logo-webp
+          name: loader-logo-webp-q${{ inputs.quality || '80' }}-${{ inputs.fps || '30' }}fps-x${{ inputs.scale || '2' }}
           path: out/*.webp
