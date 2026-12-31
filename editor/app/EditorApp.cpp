@@ -171,7 +171,7 @@ bool EditorApp::CreateEditor() {
     m_gameCode->SetGeometry(&m_geometry);
     m_gameCode->SetAnimations(&m_animations);
     m_gameCode->SetCatalog(&m_catalog);
-    m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }});
+    m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }, {}}); // Spire: not built in yet
     if (bridge) {
         OpenProject(*bridge);
     } else {
