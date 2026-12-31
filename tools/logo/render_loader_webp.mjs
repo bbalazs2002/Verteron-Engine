@@ -10,7 +10,8 @@
 //
 // Usage: node tools/logo/render_loader_webp.mjs --chrome <path> --svg <file> --out <dir>
 //            [--name verteron-logo-dark] [--width 360] [--scale 2] [--fps 30] [--intro 7.2] [--loop 6.4]
-//            [--quality 80]
+//            [--quality 80] [--background transparent | <CSS colour>]
+// An opaque background (the loading screen's colour) compresses far better than an alpha channel.
 // Writes <out>/<name>-intro.webp and <out>/<name>-loop.webp. Needs img2webp on the PATH (Debian: webp).
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -19,7 +20,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 function parseArgs(argv) {
-  const args = { name: 'verteron-logo-dark', width: '360', scale: '2', fps: '30', intro: '7.2', loop: '6.4', quality: '80' };
+  const args = { name: 'verteron-logo-dark', width: '360', scale: '2', fps: '30', intro: '7.2', loop: '6.4', quality: '80',
+  background: 'transparent' };
   for (let i = 2; i < argv.length; i += 2) args[argv[i].replace(/^--/, '')] = argv[i + 1];
   if (!args.chrome || !args.svg || !args.out) {
     console.error('usage: render_loader_webp.mjs --chrome <path> --svg <file> --out <dir>');
@@ -84,7 +86,7 @@ await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0,
 // an <img> would show it.
 const svg = readFileSync(args.svg, 'utf8').replace(/^<\?xml[^>]*>\s*/, '');
 const html = `<!doctype html><html><head><style>html,body{margin:0;background:transparent}
-#box{width:${width}px;overflow:hidden}#box>svg{display:block;width:100%;height:auto;overflow:hidden!important}</style></head>
+#box{width:${width}px;overflow:hidden;background:${args.background}}#box>svg{display:block;width:100%;height:auto;overflow:hidden!important}</style></head>
 <body><div id="box">${svg}</div></body></html>`;
 const { frameTree } = await send('Page.getFrameTree', {}, sessionId);
 await send('Page.setDocumentContent', { frameId: frameTree.frame.id, html }, sessionId);
