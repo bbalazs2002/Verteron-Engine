@@ -2,6 +2,21 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.6.0: GPU particles; release candidate for 1.0 (M8 complete)
+
+This is the release candidate for 1.0.0: M8 (physics, animation, game UI, keyboard and mouse input and
+particles) is complete, and 1.0.0 may ship with the same content.
+
+- Simple GPU particles: new `ParticleEmitter` component: emission rate, burst, lifetime and speed ranges,
+  emission cone around +Y, shape radius, acceleration, drag, start/end size and colour, additive or alpha
+  blending. The particles are simulated on the GPU in a compute pass and drawn as soft, camera-facing quads
+  into the HDR image, depth-tested against the scene.
+- Editor: *Create > Particle emitter* (also in the Outliner's menu); Edit mode previews the selected
+  emitters, Play runs all of them and Pause holds them. The demo scene's sun gets flares.
+- Game code: the [SDK 0.7.0](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.7.0)
+  adds `vt::ParticleEmitter`; the module ABI stays 7, so modules built with older SDKs keep working.
+- No new settings, volumes or migrations: updating from 0.5.0 needs no input.
+
 ## New in 0.5.0: game UI and input (M8, part 3)
 
 - Game UI basics: new components `UiRect`, `UiPanel`, `UiText`, `UiButton` and `UiSlider`, laid out in
