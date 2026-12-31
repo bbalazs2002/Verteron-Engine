@@ -41,6 +41,7 @@ struct SaveEntry {
 struct UploadEntry {
     enum class State : u8 { Running, Done, Failed };
     std::string name;
+    std::string path; // where it went in the project, e.g. "assets/rock.obj"
     u64 loaded = 0;
     u64 total = 0;
     State state = State::Running;

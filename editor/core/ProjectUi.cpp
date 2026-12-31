@@ -80,8 +80,12 @@ void ProjectUi::DrawFileMenuItems() {
         ImGui::SetTooltip("Compile the game code whenever a file under src/ is saved.");
     }
     ImGui::Separator();
-    if (ImGui::MenuItem("Import files...")) {
+    if (ImGui::MenuItem("Upload files...")) {
         m_session.ImportFiles();
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Upload files into the project's assets/ folder (or drop them onto the editor).\n"
+                          "An exported project (.zip) is opened from the Projects page: Import project.");
     }
     switch (m_session.Workspace()) {
     case WorkspaceState::Connected:
@@ -134,7 +138,7 @@ void ProjectUi::DrawUnavailableFileMenuItems() {
     static constexpr Item kGroups[][4] = {
         {{"Save", "Ctrl+S"}, {"Save version...", nullptr}, {"Saves...", nullptr}, {nullptr, nullptr}},
         {{"Build game code", "Ctrl+B"}, {"Build on save", nullptr}, {nullptr, nullptr}, {nullptr, nullptr}},
-        {{"Import files...", nullptr}, {"Open local folder...", nullptr}, {"Export project (.zip)", nullptr},
+        {{"Upload files...", nullptr}, {"Open local folder...", nullptr}, {"Export project (.zip)", nullptr},
          {"Export game (.zip)", nullptr}},
     };
     bool first = true;

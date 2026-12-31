@@ -224,8 +224,8 @@ void FileManagerView::DrawToolbar(EditorContext& context) {
     }
     ImGui::SameLine();
     ImGui::BeginDisabled(!project);
-    if (EditorTheme::IconButton(ICON_VT_UPLOAD "##import", project ? "Import files (or drop files onto the editor)"
-                                                                   : "Import files\nAvailable inside a server project: open the editor from the Projects page.") &&
+    if (EditorTheme::IconButton(ICON_VT_UPLOAD "##import", project ? "Upload files into assets/ (or drop files onto the editor)"
+                                                                   : "Upload files\nAvailable inside a server project: open the editor from the Projects page.") &&
         project) {
         context.Project()->ImportFiles();
     }
@@ -388,7 +388,7 @@ void FileManagerView::DrawList(EditorContext& context) {
             Paste(context, m_folder);
         }
         const bool project = context.Project() != nullptr;
-        if (ImGui::MenuItem(ICON_VT_UPLOAD "  Import files...", nullptr, false, project) && project) {
+        if (ImGui::MenuItem(ICON_VT_UPLOAD "  Upload files...", nullptr, false, project) && project) {
             context.Project()->ImportFiles();
         }
         ProjectOnlyTooltip(project);

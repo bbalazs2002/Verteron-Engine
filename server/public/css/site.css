@@ -149,6 +149,9 @@ input[aria-invalid=true] { border-color: var(--verteron-err); }
 /* Projects. */
 .new-project { display: flex; gap: 10px; margin: 0.5rem 0 1.5rem; }
 .new-project input { flex: 1; }
+#import-project-status { margin: -1rem 0 1.25rem; }
+#import-project-status:empty { display: none; }
+.hint.err { color: #fca5a5; }
 .projects { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .project { display: flex; align-items: stretch; border: 1px solid var(--verteron-border); border-radius: 6px; background: var(--verteron-surface); }
 .project:hover { border-color: var(--verteron-border-beam); }

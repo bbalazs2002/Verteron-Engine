@@ -19,6 +19,47 @@ async function parallel<T>(items: T[], limit: number, run: (item: T) => Promise<
     await Promise.all(workers);
 }
 
+// Uploads one blob of a project (`projectPath`: "/projects/<id>"); large ones in resumable chunks. `onProgress`
+// gets the bytes sent so far. Shared by the editor's saves and the Projects page's import.
+export async function uploadBlob(
+    api: Api,
+    projectPath: string,
+    limits: { directBlobBytes: number },
+    hash: string,
+    data: Uint8Array,
+    onProgress?: (loaded: number) => void,
+): Promise<void> {
+    if (data.length <= limits.directBlobBytes) {
+        await api.putBytes(`${projectPath}/blobs/${hash}`, data, onProgress);
+        onProgress?.(data.length);
+        return;
+    }
+    type Status = { id: string; chunkBytes: number; receivedBytes: number; sizeBytes: number };
+    const begun = await api.json<Status | { done: true }>("POST", `${projectPath}/uploads`, { hash, size: data.length });
+    if ("done" in begun) {
+        onProgress?.(data.length);
+        return;
+    }
+    let status: Status = begun;
+    let failures = 0;
+    while (status.receivedBytes < data.length) {
+        const index = Math.floor(status.receivedBytes / status.chunkBytes);
+        const start = index * status.chunkBytes;
+        const chunk = data.subarray(start, Math.min(start + status.chunkBytes, data.length));
+        try {
+            status = await api.putBytes<Status>(`/uploads/${status.id}/chunks/${index}`, chunk, (loaded) => onProgress?.(start + loaded));
+            failures = 0;
+        } catch (error) {
+            // Resume after a network hiccup from what the server has (a few tries, growing pauses).
+            if (!(error instanceof ApiError) || error.status !== 0 || ++failures > 5) throw error;
+            await new Promise((r) => setTimeout(r, 1000 * failures));
+            status = await api.json<Status>("GET", `/uploads/${status.id}`);
+        }
+    }
+    await api.json("POST", `/uploads/${status.id}/complete`);
+    onProgress?.(data.length);
+}
+
 export function displayTime(iso: string): string {
     const date = new Date(iso);
     return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
@@ -79,37 +120,7 @@ export class ProjectSync {
 
     // Uploads one blob; large ones in resumable chunks. `onProgress` gets the bytes sent so far.
     async uploadBlob(hash: string, data: Uint8Array, onProgress?: (loaded: number) => void): Promise<void> {
-        if (data.length <= this.boot.limits.directBlobBytes) {
-            await this.api.putBytes(`${this.projectPath}/blobs/${hash}`, data, onProgress);
-            onProgress?.(data.length);
-            return;
-        }
-        type Status = { id: string; chunkBytes: number; receivedBytes: number; sizeBytes: number };
-        const begun = await this.api.json<Status | { done: true }>("POST", `${this.projectPath}/uploads`, { hash, size: data.length });
-        if ("done" in begun) {
-            onProgress?.(data.length);
-            return;
-        }
-        let status: Status = begun;
-        let failures = 0;
-        while (status.receivedBytes < data.length) {
-            const index = Math.floor(status.receivedBytes / status.chunkBytes);
-            const start = index * status.chunkBytes;
-            const chunk = data.subarray(start, Math.min(start + status.chunkBytes, data.length));
-            try {
-                status = await this.api.putBytes<Status>(`/uploads/${status.id}/chunks/${index}`, chunk, (loaded) =>
-                    onProgress?.(start + loaded),
-                );
-                failures = 0;
-            } catch (error) {
-                // Resume after a network hiccup from what the server has (a few tries, growing pauses).
-                if (!(error instanceof ApiError) || error.status !== 0 || ++failures > 5) throw error;
-                await new Promise((r) => setTimeout(r, 1000 * failures));
-                status = await this.api.json<Status>("GET", `/uploads/${status.id}`);
-            }
-        }
-        await this.api.json("POST", `/uploads/${status.id}/complete`);
-        onProgress?.(data.length);
+        await uploadBlob(this.api, this.projectPath, this.boot.limits, hash, data, onProgress);
     }
 
     // Uploads every file of the manifest the server does not have from this user.

@@ -13,9 +13,14 @@
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="text" name="name" placeholder="New project name" maxlength="80" required aria-label="New project name">
     <button class="btn-beam">Create project</button>
+    <button type="button" class="btn-ghost" id="import-project" data-api="<%= base %>/api" data-csrf="<%= csrf %>"
+            data-editor="<%= base %>/editor/" title="A project exported from the editor (File > Export project, a -project.zip)">Import project…</button>
+    <input type="file" id="import-project-file" accept=".zip,application/zip" hidden>
   </form>
+  <p class="hint" id="import-project-status" role="status" aria-live="polite"></p>
   <% if (projects.length === 0) { %>
-    <p class="empty">No projects yet. Create one above: it opens in the editor with a starter scene.</p>
+    <p class="empty">No projects yet. Create one above: it opens in the editor with a starter scene. Or import a project
+      exported from the editor (a -project.zip).</p>
   <% } else { %>
     <ul class="projects">
       <% for (const p of projects) { %>

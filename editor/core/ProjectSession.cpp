@@ -229,10 +229,15 @@ ProjectEffects ProjectSession::Apply(const JsonValue& event) {
         const std::string& state = Str(event, "state");
         it->state = state == "done" ? UploadEntry::State::Done : state == "failed" ? UploadEntry::State::Failed : UploadEntry::State::Running;
         it->error = Str(event, "error");
+        if (const std::string& path = Str(event, "path"); !path.empty()) {
+            it->path = path;
+        }
         if (it->state == UploadEntry::State::Failed) {
             VT_LOG_ERROR("upload: {}: {}", name, it->error);
         } else if (it->state == UploadEntry::State::Done) {
-            VT_LOG_INFO("upload: {} ({} bytes)", name, it->total);
+            const usize slash = it->path.rfind('/');
+            VT_LOG_INFO("upload: {} ({} bytes) is in the project's {} folder", name, it->total,
+                        slash == std::string::npos ? std::string("top") : it->path.substr(0, slash + 1));
         }
     } else if (type == "files_changed") {
         if (const JsonValue* paths = event.Find("paths")) {

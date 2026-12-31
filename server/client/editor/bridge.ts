@@ -150,7 +150,8 @@ function start(boot: Bootstrap): void {
     function exportZip(): void {
         if (!copy) return;
         const files = copy.list().map((f) => ({ path: f.path, data: copy!.read(f.path) }));
-        const name = `${boot.project.name.replace(/[^\w.-]+/g, "_") || "project"}.zip`;
+        // "-project": the editable project (opened again from the Projects page), not the playable game.
+        const name = `${boot.project.name.replace(/[^\w.-]+/g, "_") || "project"}-project.zip`;
         download(buildZip(files), name);
         emit({ type: "message", level: "info", text: `exported ${files.length} files as ${name}` });
     }
@@ -171,9 +172,11 @@ function start(boot: Bootstrap): void {
             const result = assembleGameExport({ name: boot.project.name, engine: boot.version, projectFiles, player });
             for (const warning of result.warnings) emit({ type: "message", level: "warning", text: `export: ${warning}` });
             const zip = buildZip(result.files.map((f) => ({ path: `${result.folder}/${f.path}`, data: f.data })));
-            download(zip, `${result.folder}.zip`);
+            // "-game": the playable game for hosting, not the project.
+            const zipName = `${result.folder}-game.zip`;
+            download(zip, zipName);
             const megabytes = (zip.size / (1024 * 1024)).toFixed(1);
-            emit({ type: "message", level: "info", text: `exported the game as ${result.folder}.zip (${result.packaged.length} project files, ${megabytes} MB); see HOSTING.md inside` });
+            emit({ type: "message", level: "info", text: `exported the game as ${zipName} (${result.packaged.length} project files, ${megabytes} MB); see HOSTING.md inside` });
         } catch (error) {
             emit({ type: "message", level: "error", text: `game export failed: ${(error as Error).message}` });
         }
@@ -196,7 +199,7 @@ function start(boot: Bootstrap): void {
         const accepted: Array<{ file: File; path: string; data: Uint8Array; hash: string }> = [];
         for (const file of files) {
             if (file.size > boot.limits.maxBlobBytes) {
-                emit({ type: "upload", name: file.name, loaded: 0, total: file.size, state: "failed", error: "The file is too large." });
+                emit({ type: "upload", name: file.name, path: `assets/${file.name}`, loaded: 0, total: file.size, state: "failed", error: "The file is too large." });
                 continue;
             }
             const name = file.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_");
@@ -213,7 +216,7 @@ function start(boot: Bootstrap): void {
         for (const item of accepted) {
             const name = item.file.name;
             const total = item.data.length;
-            emit({ type: "upload", name, loaded: 0, total, state: "running" });
+            emit({ type: "upload", name, path: item.path, loaded: 0, total, state: "running" });
             try {
                 const { missing } = await api.json<{ missing: string[] }>("POST", `/projects/${boot.project.id}/blobs/missing`, { hashes: [item.hash] });
                 if (missing.length > 0) {
@@ -225,7 +228,7 @@ function start(boot: Bootstrap): void {
                         }
                     });
                 }
-                emit({ type: "upload", name, loaded: total, total, state: "done" });
+                emit({ type: "upload", name, path: item.path, loaded: total, total, state: "done" });
             } catch (error) {
                 emit({ type: "upload", name, loaded: 0, total, state: "failed", error: (error as Error).message });
             }
@@ -235,7 +238,7 @@ function start(boot: Bootstrap): void {
     function installDropzone(): void {
         const overlay = document.createElement("div");
         overlay.id = "vt-drop";
-        overlay.textContent = "Drop files to import them into assets/";
+        overlay.textContent = "Drop files to upload them into assets/";
         const style = document.createElement("style");
         style.textContent = `#vt-drop { position: fixed; inset: 12px; z-index: 40; display: none; align-items: center;
             justify-content: center; border: 2px dashed #f59e0b; border-radius: 10px; background: rgba(11,13,18,.82);

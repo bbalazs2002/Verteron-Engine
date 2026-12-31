@@ -98,10 +98,21 @@ void DrawUploads(std::span<const UploadEntry> uploads) {
         ImGui::PopStyleColor();
         ImGui::TableNextColumn();
         switch (upload.state) {
-        case UploadEntry::State::Done:
+        case UploadEntry::State::Done: {
             ImGui::PushStyleColor(ImGuiCol_Text, Palette::Ok);
-            ImGui::TextUnformatted("Done");
+            // Where the file went inside the project.
+            const usize slash = upload.path.rfind('/');
+            const std::string folder = slash == std::string::npos ? std::string() : upload.path.substr(0, slash + 1);
+            if (folder.empty()) {
+                ImGui::TextUnformatted("Done");
+            } else {
+                ImGui::Text("Done: in %s", folder.c_str());
+                if (ImGui::IsItemHovered()) {
+                    ImGui::SetTooltip("Project/%s", upload.path.c_str());
+                }
+            }
             break;
+        }
         case UploadEntry::State::Running:
             ImGui::PushStyleColor(ImGuiCol_Text, Palette::Beam);
             ImGui::Text("Uploading %d%%", static_cast<int>(fraction * 100.0f));
@@ -123,7 +134,7 @@ void UploadsPanel::OnGui(EditorContext& context) {
     const bool available = project != nullptr;
     ImGui::BeginDisabled(!available);
     const std::string suffix = available ? std::string() : std::string("\n") + kProjectOnlyHint;
-    if (EditorTheme::IconButton(ICON_VT_UPLOAD "##import", ("Import files" + suffix).c_str()) && project != nullptr) {
+    if (EditorTheme::IconButton(ICON_VT_UPLOAD "##import", ("Upload files into assets/" + suffix).c_str()) && project != nullptr) {
         project->ImportFiles();
     }
     ImGui::SameLine();

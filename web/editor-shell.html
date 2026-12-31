@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Verteron Editor</title>
   <link rel="icon" type="image/svg+xml" href="brand/verteron-icon.svg">
+  <!-- The loading animation first: it must be ready before the engine's start-up keeps the main thread busy. -->
+  <link rel="preload" href="brand/verteron-logo-dark-animated.svg" as="image" type="image/svg+xml" fetchpriority="high">
   <style>
     /* Verteron design tokens (docs/design/VisualDesign.md). Fonts fall back to system fonts here:
        the shell must not wait for web fonts before showing loading or error states. */
@@ -59,7 +61,7 @@
 </head>
 <body>
   <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
-  <div id="loader"><img id="loader-logo" src="brand/verteron-logo-dark-animated.svg" alt="Verteron Engine">
+  <div id="loader"><img id="loader-logo" src="brand/verteron-logo-dark-animated.svg" alt="Verteron Engine" fetchpriority="high" decoding="sync">
     <div class="hint" id="loader-hint">Starting the editor…</div></div>
   <div id="status">Loading…</div>
   <div id="error"><div class="box" role="alert">
@@ -83,9 +85,23 @@
     var LOGO_INTRO_MS = 4000;
     var loaderStart = performance.now();
     var logo = document.getElementById('loader-logo');
-    if (!logo.complete) {
-      logo.addEventListener('load', function () { loaderStart = performance.now(); });
+    // The engine's main() waits until the logo is loaded and painted (at most 1.5 s), so that the heavy
+    // start-up work does not compete with the animation's first frames, which made it stutter.
+    var logoShown = false;
+    var logoWaiting = false;
+    function logoReady() {
+      if (logoShown) return;
+      logoShown = true;
+      if (logoWaiting) Module.removeRunDependency('verteron-loader-logo');
     }
+    function afterPaint() { requestAnimationFrame(function () { requestAnimationFrame(logoReady); }); }
+    if (logo.complete) {
+      afterPaint();
+    } else {
+      logo.addEventListener('load', function () { loaderStart = performance.now(); afterPaint(); });
+      logo.addEventListener('error', logoReady);
+    }
+    setTimeout(logoReady, 1500);
     // Called from C++ once the first editor frame with a viewport image was presented.
     window.verteronEditorReady = function () {
       var wait = Math.max(0, LOGO_INTRO_MS - (performance.now() - loaderStart));
@@ -138,6 +154,12 @@
         if (text) document.getElementById('loader-hint').textContent = text;
       },
       onRuntimeInitialized: function () { document.getElementById('status').style.display = 'none'; },
+      preRun: [function () {
+        if (!logoShown) {
+          logoWaiting = true;
+          Module.addRunDependency('verteron-loader-logo');
+        }
+      }],
       onAbort: function (what) { showFatal(what); }
     };
 

@@ -1043,7 +1043,18 @@ erDiagram
   projektfunkciók letiltva, magyarázattal, mintaprojekttel).
 - Híd (C++ ↔ JS): a munkapéldány a MEMFS `/project` mappája (a legutóbbi mentésből töltve); a C++ kéréseket
   küld (`save`, `restore`, `import_files`, `workspace_*`, `open_code`, `export_zip`, …), és minden képkockában
-  átveszi az eseményeket (`saved`, `upload`, `files_changed`, …).
+  átveszi az eseményeket (`saved`, `upload`, `files_changed`, …). Az `upload` esemény a célútvonalat is
+  hordozza (`path`, pl. `assets/rock.obj`): az Uploads panel kiírja, melyik projektmappába került a fájl.
+- Exportnevek: *File > Export project* → `<név>-project.zip` (a szerkeszthető projekt), *File > Export game*
+  → `<Game>-game.zip` (a hosztolható játék). A menüpont neve *File > Upload files...* (az `assets/` alá tölt).
+- *Import project* a `/projects` oldalon (`server/client/projectImport.ts`): a böngésző olvassa a
+  `-project.zip`-et (tárolt és deflate bejegyzések, CRC-ellenőrzés, `client/editor/unzip.ts`), elhagyja a
+  rejtett fájlokat és az esetleges közös felső mappát, létrehozza a projektet, feltölti a szerver által nem
+  ismert blobokat (nagyokat darabolva), egy kézi mentést készít, és megnyitja a szerkesztőt. Hibánál a
+  félkész projektet törli. Egy `-game.zip`-et (benne `game.pak`) elutasít, mert az nem szerkeszthető.
+- Betöltőképernyő: a logóanimáció `preload`-dal, magas prioritással töltődik, és a motor `main()`-je (egy
+  futási függőséggel, legfeljebb 1,5 s-ig) megvárja, hogy a logó kirajzolódjon, így az induló munka nem
+  akasztja meg az animáció első képkockáit.
 - Telepítés: saját aldomain (`<subdomain>`), gyökérútvonal. Az opcionális `BASE_PATH` alútvonalas proxyhoz
   van, a telepítés nem használja.
 
@@ -1158,7 +1169,8 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M8 — Játékfunkciók | fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, billentyűzet- és egérbemenet a játékkódnak, egyszerű GPU-részecskék; utána az 1.0.0 kiadás, amellyel már kész játék készíthető | kész: fizika, animáció, a játék UI alapjai, billentyűzet-/egérbemenet, egyszerű GPU-részecskék (az 1.0.0 kiadás előtt) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
 | M10 — Gyűjtőhely (később több részre bontjuk) | beállítható skybox (cubemap vagy procedurális égbolt a jelenet beállításaiban, a háttér és az ambient fény
-forrása); a játékkód további szolgáltatásai: tartós tárolás (beállítások, mentett állás), hang, karaktervezérlő a merev testekhez (a
+forrása); material szerkesztő (a materialok szerkesztése saját panelen, élő előnézettel, a jelenetfájltól
+független materialfájlokkal); a játékkód további szolgáltatásai: tartós tárolás (beállítások, mentett állás), hang, karaktervezérlő a merev testekhez (a
 forgászár kész), átfedés- és alakzatlekérdezések (gömb, doboz), számformázó szövegsegéd (a modulnak nincs `printf`-je); 2D mód ([7.7](#77-2d-út-utófeldolgozás)): 2D jelenet és ortografikus szerkesztőnézet, instanced sprite-ok, atlaszok, tilemap, 2D fizika; a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 
 Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M9 és az M10 az 1.0 után jön.

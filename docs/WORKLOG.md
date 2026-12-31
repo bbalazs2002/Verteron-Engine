@@ -105,8 +105,13 @@ Still to do; each line is a short test, pass when the expected result happens:
 - [ ] **Local folder** (Chromium-based browser): File > Open local folder on a project made with `vt new`;
       edit a file in a native IDE → the editor picks it up; change the scene in the editor → the file on
       disk changes; `vt build` / CMake builds the module the same way as the editor.
-- [ ] **Leftovers from earlier checks:** dropzone upload, hidden-tab autosave, the engine version dialog,
-      the `/browser-check` page, moving/resizing/full screen of the code editor window.
+- [x] **Animation** (verified 2026-12-31).
+- [x] **Export and upload:** project and game export, file upload (verified 2026-12-31). Follow-ups done:
+      the Uploads panel names the destination folder, the zip names end in `-project` / `-game`,
+      File > Upload files (was Import files), Import project on /projects, preloaded loading animation.
+- [x] **Leftovers from earlier checks:** dropzone upload, the engine version dialog, the `/browser-check`
+      page, moving/resizing/full screen of the code editor window (verified 2026-12-31).
+- [ ] Hidden-tab autosave.
 
 A sample game plan that also tests the developer path without engine changes: [games/Spire.md](games/Spire.md)
 (its gaps 1–4 are closed by SDK 0.8.0, 5–8 are in M10).
@@ -118,7 +123,8 @@ Anything that fails is fixed and released as 0.6.n; 1.0.0 follows when the list 
 - [ ] Editor follow-ups: Profiler and WGSL Preview panels; project shaders (loading, hot reload); dropzone
       target areas drawn by ImGui (today an HTML overlay); upload pause and cancel.
 - [ ] Optional: link the editor shell's error page to `/browser-check` when served by the app service.
-- M10 (Architecture 20, 22; discuss first; a collection point to be split later): game code services
+- M10 (Architecture 20, 22; discuss first; a collection point to be split later): material editor;
+  configurable skybox; game code services
   (persistent storage, audio, rotation lock and character controller, overlap/shape queries); 2D mode (2D scenes,
   orthographic editor view, sprites, atlases, tilemaps, 2D physics); touch and gamepad
   input for the game UI; CBT tessellation (compute model of the two tessellation

@@ -102,9 +102,9 @@ const std::array<DemoFile, 9> kFiles = {{
 
 std::array<UploadEntry, 3> MakeUploads() {
     std::array<UploadEntry, 3> uploads;
-    uploads[0] = {"column.obj", 48'712, 48'712, UploadEntry::State::Done, {}};
-    uploads[1] = {"stone.png", 141'000, 216'540, UploadEntry::State::Running, {}};
-    uploads[2] = {"terrain_8k.png", 0, 92'400'000, UploadEntry::State::Failed, "over the project's storage quota"};
+    uploads[0] = {"column.obj", "assets/column.obj", 48'712, 48'712, UploadEntry::State::Done, {}};
+    uploads[1] = {"stone.png", "assets/stone.png", 141'000, 216'540, UploadEntry::State::Running, {}};
+    uploads[2] = {"terrain_8k.png", "assets/terrain_8k.png", 0, 92'400'000, UploadEntry::State::Failed, "over the project's storage quota"};
     return uploads;
 }
 
