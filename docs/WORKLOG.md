@@ -54,12 +54,48 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 ### Open items
 
 - [ ] 0.2.n: review the existing features end to end and fix what is found, before new work.
-- [ ] First deployment through the Installer; manual browser check of the export.
-- [ ] Manual browser checks (real browser with a GPU): local folder with a native IDE (File > Open local
-      folder, two-way mirroring, `vt build` / CMake); Monaco; dropzone; ZIP export; hidden-tab autosave;
-      edit `src/game.cpp` → automatic build → hot reload keeps the state, errors in the Output Log; the
-      `/browser-check` page (never tried in a real browser); the engine version dialog; moving, resizing
-      and full screen of the code editor window.
+- [x] First deployment through the Installer: installed on a server and updated several times; works.
+- [ ] Deployment follow-up: a small problem when saving a volume, mostly fixed on the Installer side; the
+      deploy configuration may still need a small change (see the 1.0.0 verification below).
+- [ ] Manual verification of the 1.0.0 release candidate (v0.6.0); the plan is below.
+
+### Manual verification of the 1.0.0 release candidate (v0.6.0)
+
+Done by the user in a real browser with a GPU on the deployed server (2026-12-31):
+
+- [x] Project management (create, open, save, reopen).
+- [x] Physics in Play (bodies, collisions, gravity).
+- [x] Deployment through the Installer, updates included (see the volume follow-up above).
+
+Still to do; each line is a short test, pass when the expected result happens:
+
+- [ ] **Game code** (Monaco): open `src/game.cpp`, change a constant (for example the move speed) → the
+      automatic build runs, the change shows in Play without a reload, the game state survives the hot
+      reload; add a syntax error → the error appears in the Output Log with file and line, the previous
+      module keeps running; fix it → the build is green again.
+- [ ] **Input:** Window > Input lists Move X / Move Z with their bindings; in Play the arrow/WASD keys move
+      the starter object; change a binding → it takes effect in the next Play; add an action and use it with
+      `game.Action("Name")` → the "used in N places" count goes up; remove a used action → the warning
+      dialog appears; an action asked for by the code but not defined shows up with Define.
+- [ ] **Animation:** add keyframes to an entity (position, rotation, a colour), Play → it plays and loops as
+      set; Stop → the scene is back to its edit state.
+- [ ] **Particles:** Create > Particle emitter; selected in Edit mode it previews, deselected it disappears;
+      change rate, colours, blend in Details → the preview follows; Play → every emitter runs, Pause freezes
+      them, Stop → they start empty; set `burst` → one burst in Play.
+- [ ] **Game UI:** create a Button and a Slider, Play → hover/press states, the slider drags, the game code
+      reads them; opaque UI hides the scene behind it; window resize keeps the anchors.
+- [ ] **Export:** ZIP export of a project with code, physics, input, UI and particles; unzip and serve it
+      with any static server → the game starts without the editor and behaves as in Play.
+- [ ] **Local folder** (Chromium-based browser): File > Open local folder on a project made with `vt new`;
+      edit a file in a native IDE → the editor picks it up; change the scene in the editor → the file on
+      disk changes; `vt build` / CMake builds the module the same way as the editor.
+- [ ] **Leftovers from earlier checks:** dropzone upload, hidden-tab autosave, the engine version dialog,
+      the `/browser-check` page, moving/resizing/full screen of the code editor window.
+
+Anything that fails is fixed and released as 0.6.n; 1.0.0 follows when the list is clear.
+
+### Open items (continued)
+
 - [ ] Editor follow-ups: Profiler and WGSL Preview panels; project shaders (loading, hot reload); dropzone
       target areas drawn by ImGui (today an HTML overlay); upload pause and cancel.
 - [ ] Optional: link the editor shell's error page to `/browser-check` when served by the app service.
