@@ -6,10 +6,15 @@ set -eu
 image="$1"
 name="verteron-compiler-smoke-$$"
 secret="smoke-test-secret-0123456789abcdefghijklmnop"
-cleanup() { docker rm -f "$name" > /dev/null 2>&1 || true; }
+# The Installer runs the service as its own user over a bind-mounted cache folder owned by that user: the
+# smoke test does the same with an id the image does not know.
+cache=$(mktemp -d)
+uid=54321
+cleanup() { docker rm -f "$name" > /dev/null 2>&1 || true; docker run --rm --user "$uid:$uid" -v "$cache:/c" --entrypoint sh "$image" -c 'rm -rf /c/* /c/.[!.]*' > /dev/null 2>&1 || true; rm -rf "$cache"; }
 trap cleanup EXIT
+chmod 0777 "$cache" # owned by the runner; the container's user writes into it like the installer's user would
 
-docker run -d --name "$name" --read-only --tmpfs /tmp:size=512m,mode=1777 --security-opt no-new-privileges:true \
+docker run -d --name "$name" --user "$uid:$uid" -v "$cache:/cache" --read-only --tmpfs /tmp:size=512m,mode=1777 --security-opt no-new-privileges:true \
     --memory 1536m -e COMPILER_SECRET="$secret" -e DATABASE_URL=postgresql://must-not-be-used "$image" > /dev/null
 for i in $(seq 1 60); do
     if docker exec "$name" node -e "fetch('http://127.0.0.1:2581/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"; then break; fi
@@ -45,3 +50,4 @@ if (broken.ok || broken.diagnostics[0]?.file !== "src/game.cpp") { console.log("
 if ((await post([], "wrong")).status !== 401) { console.log("token not checked"); process.exit(1); }
 console.log("compiler smoke test passed");
 '
+test -n "$(ls -A "$cache")" || { echo "nothing was cached in the bind-mounted /cache"; exit 1; }

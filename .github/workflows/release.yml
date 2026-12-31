@@ -59,12 +59,16 @@ jobs:
         run: deploy/compiler-smoke.sh "verteron-compiler:${{ steps.version.outputs.version }}"
       - name: Start the image (health answers the version)
         run: |
-          docker run -d --name verteron-release -p 127.0.0.1:8083:2580 "verteron:${{ steps.version.outputs.version }}"
+          # As the Installer runs it: as the installer's user (an id the image does not know) over a bind mount.
+          blobs=$(mktemp -d) && chmod 0777 "$blobs"
+          docker run -d --name verteron-release --user 54321:54321 -v "$blobs:/data/blobs" \
+            -p 127.0.0.1:8083:2580 "verteron:${{ steps.version.outputs.version }}"
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8083/healthz > /dev/null && break; sleep 1; done
           curl -fs http://127.0.0.1:8083/healthz | tee /dev/stderr | grep -q "\"version\":\"${{ steps.version.outputs.version }}\""
           curl -fs -o /dev/null http://127.0.0.1:8083/editor-app/index.wasm
           curl -fs -o /dev/null http://127.0.0.1:8083/player-app/index.wasm
           docker exec verteron-release sh -c 'command -v tar' # the Installer backs up volumes with the image's tar
+          docker exec verteron-release sh -c 'test -n "$(ls -A /data/blobs)"' # the CSRF key, written at start
           docker rm -f verteron-release
       - name: Assets
         run: |

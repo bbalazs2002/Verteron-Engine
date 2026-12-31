@@ -1083,9 +1083,12 @@ exportkvóta, és több (2) főverzió SDK-ja egy image-ben.
 | `release.yml` (tag `vX.Y.Z`) | build, teszt, az image indítása és a `/healthz` verzió ellenőrzése, GitHub release a `deploy/release-notes.md`-ből: `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`, `image-compiler.tar.gz`, `migrations.txt`, `SHA256SUMS` |
 | `sdk-release.yml` (tag `sdk-vX.Y.Z`) | lejátszó build, SDK-csomag, smoke teszt, `verteron-sdk-X.Y.Z.tar.gz` / `.zip` |
 
-Telepítés: Installer ≥ 0.4.0, `deploy/deploy.json` (`schemaVersion: 2`; két image, opcionális `compiler`
-szolgáltatás, Postgres, kötetek: `blobs` és mentés nélküli `compile_cache`, port 2580, a verzió a `/healthz`
-válaszából). A `compiler` csak a belső hálózaton van, a `db` hálózathoz csak az `app` csatlakozik.
+Telepítés: Installer ≥ 0.6.1, `deploy/deploy.json` (`schemaVersion: 2`; két image, opcionális `compiler`
+szolgáltatás, Postgres, port 2580, a verzió a `/healthz` válaszából). Az adatok bind mountokban vannak a
+telepítési mappában (`kind: bind`, `${DATA_DIR}` = `<telepítés>/shared/data`): `blobs` és mentés nélküli
+`compile_cache`; névvel ellátott Docker-kötetet az Installer 0.6 nem enged. Mindkét szolgáltatás az
+Installer felhasználójaként fut (`user: "${APP_UID}:${APP_GID}"`), hogy írhassa ezeket; a 0.7.1 előtti
+telepítések kötetének tartalmát az Installer frissítéskor egyszer átmásolja. A `compiler` csak a belső hálózaton van, a `db` hálózathoz csak az `app` csatlakozik.
 
 ---
 

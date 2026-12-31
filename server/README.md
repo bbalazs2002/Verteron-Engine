@@ -44,7 +44,7 @@ pinned Emscripten image; started as `node /opt/verteron/compiler/main.js`.
 |---|---|---|
 | `PORT` | `2581` | listen port (internal network only) |
 | `COMPILER_SECRET` | – | required, the token the app service sends (`Authorization: Bearer`) |
-| `COMPILER_CACHE_DIR` | `/cache` | object file cache (a volume; LRU) |
+| `COMPILER_CACHE_DIR` | `/cache` | object file cache (a bind mount in deployment; LRU) |
 | `COMPILER_CACHE_MB` | `512` | cache size limit |
 | `COMPILER_UNIT_TIMEOUT_S` | `60` | time limit per compiled file |
 | `VERTERON_SDK_DIR` | `/opt/verteron/sdk` | SDK headers, `module-imports.txt` and `module-flags.json` |

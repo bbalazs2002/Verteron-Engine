@@ -1,6 +1,24 @@
-Install or update with the [Installer](https://github.com/bbalazs2002/Installer) (0.4.0 or newer):
-the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
+Install or update with the [Installer](https://github.com/bbalazs2002/Installer) (0.6.1 or newer since
+Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
+
+## New in 0.7.1: data in the installation folder (Installer 0.6)
+
+A fix release for the Installer's new volume rules; the engine, the editor and the SDK (0.8.0) are
+unchanged.
+
+- **Needs Installer 0.6.1 or newer.** Installer 0.6 refuses releases with named Docker volumes, so 0.7.1
+  keeps its data in bind mounts below the installation folder: `shared/data/blobs` (project files and
+  saves) and `shared/data/compile_cache` (the compiler's object cache, not backed up). Either may be a link
+  or a mount point to another disk, created before the installation.
+- Both services run as the installer's user (`user: "${APP_UID}:${APP_GID}"`) so that they can write
+  there.
+- **Updating from 0.7.0 or older:** the Installer stops the application, copies the data of the old
+  `blobs` and `compile_cache` volumes into these folders once, and starts 0.7.1. The compose review marks
+  the changed `volumes` lines as risky, so run the update interactively and confirm them (an unattended
+  update stops there). The old volumes are kept: remove them with the command the Installer prints once
+  the projects open.
+- No new settings or migrations.
 
 ## New in 0.7.0: game flow and prefabs for game code (SDK 0.8.0)
 

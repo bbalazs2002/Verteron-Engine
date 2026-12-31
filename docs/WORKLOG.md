@@ -55,8 +55,10 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 
 - [ ] 0.2.n: review the existing features end to end and fix what is found, before new work.
 - [x] First deployment through the Installer: installed on a server and updated several times; works.
-- [ ] Deployment follow-up: a small problem when saving a volume, mostly fixed on the Installer side; the
-      deploy configuration may still need a small change (see the 1.0.0 verification below).
+- [x] Deployment follow-up: the volume backup problem was fixed in Installer 0.5.5; Installer 0.6 refuses
+      named volumes, so v0.7.1 moved `blobs` and `compile_cache` to bind mounts below `${DATA_DIR}` and
+      runs both services as `${APP_UID}:${APP_GID}` (the update copies the old volumes once). To check on
+      the server: the update from 0.7.0, then the projects open and a game code build works.
 - [ ] Manual verification of the 1.0.0 release candidate (v0.6.0); the plan is below.
 
 ### Manual verification of the 1.0.0 release candidate (v0.6.0)

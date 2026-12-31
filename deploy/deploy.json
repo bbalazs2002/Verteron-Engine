@@ -81,11 +81,15 @@
   "volumes": [
     {
       "name": "blobs",
+      "kind": "bind",
+      "hostPath": "blobs",
       "description": "Project files and saves (content-addressed)",
       "mountPath": "/data/blobs"
     },
     {
       "name": "compile_cache",
+      "kind": "bind",
+      "hostPath": "compile_cache",
       "description": "Compiled object files of game code builds (a cache: rebuilt when missing)",
       "mountPath": "/cache",
       "backup": false

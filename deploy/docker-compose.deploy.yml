@@ -1,6 +1,11 @@
-# Run by the Installer (https://github.com/bbalazs2002/Installer): it sets APP_VERSION, PORT and
-# DB_NETWORK in shared/compose.env and links .env.production next to this file. Nothing is compiled here: the images
-# come with the release.
+# Run by the Installer (https://github.com/bbalazs2002/Installer, 0.6.0 or newer): it sets APP_VERSION, PORT,
+# DB_NETWORK, DATA_DIR, APP_UID and APP_GID in shared/compose.env and links .env.production next to this file.
+# Nothing is compiled here: the images come with the release.
+#
+# Data lives in bind mounts below ${DATA_DIR} (<installation>/shared/data/<hostPath> in deploy.json, which the
+# operator may turn into a link to another disk), owned by the installer's user; both services run as that
+# user so that they can write there. An installation from before 0.7.1 used named volumes: the Installer
+# copies their data into these folders once, at the update.
 #
 # app: the web service (editor, accounts, projects, saves); the only service on the database network.
 # compiler: game code builds (optional service). It sits only on the internal `builder` network, which has
@@ -8,6 +13,7 @@
 services:
   app:
     image: verteron:${APP_VERSION}
+    user: "${APP_UID}:${APP_GID}"
     env_file: .env.production
     environment:
       PORT: "${PORT}"
@@ -16,18 +22,19 @@ services:
     ports:
       - "127.0.0.1:${PORT}:${PORT}"
     volumes:
-      - blobs:/data/blobs
+      - ${DATA_DIR}/blobs:/data/blobs
     networks: [db, builder]
     restart: unless-stopped
     stop_grace_period: 20s
   compiler:
     image: verteron-compiler:${APP_VERSION}
+    user: "${APP_UID}:${APP_GID}"
     env_file: .env.production
     environment:
       PORT: "2581"
       VERTERON_VERSION: "${APP_VERSION}"
     volumes:
-      - compile_cache:/cache
+      - ${DATA_DIR}/compile_cache:/cache
     networks: [builder]
     read_only: true
     tmpfs:
@@ -39,9 +46,6 @@ services:
     pids_limit: 256
     restart: unless-stopped
     stop_grace_period: 10s
-volumes:
-  blobs:
-  compile_cache:
 networks:
   db:
     external: true
