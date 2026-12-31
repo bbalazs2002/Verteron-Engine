@@ -2,6 +2,22 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.8.1: Import project in the editor, display font and diagnostics
+
+A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
+
+- Editor: *File > Import project (.zip)* replaces the open project's files with an exported
+  `-project.zip` (a `-game.zip` is refused). It warns first and saves the current state as a manual save
+  named "Before import", which *Saves...* brings back; nothing is replaced if that save fails.
+- Site pages: the VERTERON wordmark now really uses Verteron Display (the font file the stylesheet asked
+  for was never shipped; the client build now copies it, and a test checks every `url()` of `site.css`).
+- Editor page: `?trace=loader` in the URL logs the start-up timeline, main-thread long tasks and frame
+  gaps to the browser console, to find stutters of the loading animation.
+- A lost GPU device now shows the browser's reason and advice: restart the browser when no GPU adapter is
+  left, and look at the Log Messages on `chrome://gpu`.
+- Editor Play keys are unchanged in this release (Ctrl+Shift+Esc or Shift+F1); Shift+Esc comes later.
+- No new settings, volumes or migrations: updating from 0.8.0 needs no input (Installer 0.6.1 or newer).
+
 ## New in 0.8.0: Spire improvements, rotation lock and ambient light (SDK 0.8.1)
 
 - Game code: the [SDK 0.8.1](https://github.com/bbalazs2002/Verteron-Engine/releases/tag/sdk-v0.8.1)
