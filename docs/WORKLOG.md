@@ -221,7 +221,9 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   particles and `DeltaTime` scaled; `VtFrame::unscaledDeltaTime`), and `vt::Visibility`, `vt::MeshRenderer`,
   `vt::Light`, `vt::Spin` in sdk.h. Architecture 22 gained SDF implicit shapes (correct depth), spatial
   partitioning for collision detection and bounding geometry; M10 gained 2D mode and the game code services
-  the plan still lacks. Every editor window opens from the Window menu (sorted), and
+  the plan still lacks.
+- File > Load demo > Demo / Spire (Spire disabled until the editor ships the sample game). Architecture 22: name
+  lookups (FindMesh, FindMaterial, ...) resolved to ids at export as a development opportunity. Every editor window opens from the Window menu (sorted), and
   only there.
 
 ## Findings worth remembering

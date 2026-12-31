@@ -21,6 +21,8 @@ namespace vt::editor {
 struct EditorActions {
     std::function<void()> newScene;
     std::function<void()> loadDemoScene;
+    // File > Load demo > Spire (the sample game); empty while the editor has no Spire project built in.
+    std::function<void()> loadSpire;
 };
 
 class EditorShell {

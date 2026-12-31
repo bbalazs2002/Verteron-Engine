@@ -950,6 +950,9 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
   egérgombot vagy -tengelyt; tengelynél a `scale` húzható. Minden akció mutatja, hány helyen használja a kód
   (a helyek tooltipben); bármelyik törölhető, de ha a kód használja, megerősítést kér a helyek listájával.
   A kódban kért, de nem definiált akciók külön listában jelennek meg (*Define*).
+- **Demók:** *File > Load demo > Demo* a motor demójelenetét tölti be (a jelenetet cseréli); *Spire* a
+  belső nézetes mintajátékot (jelenet, játékkód, input map; [games/Spire.md](games/Spire.md)), amíg a
+  szerkesztő nem tartalmazza, a menüpont tiltott.
 - **Kijelölés Play és Pause módban: nincs.** A Play gomb megszünteti a kijelölést; sem az Outlinerben, sem a
   viewportban nem lehet kijelölni (a közben létrehozott entitás sem marad kijelölve). Stop után üres a kijelölés.
 
@@ -1168,6 +1171,11 @@ Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M
 - Képkockánkénti feltöltési ring a `queue.writeBuffer` helyett, ha mérés szerint az a szűk keresztmetszet.
 - Az Installer ne töltse le újra a változatlan (azonos digestű) image-et.
 - Hálózati többjátékos mód; közös, valós idejű szerkesztés; fordítás a kliensen.
+- **Név szerinti lekérdezések feloldása kiadáskor:** a `vt::FindMesh` / `vt::FindMaterial` (és hasonlóan a
+  `FindCurve`, `FindAnimation`, `Action`) futás közben, név szerint keres, ami költséges és a kiadott játékban
+  fölösleges. Exportkor egy előfeldolgozó lépés (a fordító előtt a forrásban, vagy a modul betöltésekor egy
+  névtáblával) a konstans neveket a csomag assetjeinek azonnali azonosítóira cseréli; a játékkód név szerinti
+  hívásai a szerkesztőben változatlanul működnek, a hiányzó név pedig már exportkor hibát ad.
 - **Bemeneti akciók használatának felderítése:** az Input panel ma a forrásokban az akció nevével egyező
   sztringliterálokat számolja ([11.6](#116-bemenet-billentyűzet-és-egér)). Kifinomultabb szkenner: C++-elemzés
   (pl. a fordító AST-je alapján) csak a valódi `Action(...)` hívásokra és a nevet továbbadó konstansokra,

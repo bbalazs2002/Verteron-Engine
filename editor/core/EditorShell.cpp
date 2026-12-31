@@ -561,8 +561,17 @@ void EditorShell::DrawMenus() {
         if (ImGui::MenuItem("New scene") && m_actions.newScene) {
             m_actions.newScene();
         }
-        if (ImGui::MenuItem("Load demo scene") && m_actions.loadDemoScene) {
-            m_actions.loadDemoScene();
+        if (ImGui::BeginMenu("Load demo")) {
+            if (ImGui::MenuItem("Demo") && m_actions.loadDemoScene) {
+                m_actions.loadDemoScene();
+            }
+            ImGui::SetItemTooltip("The engine's demo scene (replaces the current scene)");
+            if (ImGui::MenuItem("Spire", nullptr, false, static_cast<bool>(m_actions.loadSpire))) {
+                m_actions.loadSpire();
+            }
+            ImGui::SetItemTooltip(m_actions.loadSpire ? "The Spire sample game: scene, game code and input map"
+                                                      : "The Spire sample game is not in this version yet");
+            ImGui::EndMenu();
         }
         ImGui::Separator();
         if (m_projectUi != nullptr) {
