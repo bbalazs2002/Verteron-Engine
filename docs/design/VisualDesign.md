@@ -69,7 +69,9 @@ editor's loading screen uses `verteron-logo-dark-animated.svg` rendered as two a
 idle loop): an SVG animation stops while the page's main thread is busy (the engine's start-up), an animated
 image keeps playing. The *Loader logo* workflow renders them (`tools/logo/render_loader_webp.mjs`) when the SVG
 changes; commit its artifact to `docs/design/logos/`. The SVG's endless animations therefore share a 6.4 s
-period and all run by 7.2 s.
+period and all run by 7.2 s. Limitation (checked by the user, 2026-12-31): this holds on desktop
+Chrome; on a phone the animated WebP stops too while the main thread is blocked, so the loader may still
+pause briefly there. Accepted: the editor targets desktop browsers.
 
 Icons: `editor/assets/fonts/VerteronIcons.ttf` (≈ 20 KB) is a subset of **Tabler Icons** outline (MIT,
 `TablerIcons-LICENSE.txt` next to it), merged into each UI font, so an icon is a string in any label.
