@@ -567,10 +567,10 @@ void EditorShell::DrawMenus() {
             }
             ImGui::SetItemTooltip("The engine's demo scene (replaces the current scene)");
             if (ImGui::MenuItem("Spire", nullptr, false, static_cast<bool>(m_actions.loadSpire))) {
-                m_actions.loadSpire();
+                m_confirmSpire = true; // replaces project files: asks first (DrawHelpPopups)
             }
             ImGui::SetItemTooltip(m_actions.loadSpire ? "The Spire sample game: scene, game code and input map"
-                                                      : "The Spire sample game is not in this version yet");
+                                                      : "Open a project to load the Spire sample game into it");
             ImGui::EndMenu();
         }
         ImGui::Separator();
@@ -834,7 +834,29 @@ void EditorShell::DrawHelpPopups() {
         ImGui::OpenPopup("About Verteron");
         m_openAbout = false;
     }
+    if (m_confirmSpire) {
+        ImGui::OpenPopup("Load Spire?");
+        m_confirmSpire = false;
+    }
     const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
+    ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("Load Spire?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("Spire, the first-person sample game, replaces this project's scene, input map and");
+        ImGui::TextUnformatted("game code (every file under src/), and adds its assets under assets/.");
+        ImGui::TextUnformatted("Save a version first (File > Save version) to keep the current state.");
+        ImGui::Spacing();
+        if (EditorTheme::PrimaryButton("Load Spire", ImVec2(140.0f * EditorTheme::Scale(), 0))) {
+            if (m_actions.loadSpire) {
+                m_actions.loadSpire();
+            }
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120.0f * EditorTheme::Scale(), 0))) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
     ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     if (ImGui::BeginPopupModal("Controls", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         static const char* const kRows[][2] = {

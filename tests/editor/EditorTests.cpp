@@ -1,4 +1,5 @@
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <gtest/gtest.h>
 
@@ -19,6 +20,7 @@
 #include "core/ProjectSession.h"
 #include "core/Log.h"
 #include "core/GameCodeController.h"
+#include "core/SampleGame.h"
 #include "core/InterfaceScale.h"
 #include "panels/BuiltinPanels.h"
 #include "panels/CameraPreviewPanel.h"
@@ -1142,6 +1144,37 @@ void CheckFileOperations(ProjectFiles& files) {
 TEST(ProjectFiles, OperationsInMemory) {
     ProjectFiles files(std::make_unique<MemoryFileStore>());
     CheckFileOperations(files);
+}
+
+TEST(SampleGame, CopiesTheSampleAndRemovesTheProjectsOwnCode) {
+    namespace fs = std::filesystem;
+    const fs::path base = fs::temp_directory_path() / "vt_demo_project_test";
+    fs::remove_all(base);
+    const fs::path demo = base / "demo";
+    const fs::path project = base / "project";
+    auto write = [](const fs::path& path, const char* text) {
+        fs::create_directories(path.parent_path());
+        std::ofstream(path) << text;
+    };
+    write(demo / "src/game.cpp", "// demo");
+    write(demo / "src/player.cpp", "// demo player");
+    write(demo / "scenes/main.vtscene", "{}");
+    write(demo / "assets/shapes/bricks.png", "png");
+    write(project / "src/game.cpp", "// mine");
+    write(project / "src/extra/helper.cpp", "// mine too");
+    write(project / "assets/rock.obj", "o Rock");
+
+    const DemoCopyResult result = CopyDemoProject(demo.string(), project.string());
+    EXPECT_TRUE(result.error.empty()) << result.error;
+    EXPECT_EQ(result.written, (std::vector<std::string>{"assets/shapes/bricks.png", "scenes/main.vtscene", "src/game.cpp",
+                                                        "src/player.cpp"}));
+    EXPECT_EQ(result.removed, (std::vector<std::string>{"src/extra/helper.cpp"}));
+    std::ifstream game(project / "src/game.cpp");
+    std::string text((std::istreambuf_iterator<char>(game)), std::istreambuf_iterator<char>());
+    EXPECT_EQ(text, "// demo");
+    EXPECT_TRUE(fs::exists(project / "assets/rock.obj")); // other assets stay
+    EXPECT_FALSE(CopyDemoProject((base / "missing").string(), project.string()).error.empty());
+    fs::remove_all(base);
 }
 
 TEST(ProjectFiles, OperationsOnDisk) {

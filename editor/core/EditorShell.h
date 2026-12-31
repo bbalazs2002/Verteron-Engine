@@ -21,7 +21,7 @@ namespace vt::editor {
 struct EditorActions {
     std::function<void()> newScene;
     std::function<void()> loadDemoScene;
-    // File > Load demo > Spire (the sample game); empty while the editor has no Spire project built in.
+    // File > Load demo > Spire (the sample game, after a confirmation); empty without an open project.
     std::function<void()> loadSpire;
 };
 
@@ -86,6 +86,7 @@ private:
     bool m_resetLayout = false;
     bool m_openControls = false;
     bool m_openAbout = false;
+    bool m_confirmSpire = false;
     // OpenPanel: focus these panels when they are drawn (retried for a few frames each).
     struct FocusRequest {
         std::string_view id;

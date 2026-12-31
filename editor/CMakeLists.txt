@@ -46,11 +46,14 @@ if(EMSCRIPTEN)
         "-sEXPORTED_RUNTIME_METHODS=FS,addRunDependency,removeRunDependency"
         # Fonts and the brand mark under /editor (the demo assets come with vt_demo under /assets).
         "--embed-file=${CMAKE_CURRENT_SOURCE_DIR}/assets@/editor"
+        # The Spire sample game (File > Load demo > Spire copies it into the project).
+        "--embed-file=${PROJECT_SOURCE_DIR}/demos/spire@/demos/spire"
         $<$<CONFIG:Debug>:-sASSERTIONS=2>
         $<$<CONFIG:Debug>:-gsource-map>
         $<$<CONFIG:Release>:-O3>
         $<$<CONFIG:Release>:-flto>)
-    file(GLOB_RECURSE VT_EDITOR_ASSETS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/*")
+    file(GLOB_RECURSE VT_EDITOR_ASSETS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/*"
+         "${PROJECT_SOURCE_DIR}/demos/spire/*")
     set_property(TARGET verteron_editor APPEND PROPERTY LINK_DEPENDS
                  "${PROJECT_SOURCE_DIR}/web/editor-shell.html" ${VT_EDITOR_ASSETS} ${VT_DEMO_ASSETS})
     set(VT_BRAND_DIR "${PROJECT_SOURCE_DIR}/docs/design/logos")

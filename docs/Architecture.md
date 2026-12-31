@@ -951,8 +951,10 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
   (a helyek tooltipben); bármelyik törölhető, de ha a kód használja, megerősítést kér a helyek listájával.
   A kódban kért, de nem definiált akciók külön listában jelennek meg (*Define*).
 - **Demók:** *File > Load demo > Demo* a motor demójelenetét tölti be (a jelenetet cseréli); *Spire* a
-  belső nézetes mintajátékot (jelenet, játékkód, input map; [games/Spire.md](games/Spire.md)), amíg a
-  szerkesztő nem tartalmazza, a menüpont tiltott.
+  belső nézetes mintajátékot (jelenet, játékkód, input map; [games/Spire.md](games/Spire.md)) a nyitott
+  projektbe: megerősítés után a `demos/spire` fájljai (a szerkesztőbe ágyazva) felülírják a projektéit, a
+  projekt saját `src/` fájljai törlődnek, majd a szokásos fájlváltozás-folyamat betölti az asseteket, és a
+  kód lefordul. Projekt nélkül (demó módban) a menüpont tiltott.
 - **Kijelölés Play és Pause módban: nincs.** A Play gomb megszünteti a kijelölést; sem az Outlinerben, sem a
   viewportban nem lehet kijelölni (a közben létrehozott entitás sem marad kijelölve). Stop után üres a kijelölés.
 
@@ -1141,7 +1143,7 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész |
 | M8 — Játékfunkciók | fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, billentyűzet- és egérbemenet a játékkódnak, egyszerű GPU-részecskék; utána az 1.0.0 kiadás, amellyel már kész játék készíthető | kész: fizika, animáció, a játék UI alapjai, billentyűzet-/egérbemenet, egyszerű GPU-részecskék (az 1.0.0 kiadás előtt) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
-| M10 — Gyűjtőhely (később több részre bontjuk) | a játékkód további szolgáltatásai: tartós tárolás (beállítások, mentett állás), hang, forgászár és karaktervezérlő a merev testekhez, átfedés- és alakzatlekérdezések (gömb, doboz); 2D mód ([7.7](#77-2d-út-utófeldolgozás)): 2D jelenet és ortografikus szerkesztőnézet, instanced sprite-ok, atlaszok, tilemap, 2D fizika; a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
+| M10 — Gyűjtőhely (később több részre bontjuk) | a játékkód további szolgáltatásai: tartós tárolás (beállítások, mentett állás), hang, forgászár és karaktervezérlő a merev testekhez, átfedés- és alakzatlekérdezések (gömb, doboz), számformázó szövegsegéd (a modulnak nincs `printf`-je); 2D mód ([7.7](#77-2d-út-utófeldolgozás)): 2D jelenet és ortografikus szerkesztőnézet, instanced sprite-ok, atlaszok, tilemap, 2D fizika; a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 
 Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M9 és az M10 az 1.0 után jön.
 
