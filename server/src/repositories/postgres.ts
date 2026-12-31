@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 
 import pg from "pg";
 
+import { transaction } from "../db/pool.js";
+
 import type { Project, ProjectSave, SaveKind, Session, UploadSession, User, UserIdentity } from "../domain.js";
 import {
     ConflictError,
@@ -201,9 +203,7 @@ class PgSaves implements SaveRepository {
         return rows[0] ? toSave(rows[0]) : null;
     }
     async insert(save: NewSave, manualLimit: number): Promise<ProjectSave> {
-        const client = await this.db.connect();
-        try {
-            await client.query("BEGIN");
+        return transaction(this.db, async (client) => {
             // Serializes saves of one project (limit check + replace).
             await client.query("SELECT id FROM projects WHERE id = $1 FOR UPDATE", [save.projectId]);
             if (save.kind === "manual") {
@@ -227,14 +227,8 @@ class PgSaves implements SaveRepository {
                 "INSERT INTO save_blobs (save_id, blob_hash) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING",
                 [record.id, [...new Set(save.blobHashes)]],
             );
-            await client.query("COMMIT");
             return record;
-        } catch (error) {
-            await client.query("ROLLBACK");
-            throw error;
-        } finally {
-            client.release();
-        }
+        });
     }
     async delete(id: string): Promise<void> {
         await this.db.query("DELETE FROM project_saves WHERE id = $1", [id]);
@@ -371,6 +365,4 @@ export function createPostgresStore(pool: pg.Pool): Store {
     };
 }
 
-export function createPool(databaseUrl: string): pg.Pool {
-    return new pg.Pool({ connectionString: databaseUrl, max: 10, idleTimeoutMillis: 30_000 });
-}
+export { createPool } from "../db/pool.js";

@@ -59,6 +59,10 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       named volumes, so v0.7.1 moved `blobs` and `compile_cache` to bind mounts below `${DATA_DIR}` and
       runs both services as `${APP_UID}:${APP_GID}` (the update copies the old volumes once). To check on
       the server: the update from 0.7.0, then the projects open and a game code build works.
+- [x] Server: a lost database connection no longer ends the process (server/src/db/pool.ts): the pool has
+      an `error` listener (idle clients), checked-out clients get their own while in use (`withClient`,
+      `transaction`), and a broken client is destroyed instead of going back to the pool. Requests fail
+      meanwhile, `/healthz` reports the database as not ready, and the pool reconnects by itself.
 - [ ] Manual verification of the 1.0.0 release candidate (v0.6.0); the plan is below.
 
 ### Manual verification of the 1.0.0 release candidate (v0.6.0)

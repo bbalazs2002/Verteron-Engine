@@ -43,7 +43,7 @@ export async function createContext(config: Config, log: (m: string) => void): P
     let store: Store;
     let ready: () => Promise<boolean>;
     if (config.databaseUrl) {
-        const pool = createPool(config.databaseUrl);
+        const pool = createPool(config.databaseUrl, log);
         await migrate(pool, path.join(config.rootDir, "migrations"), log);
         store = createPostgresStore(pool);
         ready = async () => {
