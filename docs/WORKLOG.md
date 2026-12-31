@@ -49,7 +49,7 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done |
 | M8 — game features | done: Jolt physics (v0.3.0, ABI 5, SDK 0.4.0), keyframe animation (v0.4.0, ABI 6, SDK 0.5.0), game UI basics, scene physics settings and keyboard/mouse input (v0.5.0, ABI 7, SDK 0.6.0), simple GPU particles (v0.6.0, SDK 0.7.0); next: 1.0.0 (a finished game can be made with it) |
 | M9 | not started (Architecture 20) |
-| M10 — collection point (to be split later) | not started, discuss first: game UI touch and gamepad input; CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
+| M10 — collection point (to be split later) | not started, discuss first: 2D mode (2D scenes and an orthographic editor view, instanced sprites, atlases, tilemaps, 2D physics; Architecture 7.7); game UI touch and gamepad input; CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
 ### Open items
 
@@ -92,6 +92,9 @@ Still to do; each line is a short test, pass when the expected result happens:
 - [ ] **Leftovers from earlier checks:** dropzone upload, hidden-tab autosave, the engine version dialog,
       the `/browser-check` page, moving/resizing/full screen of the code editor window.
 
+A sample game plan that also tests the developer path without engine changes: [games/Spire.md](games/Spire.md)
+(its gaps list is to be decided before 1.0.0).
+
 Anything that fails is fixed and released as 0.6.n; 1.0.0 follows when the list is clear.
 
 ### Open items (continued)
@@ -99,7 +102,8 @@ Anything that fails is fixed and released as 0.6.n; 1.0.0 follows when the list 
 - [ ] Editor follow-ups: Profiler and WGSL Preview panels; project shaders (loading, hot reload); dropzone
       target areas drawn by ImGui (today an HTML overlay); upload pause and cancel.
 - [ ] Optional: link the editor shell's error page to `/browser-check` when served by the app service.
-- M10 (Architecture 20, 22; discuss first; a collection point to be split later): touch and gamepad
+- M10 (Architecture 20, 22; discuss first; a collection point to be split later): 2D mode (2D scenes,
+  orthographic editor view, sprites, atlases, tilemaps, 2D physics); touch and gamepad
   input for the game UI; CBT tessellation (compute model of the two tessellation
   shader stages); SolidMesh and its closed-surface constraint; experimental curve
   and surface representations; row/column insertion on surfaces; surfaces from curves (loft, Coons)
