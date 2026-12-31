@@ -10,7 +10,7 @@
 //
 // Usage: node tools/logo/render_loader_webp.mjs --chrome <path> --svg <file> --out <dir>
 //            [--name verteron-logo-dark] [--width 360] [--scale 2] [--fps 30] [--intro 7.2] [--loop 6.4]
-//            [--quality 80] [--background transparent | <CSS colour>]
+//            [--quality 80] [--background transparent | <CSS colour>] [--encoder "<extra img2webp options>"]
 // An opaque background (the loading screen's colour) compresses far better than an alpha channel.
 // Writes <out>/<name>-intro.webp and <out>/<name>-loop.webp. Needs img2webp on the PATH (Debian: webp).
 
@@ -21,7 +21,7 @@ import { join } from 'node:path';
 
 function parseArgs(argv) {
   const args = { name: 'verteron-logo-dark', width: '360', scale: '2', fps: '30', intro: '7.2', loop: '6.4', quality: '80',
-  background: 'transparent' };
+  background: 'transparent', encoder: '' };
   for (let i = 2; i < argv.length; i += 2) args[argv[i].replace(/^--/, '')] = argv[i + 1];
   if (!args.chrome || !args.svg || !args.out) {
     console.error('usage: render_loader_webp.mjs --chrome <path> --svg <file> --out <dir>');
@@ -149,7 +149,9 @@ chrome.kill('SIGKILL');
 
 mkdirSync(args.out, { recursive: true });
 function encode(files, loopCount, output) {
-  const command = ['-loop', String(loopCount), '-lossy', '-q', args.quality, '-m', '6'];
+  // --encoder replaces -lossy (e.g. "-mixed", "-near_lossless 60", "-lossy -sharp_yuv").
+  const mode = args.encoder.trim() ? args.encoder.trim().split(/\s+/) : ['-lossy'];
+  const command = ['-loop', String(loopCount), ...mode, '-q', args.quality, '-m', '6'];
   files.forEach((file, i) => command.push('-d', String(durationMs(i)), file));
   command.push('-o', output);
   const result = spawnSync('img2webp', command, { stdio: ['ignore', 'inherit', 'inherit'] });

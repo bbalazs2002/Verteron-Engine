@@ -12,6 +12,7 @@ on:
       fps: { description: "Frames per second", default: "30" }
       scale: { description: "Pixels per CSS pixel (the logo is 360 CSS px wide)", default: "2" }
       background: { description: "transparent or the loading screen's CSS colour", default: "#0b0d12" }
+      encoder: { description: "img2webp mode options (replace -lossy)", default: "-lossy -sharp_yuv" }
   push:
     branches: [main]
     paths:
@@ -40,8 +41,8 @@ jobs:
           node tools/logo/render_loader_webp.mjs --chrome "$CHROME" \
             --svg docs/design/logos/verteron-logo-dark-animated.svg --out out --name verteron-logo-dark \
             --quality "${{ inputs.quality || '70' }}" --fps "${{ inputs.fps || '30' }}" --scale "${{ inputs.scale || '2' }}" \
-            --background "${{ inputs.background || '#0b0d12' }}"
+            --background "${{ inputs.background || '#0b0d12' }}" --encoder "${{ inputs.encoder || '-lossy -sharp_yuv' }}"
       - uses: actions/upload-artifact@v7
         with:
-          name: loader-logo-webp-q${{ inputs.quality || '70' }}-${{ inputs.fps || '30' }}fps-x${{ inputs.scale || '2' }}-${{ inputs.background == 'transparent' && 'alpha' || 'opaque' }}
+          name: loader-logo-webp-${{ github.run_id }}-q${{ inputs.quality || '70' }}-${{ inputs.fps || '30' }}fps-x${{ inputs.scale || '2' }}-${{ inputs.background == 'transparent' && 'alpha' || 'opaque' }}
           path: out/*.webp
