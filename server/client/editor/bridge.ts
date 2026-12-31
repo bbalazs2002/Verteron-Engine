@@ -11,7 +11,8 @@ import type { Bootstrap, BridgeEvent, BridgeRequest, EmscriptenModule } from "./
 import { Workspace } from "./workspace.js";
 import { WorkingCopy, sha256Hex } from "./workingCopy.js";
 import { buildZip } from "./zip.js";
-import { importProject } from "../projectImport.js";
+import { planImport } from "../projectImportPlan.js";
+import { readZip } from "./unzip.js";
 import { assembleGameExport, PLAYER_FILES } from "../../src/export/gamePackage.js";
 
 declare global {
@@ -37,6 +38,7 @@ function start(boot: Bootstrap): void {
     let code: CodeEditor | null = null;
     let builder: GameBuilder | null = null;
     let dirty = false;
+    let lastSave: Promise<boolean> = Promise.resolve(true); // the outcome of the latest save request
     let running: Promise<unknown> = Promise.resolve(); // serializes saves and restores
     const queue = <T>(task: () => Promise<T>): Promise<T> => {
         const result = running.then(task, task);
@@ -67,11 +69,15 @@ function start(boot: Bootstrap): void {
         switch (request.type) {
             case "save": {
                 const kind = request["kind"] === "manual" ? "manual" : "autosave";
+                let settle: (ok: boolean) => void = () => undefined;
+                lastSave = new Promise<boolean>((resolve) => (settle = resolve));
                 await queue(async () => {
                     try {
                         const { save, replaced } = await sync!.save(kind, String(request["label"] ?? ""), request["replace"] ? String(request["replace"]) : undefined);
                         emit({ type: "saved", kind, save: saveEvent(save), replaced: replaced ?? "" });
+                        settle(true);
                     } catch (error) {
+                        settle(false);
                         const e = error instanceof ApiError ? error : new ApiError(0, (error as Error).message, "error");
                         emit({ type: "save_failed", kind, code: e.code, message: e.message });
                     }
@@ -189,39 +195,41 @@ function start(boot: Bootstrap): void {
 
     // --- Import: file picker and drag and drop ------------------------------------------------------------
 
-    // Import project: an exported -project.zip becomes a new project (as on the Projects page); this project is
-    // saved first if it has changes, then the page opens the new one.
+    // Import project: an exported -project.zip replaces the project's files. The editor queued a manual save
+    // ("Before import") just before this request; the import waits for it and stops if it failed. The
+    // imported state is reloaded like a restore and saved as an autosave.
     function pickProjectZip(): void {
+        const before = lastSave;
         const input = document.createElement("input");
         input.type = "file";
         input.accept = ".zip,application/zip";
         input.addEventListener("change", () => {
             const file = input.files?.[0];
             if (!file) return;
-            // The stages go to the Output Log; the upload percentage only in quarters.
-            let quarter = -1;
-            const status = (text: string) => {
-                const percent = /^Uploading (\d+)%/.exec(text);
-                if (percent) {
-                    const q = Math.floor(Number(percent[1]) / 25);
-                    if (q === quarter) return;
-                    quarter = q;
-                }
-                emit({ type: "message", level: "info", text: `import project: ${text}` });
-            };
-            importProject(api, file, status)
-                .then(async (id) => {
-                    if (dirty) Module._vt_editor_autosave_now?.();
-                    await running; // let the save finish
-                    dirty = false;
-                    emit({ type: "message", level: "info", text: `imported ${file.name}; opening the new project` });
-                    window.location.href = `${boot.projectsUrl.replace(/\/projects$/, "")}/editor/${id}`;
-                })
-                .catch((error: unknown) => {
-                    emit({ type: "message", level: "error", text: `import project: ${(error as Error).message ?? String(error)}` });
-                });
+            void replaceWithZip(file, before).catch((error: unknown) => {
+                emit({ type: "message", level: "error", text: `import project: ${(error as Error).message ?? String(error)}` });
+            });
         });
         input.click();
+    }
+
+    async function replaceWithZip(file: File, before: Promise<boolean>): Promise<void> {
+        emit({ type: "message", level: "info", text: `import project: reading ${file.name}` });
+        const plan = planImport(file.name, await readZip(new Uint8Array(await file.arrayBuffer())));
+        const tooLarge = plan.files.find((f) => f.data.length > boot.limits.maxBlobBytes);
+        if (tooLarge) throw new Error(`${tooLarge.path} is larger than the ${Math.round(boot.limits.maxBlobBytes / 1048576)} MB a file may have.`);
+        if (!(await before)) throw new Error("the project could not be saved first, so nothing was replaced (see the save error).");
+        await queue(async () => {
+            copy!.clear();
+            copy!.ensureRoot();
+            for (const entry of plan.files) copy!.write(entry.path, entry.data);
+            emit({ type: "message", level: "info", text: `import project: ${plan.files.length} files from ${file.name}; saving` });
+            const { save } = await sync!.save("autosave", "");
+            emit({ type: "restored", save: saveEvent(save) });
+            void workspace?.mirror(copy!.list().map((f) => f.path));
+        });
+        await sync!.emitSaves();
+        emit({ type: "message", level: "info", text: `import project: the project now holds ${file.name}; the previous state is the version "Before import"` });
     }
 
     function pickFiles(): void {

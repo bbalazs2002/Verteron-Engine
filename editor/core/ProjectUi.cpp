@@ -88,11 +88,11 @@ void ProjectUi::DrawFileMenuItems() {
                           "An exported project (.zip) is opened with Import project.");
     }
     if (ImGui::MenuItem("Import project (.zip)...")) {
-        m_session.ImportProject();
+        m_openImport = true;
     }
     if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("Make a new project from an exported project (a -project.zip) and open it.\n"
-                          "This project is saved first; it stays in the Projects list.");
+        ImGui::SetTooltip("Replace this project's files with an exported project (a -project.zip).\n"
+                          "The current state is saved as a version first (Saves... brings it back).");
     }
     switch (m_session.Workspace()) {
     case WorkspaceState::Connected:
@@ -380,6 +380,39 @@ void ProjectUi::DrawConfirmPopups() {
         if (EditorTheme::PrimaryButton("Restore")) {
             m_session.Restore(m_restoreId);
             ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (m_openImport) {
+        ImGui::OpenPopup("Import project##replace");
+        m_openImport = false;
+    }
+    CenterNextModal(460.0f);
+    if (ImGui::BeginPopupModal("Import project##replace", nullptr, ImGuiWindowFlags_NoResize)) {
+        ImGui::TextWrapped("Replace this project with an exported project (.zip)?");
+        ImGui::Spacing();
+        ImGui::TextWrapped("Every file of the project (scenes, assets, game code, settings) is replaced by the zip's. "
+                           "The current state is saved first as the version \"Before import\"; File > Saves... "
+                           "brings it back.");
+        ImGui::Spacing();
+        const bool busy = m_session.Saving();
+        ImGui::BeginDisabled(busy);
+        if (EditorTheme::PrimaryButton("Save and choose the zip...")) {
+            // The save is queued before the import: the bridge waits for it and stops if it failed. No save
+            // started (Play mode, the scene could not be written): no import either, the status says why.
+            m_actions.save(SaveKind::Manual, "Before import", {});
+            if (m_session.Saving()) {
+                m_session.ImportProject();
+            }
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
+        if (busy && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("A save is running; try again in a moment.");
         }
         ImGui::SameLine();
         if (ImGui::Button("Cancel")) {

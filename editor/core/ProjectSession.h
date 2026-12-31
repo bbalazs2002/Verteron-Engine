@@ -100,7 +100,8 @@ public:
     // The playable game as a ZIP (the bridge packs the working copy with the player; Architecture 18).
     void ExportGame();
     void ImportFiles();
-    // A new project from an exported -project.zip (the bridge creates it, then the page opens it).
+    // Replaces the project's files with an exported -project.zip (after the save queued before it succeeded);
+    // the bridge answers with "restored" like a restore.
     void ImportProject();
     void OpenWorkspace();
     void ReconnectWorkspace();

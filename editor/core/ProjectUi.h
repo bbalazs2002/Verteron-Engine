@@ -55,6 +55,7 @@ private:
     bool m_openSaves = false;
     bool m_openWorkspace = false;
     bool m_openLeave = false;
+    bool m_openImport = false;
     std::string m_restoreId;    // waiting for the "discard changes?" answer
     bool m_openRestore = false;
     char m_label[128] = {};

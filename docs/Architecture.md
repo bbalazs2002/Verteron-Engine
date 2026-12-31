@@ -1052,8 +1052,9 @@ erDiagram
   rejtett fájlokat és az esetleges közös felső mappát, létrehozza a projektet, feltölti a szerver által nem
   ismert blobokat (nagyokat darabolva), egy kézi mentést készít, és megnyitja a szerkesztőt. Hibánál a
   félkész projektet törli. Egy `-game.zip`-et (benne `game.pak`) elutasít, mert az nem szerkeszthető.
-  Ugyanez a szerkesztőben: *File > Import project (.zip)...* (a nyitott projektet előbb menti, ha változott,
-  majd megnyitja az újat).
+  A szerkesztőben *File > Import project (.zip)...* a nyitott projekt fájljait cseréli a zip tartalmára:
+  figyelmeztet, előbb kézi mentést készít („Before import”, a *Saves...* visszahozza), és ha az nem sikerül,
+  semmit nem cserél; a cserét visszaállításként tölti újra, és autosave-ként menti.
 - Betöltőképernyő: a logóanimáció `preload`-dal, magas prioritással töltődik, és a motor `main()`-je (egy
   futási függőséggel, legfeljebb 1,5 s-ig) megvárja, hogy a logó kirajzolódjon, így az induló munka nem
   akasztja meg az animáció első képkockáit. Mérés: a szerkesztő URL-je `?trace=loader`-rel a konzolba írja az
