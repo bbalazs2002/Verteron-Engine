@@ -9,6 +9,58 @@
      "type": "vt::Name",
      "version": 1,
      "fields": {
+      "value": "Ambient"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       20,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 3,
+      "color": [
+       0.62,
+       0.68,
+       0.85
+      ],
+      "intensity": 0.22,
+      "range": 10.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
       "value": "Sun"
      }
     },
@@ -55,7 +107,7 @@
    ]
   },
   {
-   "id": 1,
+   "id": 2,
    "components": [
     {
      "type": "vt::Name",
@@ -118,7 +170,7 @@
    ]
   },
   {
-   "id": 2,
+   "id": 3,
    "components": [
     {
      "type": "vt::Name",
@@ -161,7 +213,7 @@
    ]
   },
   {
-   "id": 3,
+   "id": 4,
    "components": [
     {
      "type": "vt::Name",
@@ -174,7 +226,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -222,7 +274,7 @@
    ]
   },
   {
-   "id": 4,
+   "id": 5,
    "components": [
     {
      "type": "vt::Name",
@@ -235,7 +287,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -283,7 +335,7 @@
    ]
   },
   {
-   "id": 5,
+   "id": 6,
    "components": [
     {
      "type": "vt::Name",
@@ -296,7 +348,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -344,7 +396,7 @@
    ]
   },
   {
-   "id": 6,
+   "id": 7,
    "components": [
     {
      "type": "vt::Name",
@@ -357,7 +409,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -405,7 +457,7 @@
    ]
   },
   {
-   "id": 7,
+   "id": 8,
    "components": [
     {
      "type": "vt::Name",
@@ -418,7 +470,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -466,7 +518,7 @@
    ]
   },
   {
-   "id": 8,
+   "id": 9,
    "components": [
     {
      "type": "vt::Name",
@@ -479,7 +531,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -527,7 +579,7 @@
    ]
   },
   {
-   "id": 9,
+   "id": 10,
    "components": [
     {
      "type": "vt::Name",
@@ -540,7 +592,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -588,7 +640,7 @@
    ]
   },
   {
-   "id": 10,
+   "id": 11,
    "components": [
     {
      "type": "vt::Name",
@@ -601,7 +653,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -649,7 +701,7 @@
    ]
   },
   {
-   "id": 11,
+   "id": 12,
    "components": [
     {
      "type": "vt::Name",
@@ -662,7 +714,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -710,7 +762,7 @@
    ]
   },
   {
-   "id": 12,
+   "id": 13,
    "components": [
     {
      "type": "vt::Name",
@@ -723,7 +775,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -771,7 +823,7 @@
    ]
   },
   {
-   "id": 13,
+   "id": 14,
    "components": [
     {
      "type": "vt::Name",
@@ -784,7 +836,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -832,7 +884,7 @@
    ]
   },
   {
-   "id": 14,
+   "id": 15,
    "components": [
     {
      "type": "vt::Name",
@@ -845,7 +897,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -893,7 +945,7 @@
    ]
   },
   {
-   "id": 15,
+   "id": 16,
    "components": [
     {
      "type": "vt::Name",
@@ -906,7 +958,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -954,7 +1006,7 @@
    ]
   },
   {
-   "id": 16,
+   "id": 17,
    "components": [
     {
      "type": "vt::Name",
@@ -967,7 +1019,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1015,7 +1067,7 @@
    ]
   },
   {
-   "id": 17,
+   "id": 18,
    "components": [
     {
      "type": "vt::Name",
@@ -1028,7 +1080,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1076,7 +1128,7 @@
    ]
   },
   {
-   "id": 18,
+   "id": 19,
    "components": [
     {
      "type": "vt::Name",
@@ -1089,7 +1141,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1137,7 +1189,7 @@
    ]
   },
   {
-   "id": 19,
+   "id": 20,
    "components": [
     {
      "type": "vt::Name",
@@ -1150,7 +1202,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1198,7 +1250,7 @@
    ]
   },
   {
-   "id": 20,
+   "id": 21,
    "components": [
     {
      "type": "vt::Name",
@@ -1211,7 +1263,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1259,7 +1311,7 @@
    ]
   },
   {
-   "id": 21,
+   "id": 22,
    "components": [
     {
      "type": "vt::Name",
@@ -1272,7 +1324,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1320,7 +1372,7 @@
    ]
   },
   {
-   "id": 22,
+   "id": 23,
    "components": [
     {
      "type": "vt::Name",
@@ -1333,7 +1385,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1381,7 +1433,7 @@
    ]
   },
   {
-   "id": 23,
+   "id": 24,
    "components": [
     {
      "type": "vt::Name",
@@ -1394,7 +1446,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1442,7 +1494,7 @@
    ]
   },
   {
-   "id": 24,
+   "id": 25,
    "components": [
     {
      "type": "vt::Name",
@@ -1455,7 +1507,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1503,7 +1555,7 @@
    ]
   },
   {
-   "id": 25,
+   "id": 26,
    "components": [
     {
      "type": "vt::Name",
@@ -1516,7 +1568,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1564,7 +1616,7 @@
    ]
   },
   {
-   "id": 26,
+   "id": 27,
    "components": [
     {
      "type": "vt::Name",
@@ -1577,7 +1629,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1625,7 +1677,7 @@
    ]
   },
   {
-   "id": 27,
+   "id": 28,
    "components": [
     {
      "type": "vt::Name",
@@ -1638,7 +1690,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1686,7 +1738,7 @@
    ]
   },
   {
-   "id": 28,
+   "id": 29,
    "components": [
     {
      "type": "vt::Name",
@@ -1699,7 +1751,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1747,7 +1799,7 @@
    ]
   },
   {
-   "id": 29,
+   "id": 30,
    "components": [
     {
      "type": "vt::Name",
@@ -1760,7 +1812,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1808,7 +1860,7 @@
    ]
   },
   {
-   "id": 30,
+   "id": 31,
    "components": [
     {
      "type": "vt::Name",
@@ -1821,7 +1873,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 2
+      "entity": 3
      }
     },
     {
@@ -1869,7 +1921,7 @@
    ]
   },
   {
-   "id": 31,
+   "id": 32,
    "components": [
     {
      "type": "vt::Name",
@@ -1908,22 +1960,63 @@
       "material": "assets/shapes/Spire/Stone",
       "castShadows": true
      }
+    }
+   ]
+  },
+  {
+   "id": 33,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Pillar Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 32
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       22.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       5.0,
+       44.0,
+       0.99656
+      ]
+     }
     },
     {
      "type": "vt::Collider",
      "version": 1,
      "fields": {
-      "shape": 2,
+      "shape": 0,
       "size": [
        1,
        1,
        1
       ],
-      "radius": 2.5,
-      "height": 39.0,
+      "radius": 0.5,
+      "height": 1.0,
       "offset": [
        0,
-       22.0,
+       0,
        0
       ],
       "trigger": false
@@ -1932,7 +2025,434 @@
    ]
   },
   {
-   "id": 32,
+   "id": 34,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Pillar Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 32
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       22.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.19509,
+       0.0,
+       0.98079
+      ],
+      "scale": [
+       5.0,
+       44.0,
+       0.99656
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 35,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Pillar Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 32
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       22.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.38268,
+       0.0,
+       0.92388
+      ],
+      "scale": [
+       5.0,
+       44.0,
+       0.99656
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 36,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Pillar Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 32
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       22.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.55557,
+       0.0,
+       0.83147
+      ],
+      "scale": [
+       5.0,
+       44.0,
+       0.99656
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 37,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Pillar Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 32
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       22.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.70711,
+       0.0,
+       0.70711
+      ],
+      "scale": [
+       5.0,
+       44.0,
+       0.99656
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 38,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Pillar Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 32
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       22.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.83147,
+       0.0,
+       0.55557
+      ],
+      "scale": [
+       5.0,
+       44.0,
+       0.99656
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 39,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Pillar Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 32
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       22.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.92388,
+       0.0,
+       0.38268
+      ],
+      "scale": [
+       5.0,
+       44.0,
+       0.99656
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 40,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Pillar Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 32
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       22.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.98079,
+       0.0,
+       0.19509
+      ],
+      "scale": [
+       5.0,
+       44.0,
+       0.99656
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 41,
    "components": [
     {
      "type": "vt::Name",
@@ -1995,7 +2515,7 @@
    ]
   },
   {
-   "id": 33,
+   "id": 42,
    "components": [
     {
      "type": "vt::Name",
@@ -2058,7 +2578,7 @@
    ]
   },
   {
-   "id": 34,
+   "id": 43,
    "components": [
     {
      "type": "vt::Name",
@@ -2121,7 +2641,7 @@
    ]
   },
   {
-   "id": 35,
+   "id": 44,
    "components": [
     {
      "type": "vt::Name",
@@ -2184,7 +2704,7 @@
    ]
   },
   {
-   "id": 36,
+   "id": 45,
    "components": [
     {
      "type": "vt::Name",
@@ -2247,7 +2767,7 @@
    ]
   },
   {
-   "id": 37,
+   "id": 46,
    "components": [
     {
      "type": "vt::Name",
@@ -2310,7 +2830,7 @@
    ]
   },
   {
-   "id": 38,
+   "id": 47,
    "components": [
     {
      "type": "vt::Name",
@@ -2373,7 +2893,7 @@
    ]
   },
   {
-   "id": 39,
+   "id": 48,
    "components": [
     {
      "type": "vt::Name",
@@ -2436,7 +2956,7 @@
    ]
   },
   {
-   "id": 40,
+   "id": 49,
    "components": [
     {
      "type": "vt::Name",
@@ -2499,7 +3019,7 @@
    ]
   },
   {
-   "id": 41,
+   "id": 50,
    "components": [
     {
      "type": "vt::Name",
@@ -2562,7 +3082,7 @@
    ]
   },
   {
-   "id": 42,
+   "id": 51,
    "components": [
     {
      "type": "vt::Name",
@@ -2625,7 +3145,7 @@
    ]
   },
   {
-   "id": 43,
+   "id": 52,
    "components": [
     {
      "type": "vt::Name",
@@ -2688,7 +3208,7 @@
    ]
   },
   {
-   "id": 44,
+   "id": 53,
    "components": [
     {
      "type": "vt::Name",
@@ -2751,7 +3271,7 @@
    ]
   },
   {
-   "id": 45,
+   "id": 54,
    "components": [
     {
      "type": "vt::Name",
@@ -2798,7 +3318,7 @@
    ]
   },
   {
-   "id": 46,
+   "id": 55,
    "components": [
     {
      "type": "vt::Name",
@@ -2861,7 +3381,7 @@
    ]
   },
   {
-   "id": 47,
+   "id": 56,
    "components": [
     {
      "type": "vt::Name",
@@ -2928,7 +3448,7 @@
    ]
   },
   {
-   "id": 48,
+   "id": 57,
    "components": [
     {
      "type": "vt::Name",
@@ -2989,7 +3509,7 @@
    ]
   },
   {
-   "id": 49,
+   "id": 58,
    "components": [
     {
      "type": "vt::Name",
@@ -3081,7 +3601,7 @@
    ]
   },
   {
-   "id": 50,
+   "id": 59,
    "components": [
     {
      "type": "vt::Name",
@@ -3173,7 +3693,7 @@
    ]
   },
   {
-   "id": 51,
+   "id": 60,
    "components": [
     {
      "type": "vt::Name",
@@ -3265,7 +3785,7 @@
    ]
   },
   {
-   "id": 52,
+   "id": 61,
    "components": [
     {
      "type": "vt::Name",
@@ -3328,7 +3848,7 @@
    ]
   },
   {
-   "id": 53,
+   "id": 62,
    "components": [
     {
      "type": "vt::Name",
@@ -3391,7 +3911,7 @@
    ]
   },
   {
-   "id": 54,
+   "id": 63,
    "components": [
     {
      "type": "vt::Name",
@@ -3454,7 +3974,7 @@
    ]
   },
   {
-   "id": 55,
+   "id": 64,
    "components": [
     {
      "type": "vt::Name",
@@ -3526,7 +4046,8 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     },
     {
@@ -3543,7 +4064,7 @@
    ]
   },
   {
-   "id": 56,
+   "id": 65,
    "components": [
     {
      "type": "vt::Name",
@@ -3606,7 +4127,7 @@
    ]
   },
   {
-   "id": 57,
+   "id": 66,
    "components": [
     {
      "type": "vt::Name",
@@ -3669,7 +4190,7 @@
    ]
   },
   {
-   "id": 58,
+   "id": 67,
    "components": [
     {
      "type": "vt::Name",
@@ -3732,7 +4253,7 @@
    ]
   },
   {
-   "id": 59,
+   "id": 68,
    "components": [
     {
      "type": "vt::Name",
@@ -3804,7 +4325,8 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     },
     {
@@ -3821,7 +4343,7 @@
    ]
   },
   {
-   "id": 60,
+   "id": 69,
    "components": [
     {
      "type": "vt::Name",
@@ -3884,7 +4406,7 @@
    ]
   },
   {
-   "id": 61,
+   "id": 70,
    "components": [
     {
      "type": "vt::Name",
@@ -3947,7 +4469,7 @@
    ]
   },
   {
-   "id": 62,
+   "id": 71,
    "components": [
     {
      "type": "vt::Name",
@@ -4010,7 +4532,7 @@
    ]
   },
   {
-   "id": 63,
+   "id": 72,
    "components": [
     {
      "type": "vt::Name",
@@ -4073,7 +4595,7 @@
    ]
   },
   {
-   "id": 64,
+   "id": 73,
    "components": [
     {
      "type": "vt::Name",
@@ -4140,7 +4662,7 @@
    ]
   },
   {
-   "id": 65,
+   "id": 74,
    "components": [
     {
      "type": "vt::Name",
@@ -4201,7 +4723,7 @@
    ]
   },
   {
-   "id": 66,
+   "id": 75,
    "components": [
     {
      "type": "vt::Name",
@@ -4302,7 +4824,8 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     },
     {
@@ -4319,7 +4842,7 @@
    ]
   },
   {
-   "id": 67,
+   "id": 76,
    "components": [
     {
      "type": "vt::Name",
@@ -4420,7 +4943,8 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     },
     {
@@ -4437,7 +4961,7 @@
    ]
   },
   {
-   "id": 68,
+   "id": 77,
    "components": [
     {
      "type": "vt::Name",
@@ -4529,7 +5053,7 @@
    ]
   },
   {
-   "id": 69,
+   "id": 78,
    "components": [
     {
      "type": "vt::Name",
@@ -4621,7 +5145,7 @@
    ]
   },
   {
-   "id": 70,
+   "id": 79,
    "components": [
     {
      "type": "vt::Name",
@@ -4684,7 +5208,7 @@
    ]
   },
   {
-   "id": 71,
+   "id": 80,
    "components": [
     {
      "type": "vt::Name",
@@ -4756,13 +5280,14 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     }
    ]
   },
   {
-   "id": 72,
+   "id": 81,
    "components": [
     {
      "type": "vt::Name",
@@ -4834,13 +5359,14 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     }
    ]
   },
   {
-   "id": 73,
+   "id": 82,
    "components": [
     {
      "type": "vt::Name",
@@ -4912,13 +5438,14 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     }
    ]
   },
   {
-   "id": 74,
+   "id": 83,
    "components": [
     {
      "type": "vt::Name",
@@ -4981,7 +5508,7 @@
    ]
   },
   {
-   "id": 75,
+   "id": 84,
    "components": [
     {
      "type": "vt::Name",
@@ -5053,13 +5580,14 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     }
    ]
   },
   {
-   "id": 76,
+   "id": 85,
    "components": [
     {
      "type": "vt::Name",
@@ -5131,13 +5659,14 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     }
    ]
   },
   {
-   "id": 77,
+   "id": 86,
    "components": [
     {
      "type": "vt::Name",
@@ -5200,7 +5729,7 @@
    ]
   },
   {
-   "id": 78,
+   "id": 87,
    "components": [
     {
      "type": "vt::Name",
@@ -5272,13 +5801,14 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     }
    ]
   },
   {
-   "id": 79,
+   "id": 88,
    "components": [
     {
      "type": "vt::Name",
@@ -5350,7 +5880,8 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     },
     {
@@ -5367,7 +5898,7 @@
    ]
   },
   {
-   "id": 80,
+   "id": 89,
    "components": [
     {
      "type": "vt::Name",
@@ -5452,14 +5983,14 @@
       "kind": 2,
       "radius": 5.0,
       "impulse": 10.0,
-      "opens": 79,
+      "opens": 88,
       "alive": true
      }
     }
    ]
   },
   {
-   "id": 81,
+   "id": 90,
    "components": [
     {
      "type": "vt::Name",
@@ -5551,7 +6082,7 @@
    ]
   },
   {
-   "id": 82,
+   "id": 91,
    "components": [
     {
      "type": "vt::Name",
@@ -5614,7 +6145,7 @@
    ]
   },
   {
-   "id": 83,
+   "id": 92,
    "components": [
     {
      "type": "vt::Name",
@@ -5681,7 +6212,7 @@
    ]
   },
   {
-   "id": 84,
+   "id": 93,
    "components": [
     {
      "type": "vt::Name",
@@ -5742,7 +6273,7 @@
    ]
   },
   {
-   "id": 85,
+   "id": 94,
    "components": [
     {
      "type": "vt::Name",
@@ -5805,7 +6336,7 @@
    ]
   },
   {
-   "id": 86,
+   "id": 95,
    "components": [
     {
      "type": "vt::Name",
@@ -5868,7 +6399,7 @@
    ]
   },
   {
-   "id": 87,
+   "id": 96,
    "components": [
     {
      "type": "vt::Name",
@@ -5931,7 +6462,7 @@
    ]
   },
   {
-   "id": 88,
+   "id": 97,
    "components": [
     {
      "type": "vt::Name",
@@ -5994,7 +6525,7 @@
    ]
   },
   {
-   "id": 89,
+   "id": 98,
    "components": [
     {
      "type": "vt::Name",
@@ -6057,7 +6588,7 @@
    ]
   },
   {
-   "id": 90,
+   "id": 99,
    "components": [
     {
      "type": "vt::Name",
@@ -6120,7 +6651,7 @@
    ]
   },
   {
-   "id": 91,
+   "id": 100,
    "components": [
     {
      "type": "vt::Name",
@@ -6183,7 +6714,7 @@
    ]
   },
   {
-   "id": 92,
+   "id": 101,
    "components": [
     {
      "type": "vt::Name",
@@ -6246,7 +6777,7 @@
    ]
   },
   {
-   "id": 93,
+   "id": 102,
    "components": [
     {
      "type": "vt::Name",
@@ -6309,7 +6840,7 @@
    ]
   },
   {
-   "id": 94,
+   "id": 103,
    "components": [
     {
      "type": "vt::Name",
@@ -6350,452 +6881,6 @@
        1
       ],
       "radiansPerSecond": 1.2
-     }
-    }
-   ]
-  },
-  {
-   "id": 95,
-   "components": [
-    {
-     "type": "vt::Name",
-     "version": 1,
-     "fields": {
-      "value": "Ring Part"
-     }
-    },
-    {
-     "type": "vt::Parent",
-     "version": 1,
-     "fields": {
-      "entity": 94
-     }
-    },
-    {
-     "type": "vt::LocalTransform",
-     "version": 1,
-     "fields": {
-      "position": [
-       1.5,
-       0.0,
-       0
-      ],
-      "rotation": [
-       0.0,
-       0.0,
-       0.0,
-       1.0
-      ],
-      "scale": [
-       0.12,
-       1.2,
-       0.12
-      ]
-     }
-    },
-    {
-     "type": "vt::MeshRenderer",
-     "version": 2,
-     "fields": {
-      "mesh": "assets/shapes/Spire/Crate.4",
-      "material": "Sun",
-      "castShadows": false
-     }
-    }
-   ]
-  },
-  {
-   "id": 96,
-   "components": [
-    {
-     "type": "vt::Name",
-     "version": 1,
-     "fields": {
-      "value": "Ring Part"
-     }
-    },
-    {
-     "type": "vt::Parent",
-     "version": 1,
-     "fields": {
-      "entity": 94
-     }
-    },
-    {
-     "type": "vt::LocalTransform",
-     "version": 1,
-     "fields": {
-      "position": [
-       1.06066,
-       1.06066,
-       0
-      ],
-      "rotation": [
-       0.0,
-       0.0,
-       0.38268,
-       0.92388
-      ],
-      "scale": [
-       0.12,
-       1.2,
-       0.12
-      ]
-     }
-    },
-    {
-     "type": "vt::MeshRenderer",
-     "version": 2,
-     "fields": {
-      "mesh": "assets/shapes/Spire/Crate.4",
-      "material": "Sun",
-      "castShadows": false
-     }
-    }
-   ]
-  },
-  {
-   "id": 97,
-   "components": [
-    {
-     "type": "vt::Name",
-     "version": 1,
-     "fields": {
-      "value": "Ring Part"
-     }
-    },
-    {
-     "type": "vt::Parent",
-     "version": 1,
-     "fields": {
-      "entity": 94
-     }
-    },
-    {
-     "type": "vt::LocalTransform",
-     "version": 1,
-     "fields": {
-      "position": [
-       0.0,
-       1.5,
-       0
-      ],
-      "rotation": [
-       0.0,
-       0.0,
-       0.70711,
-       0.70711
-      ],
-      "scale": [
-       0.12,
-       1.2,
-       0.12
-      ]
-     }
-    },
-    {
-     "type": "vt::MeshRenderer",
-     "version": 2,
-     "fields": {
-      "mesh": "assets/shapes/Spire/Crate.4",
-      "material": "Sun",
-      "castShadows": false
-     }
-    }
-   ]
-  },
-  {
-   "id": 98,
-   "components": [
-    {
-     "type": "vt::Name",
-     "version": 1,
-     "fields": {
-      "value": "Ring Part"
-     }
-    },
-    {
-     "type": "vt::Parent",
-     "version": 1,
-     "fields": {
-      "entity": 94
-     }
-    },
-    {
-     "type": "vt::LocalTransform",
-     "version": 1,
-     "fields": {
-      "position": [
-       -1.06066,
-       1.06066,
-       0
-      ],
-      "rotation": [
-       0.0,
-       0.0,
-       0.92388,
-       0.38268
-      ],
-      "scale": [
-       0.12,
-       1.2,
-       0.12
-      ]
-     }
-    },
-    {
-     "type": "vt::MeshRenderer",
-     "version": 2,
-     "fields": {
-      "mesh": "assets/shapes/Spire/Crate.4",
-      "material": "Sun",
-      "castShadows": false
-     }
-    }
-   ]
-  },
-  {
-   "id": 99,
-   "components": [
-    {
-     "type": "vt::Name",
-     "version": 1,
-     "fields": {
-      "value": "Ring Part"
-     }
-    },
-    {
-     "type": "vt::Parent",
-     "version": 1,
-     "fields": {
-      "entity": 94
-     }
-    },
-    {
-     "type": "vt::LocalTransform",
-     "version": 1,
-     "fields": {
-      "position": [
-       -1.5,
-       0.0,
-       0
-      ],
-      "rotation": [
-       0.0,
-       0.0,
-       1.0,
-       0.0
-      ],
-      "scale": [
-       0.12,
-       1.2,
-       0.12
-      ]
-     }
-    },
-    {
-     "type": "vt::MeshRenderer",
-     "version": 2,
-     "fields": {
-      "mesh": "assets/shapes/Spire/Crate.4",
-      "material": "Sun",
-      "castShadows": false
-     }
-    }
-   ]
-  },
-  {
-   "id": 100,
-   "components": [
-    {
-     "type": "vt::Name",
-     "version": 1,
-     "fields": {
-      "value": "Ring Part"
-     }
-    },
-    {
-     "type": "vt::Parent",
-     "version": 1,
-     "fields": {
-      "entity": 94
-     }
-    },
-    {
-     "type": "vt::LocalTransform",
-     "version": 1,
-     "fields": {
-      "position": [
-       -1.06066,
-       -1.06066,
-       0
-      ],
-      "rotation": [
-       0.0,
-       0.0,
-       0.92388,
-       -0.38268
-      ],
-      "scale": [
-       0.12,
-       1.2,
-       0.12
-      ]
-     }
-    },
-    {
-     "type": "vt::MeshRenderer",
-     "version": 2,
-     "fields": {
-      "mesh": "assets/shapes/Spire/Crate.4",
-      "material": "Sun",
-      "castShadows": false
-     }
-    }
-   ]
-  },
-  {
-   "id": 101,
-   "components": [
-    {
-     "type": "vt::Name",
-     "version": 1,
-     "fields": {
-      "value": "Ring Part"
-     }
-    },
-    {
-     "type": "vt::Parent",
-     "version": 1,
-     "fields": {
-      "entity": 94
-     }
-    },
-    {
-     "type": "vt::LocalTransform",
-     "version": 1,
-     "fields": {
-      "position": [
-       -0.0,
-       -1.5,
-       0
-      ],
-      "rotation": [
-       0.0,
-       0.0,
-       0.70711,
-       -0.70711
-      ],
-      "scale": [
-       0.12,
-       1.2,
-       0.12
-      ]
-     }
-    },
-    {
-     "type": "vt::MeshRenderer",
-     "version": 2,
-     "fields": {
-      "mesh": "assets/shapes/Spire/Crate.4",
-      "material": "Sun",
-      "castShadows": false
-     }
-    }
-   ]
-  },
-  {
-   "id": 102,
-   "components": [
-    {
-     "type": "vt::Name",
-     "version": 1,
-     "fields": {
-      "value": "Ring Part"
-     }
-    },
-    {
-     "type": "vt::Parent",
-     "version": 1,
-     "fields": {
-      "entity": 94
-     }
-    },
-    {
-     "type": "vt::LocalTransform",
-     "version": 1,
-     "fields": {
-      "position": [
-       1.06066,
-       -1.06066,
-       0
-      ],
-      "rotation": [
-       0.0,
-       0.0,
-       0.38268,
-       -0.92388
-      ],
-      "scale": [
-       0.12,
-       1.2,
-       0.12
-      ]
-     }
-    },
-    {
-     "type": "vt::MeshRenderer",
-     "version": 2,
-     "fields": {
-      "mesh": "assets/shapes/Spire/Crate.4",
-      "material": "Sun",
-      "castShadows": false
-     }
-    }
-   ]
-  },
-  {
-   "id": 103,
-   "components": [
-    {
-     "type": "vt::Name",
-     "version": 1,
-     "fields": {
-      "value": "Ring 2"
-     }
-    },
-    {
-     "type": "vt::LocalTransform",
-     "version": 1,
-     "fields": {
-      "position": [
-       -6.19622,
-       40.05,
-       -0.21638
-      ],
-      "rotation": [
-       0.0,
-       -0.99985,
-       0.0,
-       -0.01745
-      ],
-      "scale": [
-       1,
-       1,
-       1
-      ]
-     }
-    },
-    {
-     "type": "vt::Spin",
-     "version": 1,
-     "fields": {
-      "axis": [
-       0,
-       0,
-       1
-      ],
-      "radiansPerSecond": 1.6
      }
     }
    ]
@@ -7207,7 +7292,7 @@
      "type": "vt::Name",
      "version": 1,
      "fields": {
-      "value": "Ring 3"
+      "value": "Ring 2"
      }
     },
     {
@@ -7215,15 +7300,15 @@
      "version": 1,
      "fields": {
       "position": [
-       2.12052,
-       43.35,
-       -5.82609
+       -6.19622,
+       40.05,
+       -0.21638
       ],
       "rotation": [
        0.0,
-       -0.57358,
+       -0.99985,
        0.0,
-       -0.81915
+       -0.01745
       ],
       "scale": [
        1,
@@ -7241,7 +7326,7 @@
        0,
        1
       ],
-      "radiansPerSecond": 2.0
+      "radiansPerSecond": 1.6
      }
     }
    ]
@@ -7653,6 +7738,452 @@
      "type": "vt::Name",
      "version": 1,
      "fields": {
+      "value": "Ring 3"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       2.12052,
+       43.35,
+       -5.82609
+      ],
+      "rotation": [
+       0.0,
+       -0.57358,
+       0.0,
+       -0.81915
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Spin",
+     "version": 1,
+     "fields": {
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "radiansPerSecond": 2.0
+     }
+    }
+   ]
+  },
+  {
+   "id": 122,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 121
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.5,
+       0.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 123,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 121
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.06066,
+       1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.38268,
+       0.92388
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 124,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 121
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0.0,
+       1.5,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.70711,
+       0.70711
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 125,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 121
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.06066,
+       1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.92388,
+       0.38268
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 126,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 121
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.5,
+       0.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 127,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 121
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.06066,
+       -1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.92388,
+       -0.38268
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 128,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 121
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -0.0,
+       -1.5,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.70711,
+       -0.70711
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 129,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 121
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.06066,
+       -1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.38268,
+       -0.92388
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 130,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
       "value": "Target 7"
      }
     },
@@ -7739,7 +8270,7 @@
    ]
   },
   {
-   "id": 122,
+   "id": 131,
    "components": [
     {
      "type": "vt::Name",
@@ -7831,7 +8362,7 @@
    ]
   },
   {
-   "id": 123,
+   "id": 132,
    "components": [
     {
      "type": "vt::Name",
@@ -7894,7 +8425,7 @@
    ]
   },
   {
-   "id": 124,
+   "id": 133,
    "components": [
     {
      "type": "vt::Name",
@@ -7960,7 +8491,7 @@
    ]
   },
   {
-   "id": 125,
+   "id": 134,
    "components": [
     {
      "type": "vt::Name",
@@ -8012,7 +8543,7 @@
    ]
   },
   {
-   "id": 126,
+   "id": 135,
    "components": [
     {
      "type": "vt::Name",
@@ -8083,7 +8614,7 @@
    ]
   },
   {
-   "id": 127,
+   "id": 136,
    "components": [
     {
      "type": "vt::Name",
@@ -8120,9 +8651,9 @@
      "fields": {
       "shape": 0,
       "size": [
+       7.2,
        3.0,
-       3.0,
-       3.0
+       7.2
       ],
       "radius": 0.5,
       "height": 1.0,
@@ -8144,7 +8675,7 @@
    ]
   },
   {
-   "id": 128,
+   "id": 137,
    "components": [
     {
      "type": "vt::Name",
@@ -8248,7 +8779,169 @@
    ]
   },
   {
-   "id": 129,
+   "id": 138,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Muzzle Flash Template"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       -5,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Visibility",
+     "version": 1,
+     "fields": {
+      "hiddenInEditor": false,
+      "hiddenInGame": true
+     }
+    },
+    {
+     "type": "vt::ParticleEmitter",
+     "version": 1,
+     "fields": {
+      "rate": 0,
+      "burst": 0,
+      "maxParticles": 64,
+      "lifetimeMin": 0.04,
+      "lifetimeMax": 0.12,
+      "speedMin": 2.0,
+      "speedMax": 6.0,
+      "spreadDegrees": 22,
+      "shapeRadius": 0.02,
+      "acceleration": [
+       0,
+       0,
+       0
+      ],
+      "drag": 4.0,
+      "startSize": 0.09,
+      "endSize": 0.01,
+      "startColor": [
+       8.0,
+       4.5,
+       1.2,
+       1.0
+      ],
+      "endColor": [
+       2.0,
+       0.5,
+       0.1,
+       0.0
+      ],
+      "blend": 0,
+      "emitting": true
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.7,
+       0.35
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Template",
+     "version": 1,
+     "fields": {
+      "kind": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": 139,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Tracer Template"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       -5,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.035,
+       0.035,
+       1.4
+      ]
+     }
+    },
+    {
+     "type": "vt::Visibility",
+     "version": 1,
+     "fields": {
+      "hiddenInEditor": false,
+      "hiddenInGame": true
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "spire::Template",
+     "version": 1,
+     "fields": {
+      "kind": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": 140,
    "components": [
     {
      "type": "vt::Name",
@@ -8328,7 +9021,8 @@
       "angularDamping": 0.05,
       "gravityScale": 1.0,
       "continuous": false,
-      "allowSleeping": true
+      "allowSleeping": true,
+      "lockRotation": false
      }
     },
     {
@@ -8341,7 +9035,7 @@
    ]
   },
   {
-   "id": 130,
+   "id": 141,
    "components": [
     {
      "type": "vt::Name",
@@ -8360,7 +9054,7 @@
    ]
   },
   {
-   "id": 131,
+   "id": 142,
    "components": [
     {
      "type": "vt::Name",
@@ -8416,33 +9110,35 @@
      "version": 1,
      "fields": {
       "motion": 2,
-      "mass": 70.0,
+      "mass": 80.0,
       "friction": 0.0,
       "restitution": 0.0,
       "linearDamping": 0.05,
       "angularDamping": 0.05,
-      "gravityScale": 1.0,
+      "gravityScale": 2.0,
       "continuous": true,
-      "allowSleeping": false
+      "allowSleeping": false,
+      "lockRotation": true
      }
     },
     {
      "type": "spire::Player",
      "version": 1,
      "fields": {
+      "jumpSpeed": 9.0,
       "respawn": [
        0,
        1.2,
        8.5
       ],
-      "eye": 132,
+      "eye": 143,
       "killHeight": -20.0
      }
     }
    ]
   },
   {
-   "id": 132,
+   "id": 143,
    "components": [
     {
      "type": "vt::Name",
@@ -8455,7 +9151,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 131
+      "entity": 142
      }
     },
     {
@@ -8493,7 +9189,7 @@
    ]
   },
   {
-   "id": 133,
+   "id": 144,
    "components": [
     {
      "type": "vt::Name",
@@ -8552,13 +9248,54 @@
    ]
   },
   {
-   "id": 134,
+   "id": 145,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Menus"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": 146,
    "components": [
     {
      "type": "vt::Name",
      "version": 1,
      "fields": {
       "value": "Main Menu"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 145
      }
     },
     {
@@ -8600,8 +9337,8 @@
        0
       ],
       "size": [
-       560,
-       470
+       600,
+       500
       ],
       "layer": 10
      }
@@ -8629,7 +9366,7 @@
    ]
   },
   {
-   "id": 135,
+   "id": 147,
    "components": [
     {
      "type": "vt::Name",
@@ -8642,7 +9379,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 134
+      "entity": 146
      }
     },
     {
@@ -8708,7 +9445,7 @@
    ]
   },
   {
-   "id": 136,
+   "id": 148,
    "components": [
     {
      "type": "vt::Name",
@@ -8721,7 +9458,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 134
+      "entity": 146
      }
     },
     {
@@ -8763,7 +9500,7 @@
        140
       ],
       "size": [
-       500,
+       540,
        33.800000000000004
       ],
       "layer": 0
@@ -8787,7 +9524,7 @@
    ]
   },
   {
-   "id": 137,
+   "id": 149,
    "components": [
     {
      "type": "vt::Name",
@@ -8800,7 +9537,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 134
+      "entity": 146
      }
     },
     {
@@ -8899,7 +9636,7 @@
    ]
   },
   {
-   "id": 138,
+   "id": 150,
    "components": [
     {
      "type": "vt::Name",
@@ -8912,7 +9649,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 134
+      "entity": 146
      }
     },
     {
@@ -9011,20 +9748,20 @@
    ]
   },
   {
-   "id": 139,
+   "id": 151,
    "components": [
     {
      "type": "vt::Name",
      "version": 1,
      "fields": {
-      "value": "Text"
+      "value": "WASD move - Space jump - Shift run"
      }
     },
     {
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 134
+      "entity": 146
      }
     },
     {
@@ -9063,11 +9800,11 @@
       ],
       "offset": [
        0,
-       380
+       372
       ],
       "size": [
-       520,
-       23.400000000000002
+       540,
+       26.0
       ],
       "layer": 0
      }
@@ -9076,27 +9813,113 @@
      "type": "vt::UiText",
      "version": 1,
      "fields": {
-      "text": "WASD move - Space jump - Shift run - Mouse aim and shoot - P pause",
+      "text": "WASD move - Space jump - Shift run",
       "color": [
        0.62,
        0.66,
        0.74,
        1.0
       ],
-      "size": 18,
+      "size": 20,
       "align": 1
      }
     }
    ]
   },
   {
-   "id": 140,
+   "id": 152,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Mouse aim - Left click shoot - Esc menu"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 146
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       404
+      ],
+      "size": [
+       540,
+       26.0
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Mouse aim - Left click shoot - Esc menu",
+      "color": [
+       0.62,
+       0.66,
+       0.74,
+       1.0
+      ],
+      "size": 20,
+      "align": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 153,
    "components": [
     {
      "type": "vt::Name",
      "version": 1,
      "fields": {
       "value": "Pause Menu"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 145
      }
     },
     {
@@ -9167,7 +9990,7 @@
    ]
   },
   {
-   "id": 141,
+   "id": 154,
    "components": [
     {
      "type": "vt::Name",
@@ -9180,7 +10003,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 140
+      "entity": 153
      }
     },
     {
@@ -9246,7 +10069,7 @@
    ]
   },
   {
-   "id": 142,
+   "id": 155,
    "components": [
     {
      "type": "vt::Name",
@@ -9259,7 +10082,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 140
+      "entity": 153
      }
     },
     {
@@ -9358,7 +10181,7 @@
    ]
   },
   {
-   "id": 143,
+   "id": 156,
    "components": [
     {
      "type": "vt::Name",
@@ -9371,7 +10194,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 140
+      "entity": 153
      }
     },
     {
@@ -9470,7 +10293,7 @@
    ]
   },
   {
-   "id": 144,
+   "id": 157,
    "components": [
     {
      "type": "vt::Name",
@@ -9483,7 +10306,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 140
+      "entity": 153
      }
     },
     {
@@ -9582,7 +10405,7 @@
    ]
   },
   {
-   "id": 145,
+   "id": 158,
    "components": [
     {
      "type": "vt::Name",
@@ -9595,7 +10418,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 140
+      "entity": 153
      }
     },
     {
@@ -9694,7 +10517,7 @@
    ]
   },
   {
-   "id": 146,
+   "id": 159,
    "components": [
     {
      "type": "vt::Name",
@@ -9707,7 +10530,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 140
+      "entity": 153
      }
     },
     {
@@ -9806,13 +10629,20 @@
    ]
   },
   {
-   "id": 147,
+   "id": 160,
    "components": [
     {
      "type": "vt::Name",
      "version": 1,
      "fields": {
       "value": "Settings Menu"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 145
      }
     },
     {
@@ -9883,7 +10713,7 @@
    ]
   },
   {
-   "id": 148,
+   "id": 161,
    "components": [
     {
      "type": "vt::Name",
@@ -9896,7 +10726,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 147
+      "entity": 160
      }
     },
     {
@@ -9962,7 +10792,7 @@
    ]
   },
   {
-   "id": 149,
+   "id": 162,
    "components": [
     {
      "type": "vt::Name",
@@ -9975,7 +10805,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 147
+      "entity": 160
      }
     },
     {
@@ -10041,7 +10871,7 @@
    ]
   },
   {
-   "id": 150,
+   "id": 163,
    "components": [
     {
      "type": "vt::Name",
@@ -10054,7 +10884,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 147
+      "entity": 160
      }
     },
     {
@@ -10140,7 +10970,7 @@
    ]
   },
   {
-   "id": 151,
+   "id": 164,
    "components": [
     {
      "type": "vt::Name",
@@ -10153,7 +10983,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 147
+      "entity": 160
      }
     },
     {
@@ -10219,7 +11049,7 @@
    ]
   },
   {
-   "id": 152,
+   "id": 165,
    "components": [
     {
      "type": "vt::Name",
@@ -10232,7 +11062,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 147
+      "entity": 160
      }
     },
     {
@@ -10318,7 +11148,7 @@
    ]
   },
   {
-   "id": 153,
+   "id": 166,
    "components": [
     {
      "type": "vt::Name",
@@ -10331,7 +11161,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 147
+      "entity": 160
      }
     },
     {
@@ -10430,7 +11260,7 @@
    ]
   },
   {
-   "id": 154,
+   "id": 167,
    "components": [
     {
      "type": "vt::Name",
@@ -10443,7 +11273,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 147
+      "entity": 160
      }
     },
     {
@@ -10542,13 +11372,54 @@
    ]
   },
   {
-   "id": 155,
+   "id": 168,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "HUD"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": 169,
    "components": [
     {
      "type": "vt::Name",
      "version": 1,
      "fields": {
       "value": "Crosshair"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 168
      }
     },
     {
@@ -10621,13 +11492,20 @@
    ]
   },
   {
-   "id": 156,
+   "id": 170,
    "components": [
     {
      "type": "vt::Name",
      "version": 1,
      "fields": {
       "value": "Timer"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 168
      }
     },
     {
@@ -10707,13 +11585,20 @@
    ]
   },
   {
-   "id": 157,
+   "id": 171,
    "components": [
     {
      "type": "vt::Name",
      "version": 1,
      "fields": {
       "value": "Targets"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 168
      }
     },
     {
@@ -10793,13 +11678,20 @@
    ]
   },
   {
-   "id": 158,
+   "id": 172,
    "components": [
     {
      "type": "vt::Name",
      "version": 1,
      "fields": {
       "value": "Message"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 168
      }
     },
     {
@@ -10879,13 +11771,20 @@
    ]
   },
   {
-   "id": 159,
+   "id": 173,
    "components": [
     {
      "type": "vt::Name",
      "version": 1,
      "fields": {
       "value": "Finish Menu"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 145
      }
     },
     {
@@ -10956,7 +11855,7 @@
    ]
   },
   {
-   "id": 160,
+   "id": 174,
    "components": [
     {
      "type": "vt::Name",
@@ -10969,7 +11868,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 159
+      "entity": 173
      }
     },
     {
@@ -11035,7 +11934,7 @@
    ]
   },
   {
-   "id": 161,
+   "id": 175,
    "components": [
     {
      "type": "vt::Name",
@@ -11048,7 +11947,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 159
+      "entity": 173
      }
     },
     {
@@ -11121,7 +12020,7 @@
    ]
   },
   {
-   "id": 162,
+   "id": 176,
    "components": [
     {
      "type": "vt::Name",
@@ -11134,7 +12033,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 159
+      "entity": 173
      }
     },
     {
@@ -11233,7 +12132,7 @@
    ]
   },
   {
-   "id": 163,
+   "id": 177,
    "components": [
     {
      "type": "vt::Name",
@@ -11246,7 +12145,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 159
+      "entity": 173
      }
     },
     {

@@ -159,6 +159,9 @@ public:
         bool buttons[3] = {false, false, false}; // left, right, middle
         glm::vec2 delta{0.0f};
         f32 wheel = 0.0f;
+        // The game has the keyboard and the mouse (Play). Play starts focused; Ctrl+Shift+Esc or Shift+F1 gives
+        // them back to the editor, a click on the viewport returns them to the game (that click is not the game's).
+        bool focused = false;
     };
     GameMouse& GetGameMouse() { return m_gameMouse; }
     // The Input panel waits for a key to bind: the application hands the next key press here instead of the UI.

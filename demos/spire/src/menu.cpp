@@ -54,6 +54,7 @@ void SetPhase(vt::SystemContext& ctx, Game& game, Phase phase) {
     vt::SetTimeScale(phase == Phase::Paused ? 0.0f : 1.0f);
     vt::LockPointer(phase == Phase::Playing);
     game.wasLocked = false;
+    game.menuBlock = phase == Phase::Paused ? 0.3f : 0.0f;
     ShowPages(ctx, phase);
     UseCameras(ctx, phase);
 }
@@ -136,11 +137,13 @@ void MenuSystem(vt::SystemContext& ctx) {
     default: break;
     }
 
-    // The menu action (Escape, P): pause and resume. Losing the pointer lock (the browser's Escape) pauses too.
+    // The menu action (Escape, P): pause and resume. Losing the pointer lock (the browser's Escape) pauses too. The
+    // browser may report that Escape a frame after the lock loss: for a moment after pausing it does not resume.
     const bool locked = vt::PointerLocked();
+    game->menuBlock = vt::Max(0.0f, game->menuBlock - ctx.UnscaledDeltaTime());
     if (phase == Phase::Playing && (Input().menu.Pressed() || (game->wasLocked && !locked))) {
         SetPhase(ctx, *game, Phase::Paused);
-    } else if (phase == Phase::Paused && Input().menu.Pressed()) {
+    } else if (phase == Phase::Paused && Input().menu.Pressed() && game->menuBlock <= 0.0f) {
         if (g_settingsOpen) {
             closeSettings = true;
         } else {

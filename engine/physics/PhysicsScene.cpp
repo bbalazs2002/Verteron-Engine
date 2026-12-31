@@ -290,6 +290,10 @@ struct PhysicsScene::Impl {
             create.mGravityFactor = rb.gravityScale;
             create.mAllowSleeping = rb.allowSleeping;
             create.mMotionQuality = rb.continuous ? JPH::EMotionQuality::LinearCast : JPH::EMotionQuality::Discrete;
+            if (motion == BodyMotion::Dynamic && rb.lockRotation) {
+                create.mAllowedDOFs = JPH::EAllowedDOFs::TranslationX | JPH::EAllowedDOFs::TranslationY |
+                                      JPH::EAllowedDOFs::TranslationZ;
+            }
             if (motion == BodyMotion::Dynamic) {
                 create.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
                 create.mMassPropertiesOverride.mMass = std::max(rb.mass, 1e-3f);

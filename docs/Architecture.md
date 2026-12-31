@@ -377,7 +377,9 @@ tesszelációs eljárások fölött.
 (CPU; tudatos kivétel a GPU-first alól, mert kevés, elágazó logikájú testre a CPU hatékonyabb).
 - `vt_physics`: `PhysicsScene` az `IPhysicsWorld` homlokzat mögött (a Jolt típusai nem látszanak ki); a
   komponensek (`RigidBody`: statikus / kinematikus / dinamikus, tömeg, súrlódás, rugalmasság, csillapítás,
-  gravitációs szorzó, folytonos ütközésvizsgálat, alvás; `Collider`: doboz, gömb, kapszula, eltolás, trigger) a
+  gravitációs szorzó, folytonos ütközésvizsgálat, alvás, forgászár — a Jolt szabadsági fokai közül csak az
+  eltolások maradnak, így a karakter kapszulája nem dől el, és a kódnak nem kell a forgatását visszaírnia, ami
+  minden képkockában teleportálná; `Collider`: doboz, gömb, kapszula, eltolás, trigger) a
   `vt_core`-ban, így a szerkesztő Jolt nélkül is ismeri őket.
 - Életciklus: a játék indulásakor jön létre (szerkesztő: Play, lejátszó: indulás), Stopkor megszűnik. Minden
   frissítés: szinkron az ECS-sel (új, törölt, módosult beállítású vagy átméretezett test újraépül; kívülről
@@ -463,7 +465,10 @@ microfacet, PBR). HDR (rgba16float) → ACES tone mapping → sRGB.
 
 ### 7.5 Fények és árnyékok
 
-Clustered forward+ (16×9×24 klaszter, klaszterenként legfeljebb 63 fény). Egy közös árnyékatlasz
+Clustered forward+ (16×9×24 klaszter, klaszterenként legfeljebb 63 fény). Fénytípusok: irány-, pont-, spot- és
+**ambient** fény; az ambient fényeknek nincs helyük és árnyékuk, a jelenet ambient fényei összeadódnak
+(`SceneAmbient`), és ha nincs egy sem, halvány alapérték (0,02) marad, hogy a megvilágítatlan oldalak ne
+legyenek teljesen feketék. Egy közös árnyékatlasz
 (Depth32Float, 4096², quadtree-csempék): irányfény legfeljebb 4 kaszkáddal, spotfény egy csempével, pontfény
 hat csempével; a fénymátrixok a GPU-n számolódnak; 3×3 PCF.
 
@@ -842,7 +847,13 @@ jelenetben megmaradnak (`PendingComponent`), és a típus regisztrálásakor vis
   `vt::LockPointer` (a böngésző Pointer Lock API-ja; a kérést a futtató a képkocka végén teljesíti, az Esc
   mindig felold, a Stop is). A lekérdezések párhuzamos query-ből is hívhatók (csak olvasnak).
 - **Szerkesztőben** Play módban a viewport egere és (szövegmező fókusza nélkül) a billentyűzet a játéké;
-  Pause alatt az elmozdulás nem gyűlik.
+  Pause alatt az elmozdulás nem gyűlik. A játék a Play indításakor kapja meg a bemenetet. **Ctrl+Shift+Esc** vagy
+  **Shift+F1** visszaadja a szerkesztőnek: a pointer lock feloldódik, és a játék nem kap billentyűt, egeret,
+  UI-kattintást, és a pointert sem foghatja el. A bemenet csak a viewportra kattintva tér vissza a játékhoz, és ez
+  a kattintás nem a játéké; addig a viewport tetején egy felirat jelzi. Windows a Ctrl+Shift+Esc-et a Feladatkezelőnek
+  tartja meg, ezért ott a Shift+F1 használható. Az Esc a játéké (például a játékbeli menühöz); pointer lock
+  alatt a böngésző is feloldja vele a zárat. A zárolt pointer nyers egérmozgást kér (`unadjustedMovement`, ahol
+  támogatott), mert a Chromium igazított mozgása néha egy eseményben nagyot ugrik.
 
 ---
 
@@ -1146,7 +1157,9 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész |
 | M8 — Játékfunkciók | fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, billentyűzet- és egérbemenet a játékkódnak, egyszerű GPU-részecskék; utána az 1.0.0 kiadás, amellyel már kész játék készíthető | kész: fizika, animáció, a játék UI alapjai, billentyűzet-/egérbemenet, egyszerű GPU-részecskék (az 1.0.0 kiadás előtt) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
-| M10 — Gyűjtőhely (később több részre bontjuk) | a játékkód további szolgáltatásai: tartós tárolás (beállítások, mentett állás), hang, forgászár és karaktervezérlő a merev testekhez, átfedés- és alakzatlekérdezések (gömb, doboz), számformázó szövegsegéd (a modulnak nincs `printf`-je); 2D mód ([7.7](#77-2d-út-utófeldolgozás)): 2D jelenet és ortografikus szerkesztőnézet, instanced sprite-ok, atlaszok, tilemap, 2D fizika; a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
+| M10 — Gyűjtőhely (később több részre bontjuk) | beállítható skybox (cubemap vagy procedurális égbolt a jelenet beállításaiban, a háttér és az ambient fény
+forrása); a játékkód további szolgáltatásai: tartós tárolás (beállítások, mentett állás), hang, karaktervezérlő a merev testekhez (a
+forgászár kész), átfedés- és alakzatlekérdezések (gömb, doboz), számformázó szövegsegéd (a modulnak nincs `printf`-je); 2D mód ([7.7](#77-2d-út-utófeldolgozás)): 2D jelenet és ortografikus szerkesztőnézet, instanced sprite-ok, atlaszok, tilemap, 2D fizika; a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 
 Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M9 és az M10 az 1.0 után jön.
 

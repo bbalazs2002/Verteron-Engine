@@ -203,7 +203,7 @@ TEST_F(GameCodeTest, SpireRunsFromTheMenuToARestart) {
         "Jump": {"kind": "button", "bindings": [{"input": "Space"}]},
         "Sprint": {"kind": "button", "bindings": [{"input": "Shift"}]},
         "Fire": {"kind": "button", "bindings": [{"input": "Mouse Left"}]},
-        "Menu": {"kind": "button", "bindings": [{"input": "P"}]}}})",
+        "Menu": {"kind": "button", "bindings": [{"input": "P"}, {"input": "Escape"}]}}})",
                           json, error));
     ASSERT_TRUE(LoadInputMap(json, map, error, &warnings)) << error;
     game.Host().SetInputMap(&map);
@@ -243,7 +243,21 @@ TEST_F(GameCodeTest, SpireRunsFromTheMenuToARestart) {
             physics.Update(world, 1.0f / 60.0f * game.Host().TimeScale());
             game.Host().EndInputFrame();
             click(-1);
+            if (const std::optional<bool> lock = game.Host().TakePointerLockRequest()) {
+                game.Host().SetPointerLocked(*lock); // what the browser does
+            }
         }
+    };
+    auto count = [&](ComponentId id) {
+        int n = 0;
+        world.ForEachEntity([&](Entity e) { n += world.HasRaw(e, id) ? 1 : 0; });
+        return n;
+    };
+    auto press = [&](u32 key) { // one key press, over two frames
+        game.Host().SetKeyDown(key, true);
+        step(1);
+        game.Host().SetKeyDown(key, false);
+        step(1);
     };
 
     game.BeginPlay();
@@ -254,13 +268,55 @@ TEST_F(GameCodeTest, SpireRunsFromTheMenuToARestart) {
     click(0); // Play
     step(1);
     EXPECT_EQ(phase(), 1);
+    // Walking into the pillar (radius 2.5): the player stops at it (the body has a rotation lock).
     game.Host().SetKeyDown(87, true); // W: forward is -Z at the start
     step(45);
-    game.Host().SetKeyDown(87, false);
     EXPECT_LT(world.GetConst<LocalTransform>(player)->position.z, startZ - 1.0f);
-    EXPECT_GT(world.GetConst<LocalTransform>(player)->position.y, 0.5f); // standing on the ground, not fallen through
+    step(180);
+    game.Host().SetKeyDown(87, false);
+    const glm::vec3 at = world.GetConst<LocalTransform>(player)->position;
+    EXPECT_GT(glm::length(glm::vec2(at.x, at.z)), 2.5f + 0.35f) << at.x << " " << at.y << " " << at.z; // not inside
+    EXPECT_NEAR(at.y, 0.9f, 0.1f); // standing on the ground, not sunk into it
+
+    // A shot from 5.5 m before the pillar: a muzzle flash and a tracer appear (cloned templates with a Transient).
+    world.Get<LocalTransform>(player)->position = glm::vec3(0.0f, 0.9f, 8.0f);
+    step(2);
+    const ComponentId transientId = *registry.FindByName("spire::Transient");
+    EXPECT_EQ(count(transientId), 0);
+    game.Host().Input().SetMouseButton(InputMouseButton::Left, true);
+    step(1);
+    game.Host().Input().SetMouseButton(InputMouseButton::Left, false);
+    step(1);
+    EXPECT_EQ(count(transientId), 2);
+    step(30);
+    EXPECT_EQ(count(transientId), 0); // both gone again
+
+    // Escape pauses; the same Escape reported once more right after does not resume; a later one does.
+    press(27);
+    EXPECT_EQ(phase(), 2);
+    press(27);
+    EXPECT_EQ(phase(), 2);
+    step(30);
+    press(27);
+    EXPECT_EQ(phase(), 1);
+
+    // The beacon's trigger at the top finishes the run and shows the finish page.
+    world.Get<LocalTransform>(player)->position = glm::vec3(0.0f, 45.6f, 0.0f);
+    step(10);
+    EXPECT_EQ(phase(), 3);
+    const ComponentId pageId = *registry.FindByName("spire::MenuPage");
+    bool finishShown = false;
+    world.ForEachEntity([&](Entity e) {
+        i32 page = -1;
+        if (world.HasRaw(e, pageId)) {
+            std::memcpy(&page, world.GetRaw(e, pageId, false), sizeof(page));
+            const Visibility* visibility = world.GetConst<Visibility>(e);
+            finishShown = finishShown || (page == 4 && visibility != nullptr && !visibility->hiddenInGame);
+        }
+    });
+    EXPECT_TRUE(finishShown);
     EXPECT_FALSE(game.Host().TakeSceneResetRequest());
-    click(3); // Restart (the button is on the hidden pause page; the game still handles it)
+    click(3); // Restart (on the finish page)
     step(1);
     EXPECT_TRUE(game.Host().TakeSceneResetRequest());
     game.Host().SetPhysics(nullptr);

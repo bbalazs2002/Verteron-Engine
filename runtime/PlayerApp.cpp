@@ -439,7 +439,7 @@ void PlayerApp::RenderFrame(const FrameInfo& frame, f32 delta) {
     view.seconds = static_cast<f32>(frame.timeSeconds);
     view.delta = delta;
     view.frameIndex = m_frameIndex++;
-    view.ambient = glm::vec3(0.02f);
+    view.ambient = SceneAmbient(*m_world);
     view.exposure = 1.0f;
     view.debugMode = m_debugMode;
     // --verteron-bg #0b0d12, linear (the tone curve maps it back to roughly the same shade).

@@ -35,7 +35,7 @@
 
 #define VT_SDK_VERSION_MAJOR 0
 #define VT_SDK_VERSION_MINOR 8
-#define VT_SDK_VERSION_PATCH 0
+#define VT_SDK_VERSION_PATCH 1
 
 namespace vt {
 
@@ -299,7 +299,7 @@ struct MeshRenderer {
     bool castShadows = true;
 };
 static_assert(sizeof(MeshRenderer) == 12 && alignof(MeshRenderer) == 4, "vt::MeshRenderer must match the engine's layout");
-enum class LightType : uint32_t { Directional = 0, Point = 1, Spot = 2 };
+enum class LightType : uint32_t { Directional = 0, Point = 1, Spot = 2, Ambient = 3 }; // Ambient: SDK 0.8.1
 // A light at the node's world position; directional and spot lights shine along the node's -Z axis.
 struct Light {
     uint32_t type = 1;            // LightType
@@ -355,6 +355,8 @@ struct RigidBody {
     float gravityScale = 1.0f;
     bool continuous = false;    // continuous collision detection for fast bodies
     bool allowSleeping = true;
+    bool lockRotation = false;  // dynamic bodies never turn (a player capsule stays upright); SDK 0.8.1, in
+                                // what was padding: older engines ignore it
 };
 static_assert(sizeof(RigidBody) == 32 && alignof(RigidBody) == 4, "vt::RigidBody must match the engine's layout");
 enum class ColliderShape : uint32_t { Box = 0, Sphere = 1, Capsule = 2 };

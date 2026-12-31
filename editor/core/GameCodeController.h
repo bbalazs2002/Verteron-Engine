@@ -57,6 +57,9 @@ public:
     // Keyboard for the game (Play mode only; released when Play stops).
     void OnKey(u32 keyCode, bool down);
     void ReleaseKeys() { m_game->Host().ClearKeys(); }
+    // Ctrl+Shift+Esc / Shift+F1 while playing: the keyboard and the mouse go back to the editor (the pointer is
+    // unlocked) until the viewport is clicked. False when the game did not have them.
+    bool ReleaseInput();
 
     // Automatic build: true once the debounce time after a source change has passed (then it resets).
     bool TakeBuildRequest(f64 now);

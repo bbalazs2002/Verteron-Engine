@@ -973,12 +973,17 @@ void EditorApp::OnEvent(const Event& event) {
                 m_height = std::max(e.height, 1u);
                 m_gpu.Resize(m_width, m_height);
             } else if constexpr (std::is_same_v<T, KeyEvent>) {
+                // Ctrl+Shift+Esc (Windows keeps it for the Task Manager) or Shift+F1: the game lets go of the input.
+                const bool release = e.pressed && e.shift && ((e.keyCode == 27 && e.control) || e.keyCode == 112);
+                if (release && m_gameCode && m_gameCode->ReleaseInput()) {
+                    return;
+                }
                 if (m_gameCode && (!m_imguiReady || !ImGui::GetIO().WantTextInput)) {
                     m_gameCode->OnKey(e.keyCode, e.pressed); // used only while playing
                 }
             } else if constexpr (std::is_same_v<T, MouseMoveEvent>) {
                 // The game's mouse movement: over the viewport, or anywhere while the pointer is locked.
-                if (m_context && m_context->Mode() == EditorMode::Play &&
+                if (m_context && m_context->Mode() == EditorMode::Play && m_context->GetGameMouse().focused &&
                     (m_context->GetGameMouse().inside || platform::IsPointerLocked())) {
                     m_context->GetGameMouse().delta += glm::vec2(e.deltaX, e.deltaY);
                 }

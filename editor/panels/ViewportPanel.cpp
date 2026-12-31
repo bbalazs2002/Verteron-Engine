@@ -95,22 +95,43 @@ void ViewportPanel::OnGui(EditorContext& context) {
     }
     // The image is the interaction surface: hovered = this window and no popup/overlay above it.
     const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_None) && ImGui::IsItemHovered();
+    // The game's input: while playing only when the game has the focus. A click on the image returns it.
+    EditorContext::GameMouse& mouse = context.GetGameMouse();
+    const bool playing = context.Mode() == EditorMode::Play;
+    if (playing && !mouse.focused && hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        mouse.focused = true;
+        m_focusClick = true;
+        context.SetStatus("The game has the mouse and keyboard: Ctrl+Shift+Esc or Shift+F1 gives them back");
+    }
+    if (m_focusClick && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        m_focusClick = false;
+    }
+    const bool gameInput = !playing || (mouse.focused && !m_focusClick);
+    if (playing && !mouse.focused) {
+        const char* hint = "Click to return to the game";
+        const ImVec2 size = ImGui::CalcTextSize(hint);
+        const f32 s = EditorTheme::Scale();
+        const ImVec2 at(m_origin.x + (m_size.x - size.x) * 0.5f, m_origin.y + 16.0f * s);
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(ImVec2(at.x - 12.0f * s, at.y - 6.0f * s), ImVec2(at.x + size.x + 12.0f * s, at.y + size.y + 6.0f * s),
+                           Palette::Rgb(0x0b0d12, 220), 6.0f * s);
+        draw->AddText(at, Palette::Text, hint);
+    }
     // The game UI's pointer, in the viewport image's pixels (the image is drawn 1:1).
     UiPointer pointer;
     pointer.position = glm::vec2(ImGui::GetIO().MousePos.x - m_origin.x, ImGui::GetIO().MousePos.y - m_origin.y);
-    pointer.inside = hovered;
-    pointer.down = ImGui::IsMouseDown(ImGuiMouseButton_Left) && (hovered || context.GameUiPointer().down);
+    pointer.inside = hovered && gameInput;
+    pointer.down = gameInput && ImGui::IsMouseDown(ImGuiMouseButton_Left) && (hovered || context.GameUiPointer().down);
     context.SetGameUiPointer(pointer);
     // The game's mouse (read by the game code in the next frame): a button stays held while it is held after a
     // press over the image; the wheel counts over the image (ImGui: positive up; the game: positive down).
-    EditorContext::GameMouse& mouse = context.GetGameMouse();
     mouse.position = pointer.position;
-    mouse.inside = hovered;
+    mouse.inside = hovered && gameInput;
     const ImGuiMouseButton buttons[3] = {ImGuiMouseButton_Left, ImGuiMouseButton_Right, ImGuiMouseButton_Middle};
     for (int b = 0; b < 3; ++b) {
-        mouse.buttons[b] = ImGui::IsMouseDown(buttons[b]) && (hovered || mouse.buttons[b]);
+        mouse.buttons[b] = gameInput && ImGui::IsMouseDown(buttons[b]) && (hovered || mouse.buttons[b]);
     }
-    if (hovered) {
+    if (hovered && gameInput) {
         mouse.wheel -= ImGui::GetIO().MouseWheel;
     }
     // Content Browser drops land at the orbit pivot (in front of the camera).
@@ -664,7 +685,7 @@ void ViewportPanel::DrawSceneIcons(EditorContext& context) {
         const f32 r = 6.0f * s;
         draw->AddCircleFilled(*p, r + 2.0f * s, selected ? Palette::Beam : Palette::Rgb(0x0b0d12, 200));
         draw->AddCircleFilled(*p, r, color);
-        if (light.type != static_cast<u32>(LightType::Point)) {
+        if (light.type == static_cast<u32>(LightType::Directional) || light.type == static_cast<u32>(LightType::Spot)) {
             // Direction: the node's -Z axis.
             const glm::vec3 direction = -glm::normalize(glm::vec3(matrix[2]));
             if (const std::optional<ImVec2> q = Project(glm::vec3(matrix[3]) + direction * 1.5f)) {

@@ -6,6 +6,8 @@
 
 #include <vector>
 
+#include <glm/vec3.hpp>
+
 #include "core/Base.h"
 #include "ecs/World.h"
 #include "scene/SceneSync.h"
@@ -29,6 +31,11 @@ struct GpuLight {
     f32 shadowBias;    // depth bias in shadow-map texels
 };
 static_assert(sizeof(GpuLight) == 48);
+
+// The scene's ambient light: the sum of its Ambient lights (color * intensity), or a faint default when it has
+// none, so that unlit sides are not pitch black.
+inline constexpr f32 kDefaultAmbient = 0.02f;
+glm::vec3 SceneAmbient(const World& world);
 
 class LightSync {
 public:

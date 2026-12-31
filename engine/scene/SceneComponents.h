@@ -97,9 +97,11 @@ struct MeshRenderer {
     bool castShadows = true; // rendered into shadow maps
 };
 
-enum class LightType : u32 { Directional = 0, Point = 1, Spot = 2 };
+enum class LightType : u32 { Directional = 0, Point = 1, Spot = 2, Ambient = 3 };
 
 // A light source at its node's world position. Directional and spot lights shine along the node's -Z axis.
+// Ambient lights light everything evenly from all directions (color * intensity, no position, no shadows); the
+// scene's ambient lights add up, and a scene without any gets a faint default (SceneAmbient, LightSync.h).
 struct Light {
     u32 type = static_cast<u32>(LightType::Point); // LightType
     glm::vec3 color{1.0f};                          // linear
@@ -146,7 +148,7 @@ VT_COMPONENT(vt::PathFollower, 1, VT_FIELD(curve, vt::AssetRef(vt::AssetKind::Cu
              VT_FIELD(speed, vt::Range(-1000.0f, 1000.0f)), VT_FIELD(distance), VT_FIELD(loop), VT_FIELD(orient));
 VT_COMPONENT(vt::MeshRenderer, 2, VT_FIELD(mesh, vt::AssetRef(vt::AssetKind::Mesh)),
              VT_FIELD(material, vt::AssetRef(vt::AssetKind::Material)), VT_FIELD(castShadows));
-VT_COMPONENT(vt::Light, 2, VT_FIELD(type, vt::EnumNames("Directional\0Point\0Spot\0")),
+VT_COMPONENT(vt::Light, 2, VT_FIELD(type, vt::EnumNames("Directional\0Point\0Spot\0Ambient\0")),
              VT_FIELD(color, vt::Color()), VT_FIELD(intensity, vt::Range(0.0f, 1000.0f)),
              VT_FIELD(range, vt::Range(0.0f, 10000.0f)), VT_FIELD(innerConeDegrees, vt::Range(0.0f, 89.0f)),
              VT_FIELD(outerConeDegrees, vt::Range(0.0f, 89.0f)), VT_FIELD(castShadows),

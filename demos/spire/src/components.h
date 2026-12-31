@@ -21,7 +21,7 @@ enum class ButtonAction : int32_t {
 enum class SliderSetting : int32_t { Sensitivity = 0, FieldOfView = 1 };
 enum class HudField : int32_t { Timer = 0, Targets = 1, Message = 2, Result = 3 };
 enum class TargetKind : int32_t { Static = 0, Rail = 1, Key = 2 };
-enum class TemplateKind : int32_t { Explosion = 0, Debris = 1 };
+enum class TemplateKind : int32_t { Explosion = 0, Debris = 1, MuzzleFlash = 2, Tracer = 3 };
 
 // The run (one entity in the scene). Reset with the scene by ResetScene.
 struct Game {
@@ -33,13 +33,14 @@ struct Game {
     vt::String<48> message;
     float slowMotion = 0.0f; // seconds of slow motion left (real time)
     bool wasLocked = false;  // the pointer was locked last frame (losing the lock pauses the game)
+    float menuBlock = 0.0f;  // real seconds in which the menu key does not resume (the Escape that paused)
 };
 
 // The player: a capsule body; its child "Eye" holds the camera.
 struct Player {
     float walkSpeed = 5.5f;
     float sprintSpeed = 8.5f;
-    float jumpSpeed = 6.4f;
+    float jumpSpeed = 9.0f; // with the body's gravity scale 2: about 2.06 m high
     float airControl = 0.3f; // share of the wanted velocity applied per second in the air
     float eyeHeight = 0.7f;
     float yaw = 0.0f;   // radians
@@ -74,18 +75,20 @@ struct Finish {
     bool reached = false;
 };
 
-// Hidden templates that the game clones (explosion effect, debris chunk).
+// Hidden templates that the game clones (explosion effect, debris chunk, muzzle flash, tracer).
 struct Template {
     int32_t kind = 0; // TemplateKind
 };
 
-// A clone that lives for a while (explosion effects and debris), then is destroyed.
+// A clone that lives for a while (effects, debris, tracers), then is destroyed.
 struct Transient {
     float age = 0.0f;
     float life = 1.0f;
-    float lightStart = 0.0f; // the light's intensity at age 0, fading to 0 (explosions)
+    float lightStart = 0.0f; // the light's intensity at age 0, fading to 0 within `fade` seconds (flashes)
+    float fade = 0.6f;
     vt::vec3 kick;           // an impulse given once the body exists (debris: the frame after the copy)
     bool kicked = false;
+    vt::vec3 velocity;       // moved by code (tracers have no body)
 };
 
 // UI: a menu page root (shown when its page is current), a button and a settings slider.
@@ -171,7 +174,7 @@ void ExplodeTarget(vt::SystemContext& ctx, vt::Entity target, vt::vec3 point);
 
 VT_COMPONENT(spire::Game, 1, VT_FIELD(phase, vt::EnumNames("Menu\0Playing\0Paused\0Finished\0")), VT_FIELD(time),
              VT_FIELD(destroyed), VT_FIELD(total), VT_FIELD(messageTime), VT_FIELD(message), VT_FIELD(slowMotion),
-             VT_FIELD(wasLocked));
+             VT_FIELD(wasLocked), VT_FIELD(menuBlock));
 VT_COMPONENT(spire::Player, 1, VT_FIELD(walkSpeed, vt::Range(0.f, 30.f)), VT_FIELD(sprintSpeed, vt::Range(0.f, 30.f)),
              VT_FIELD(jumpSpeed, vt::Range(0.f, 30.f)), VT_FIELD(airControl, vt::Range(0.f, 1.f)),
              VT_FIELD(eyeHeight, vt::Range(0.f, 2.f)), VT_FIELD(yaw), VT_FIELD(pitch), VT_FIELD(grounded),
@@ -182,9 +185,9 @@ VT_COMPONENT(spire::Target, 1, VT_FIELD(kind, vt::EnumNames("Static\0Rail\0Key\0
              VT_FIELD(alive));
 VT_COMPONENT(spire::Checkpoint, 1, VT_FIELD(index), VT_FIELD(spawn), VT_FIELD(label));
 VT_COMPONENT(spire::Finish, 1, VT_FIELD(reached));
-VT_COMPONENT(spire::Template, 1, VT_FIELD(kind, vt::EnumNames("Explosion\0Debris\0")));
-VT_COMPONENT(spire::Transient, 1, VT_FIELD(age), VT_FIELD(life), VT_FIELD(lightStart), VT_FIELD(kick),
-             VT_FIELD(kicked));
+VT_COMPONENT(spire::Template, 1, VT_FIELD(kind, vt::EnumNames("Explosion\0Debris\0Muzzle flash\0Tracer\0")));
+VT_COMPONENT(spire::Transient, 1, VT_FIELD(age), VT_FIELD(life), VT_FIELD(lightStart), VT_FIELD(fade), VT_FIELD(kick),
+             VT_FIELD(kicked), VT_FIELD(velocity));
 VT_COMPONENT(spire::MenuPage, 1, VT_FIELD(page, vt::EnumNames("Main\0Pause\0Settings\0Hud\0Finished\0")));
 VT_COMPONENT(spire::MenuButton, 1,
              VT_FIELD(action, vt::EnumNames("Play\0Settings\0Resume\0Restart\0Main menu\0Back\0Invert Y\0Respawn\0")));

@@ -9,10 +9,26 @@
 
 namespace vt {
 
+glm::vec3 SceneAmbient(const World& world) {
+    glm::vec3 sum(0.0f);
+    bool any = false;
+    // A read-only query (const components); World has no const Select.
+    const_cast<World&>(world).Select<const Light>().Each([&](const Light& light) {
+        if (light.type == static_cast<u32>(LightType::Ambient)) {
+            sum += light.color * std::max(light.intensity, 0.0f);
+            any = true;
+        }
+    });
+    return any ? sum : glm::vec3(kDefaultAmbient);
+}
+
 bool LightSync::Sync(const SceneSync& scene) {
     m_scratch.clear();
     m_world.Select<const LocalTransform, const Light>().EachWithEntity(
         [&](Entity entity, const LocalTransform&, const Light& light) {
+            if (light.type > static_cast<u32>(LightType::Spot)) {
+                return; // ambient lights: SceneAmbient
+            }
             const u32 slot = scene.SlotOf(entity);
             if (slot == kNoSlot) {
                 return; // created after the scene sync; picked up next frame
@@ -22,7 +38,7 @@ bool LightSync::Sync(const SceneSync& scene) {
             const f32 degreesToRadians = 3.14159265358979f / 180.0f;
             m_scratch.push_back(GpuLight{{light.color.r * light.intensity, light.color.g * light.intensity,
                                           light.color.b * light.intensity},
-                                         std::min(light.type, static_cast<u32>(LightType::Spot)),
+                                         light.type,
                                          slot,
                                          std::max(light.range, 1e-3f),
                                          std::cos(inner * degreesToRadians),

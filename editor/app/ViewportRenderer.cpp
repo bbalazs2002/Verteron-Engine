@@ -261,7 +261,7 @@ bool ViewportRenderer::Render(const wgpu::CommandEncoder& encoder, const EditorC
         view.seconds = frame.seconds;
         view.delta = frame.delta;
         view.frameIndex = m_frameIndex++;
-        view.ambient = glm::vec3(0.02f);
+        view.ambient = SceneAmbient(context.GetWorld());
         view.exposure = 1.0f;
         view.debugMode = context.DebugMode();
         // --verteron-bg #0b0d12, linear.

@@ -21,6 +21,7 @@ std::string BaseType(const World& world, Entity e, bool hasChildren, const Geome
         switch (static_cast<LightType>(light->type)) {
         case LightType::Directional: return "Directional light";
         case LightType::Spot: return "Spot light";
+        case LightType::Ambient: return "Ambient light";
         default: return "Point light";
         }
     }

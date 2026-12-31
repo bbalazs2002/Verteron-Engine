@@ -55,9 +55,14 @@ void TransientSystem(vt::SystemContext& ctx) {
             t.kicked = vt::Length(t.kick) == 0.0f || vt::AddImpulse(e, t.kick * 1.0f); // true once the body exists
         }
         t.age += dt;
+        if (vt::Length(t.velocity) > 0.0f) {
+            if (vt::LocalTransform* transform = ctx.Get<vt::LocalTransform>(e)) {
+                transform->position += t.velocity * dt;
+            }
+        }
         if (t.lightStart > 0.0f) {
             if (vt::Light* light = ctx.Get<vt::Light>(e)) {
-                const float k = vt::Clamp(1.0f - t.age / 0.6f, 0.0f, 1.0f); // a short flash
+                const float k = vt::Clamp(1.0f - t.age / vt::Max(t.fade, 0.01f), 0.0f, 1.0f); // a short flash
                 light->intensity = t.lightStart * k * k;
             }
         }

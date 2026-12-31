@@ -10,6 +10,7 @@ namespace {
 
 constexpr float kFireInterval = 0.18f;
 constexpr float kRange = 150.0f;
+constexpr float kTracerSpeed = 90.0f; // m/s: visible for a few frames on the way
 constexpr int32_t kDebrisPieces = 5;
 
 vt::Entity FindTemplate(vt::SystemContext& ctx, TemplateKind kind) {
@@ -22,8 +23,9 @@ vt::Entity FindTemplate(vt::SystemContext& ctx, TemplateKind kind) {
     return found;
 }
 
-// A copy of a template at `position`, shown, with a Transient that ends it.
-vt::Entity Spawn(vt::SystemContext& ctx, vt::Entity templ, vt::vec3 position, Transient transient) {
+// A copy of a template at `position` (turned by `rotation` when given), shown, with a Transient that ends it.
+vt::Entity Spawn(vt::SystemContext& ctx, vt::Entity templ, vt::vec3 position, Transient transient,
+                 const vt::quat* rotation = nullptr) {
     const vt::Entity copy = ctx.Clone(templ);
     if (!copy) {
         return copy;
@@ -33,11 +35,47 @@ vt::Entity Spawn(vt::SystemContext& ctx, vt::Entity templ, vt::vec3 position, Tr
         transform = *source;
     }
     transform.position = position;
+    if (rotation != nullptr) {
+        transform.rotation = *rotation;
+    }
     ctx.Add(copy, transform); // replaces the copied value (the copy's components appear after this system)
     ctx.Add(copy, vt::Visibility{false, false});
     ctx.Remove<Template>(copy);
     ctx.Add(copy, transient);
     return copy;
+}
+
+// The shot seen from outside the eye: a muzzle flash below and right of the view, and a tracer flying from there
+// to where the crosshair points.
+void ShotEffects(vt::SystemContext& ctx, vt::vec3 eyeWorld, const vt::quat& look, vt::vec3 target) {
+    const vt::vec3 forward = look * vt::vec3(0.0f, 0.0f, -1.0f);
+    const vt::vec3 muzzle = eyeWorld + look * vt::vec3(0.22f, -0.18f, -0.55f);
+    const vt::vec3 path = target - muzzle;
+    const float distance = vt::Length(path);
+    const vt::vec3 direction = distance > 0.01f ? path / distance : forward;
+    const vt::quat along = vt::LookRotation(direction, vt::vec3(0.0f, 1.0f, 0.0f)); // -Z along the shot
+    if (const vt::Entity flash = FindTemplate(ctx, TemplateKind::MuzzleFlash)) {
+        Transient life;
+        life.life = 0.25f;
+        life.fade = 0.08f;
+        if (const vt::Light* light = ctx.Read<vt::Light>(flash)) {
+            life.lightStart = light->intensity;
+        }
+        // The emitter sprays along its +Y: turn +Y onto the shot direction.
+        const vt::quat spray = along * vt::AngleAxis(-vt::kPi * 0.5f, vt::vec3(1.0f, 0.0f, 0.0f));
+        const vt::Entity effect = Spawn(ctx, flash, muzzle, life, &spray);
+        if (const vt::ParticleEmitter* emitter = ctx.Read<vt::ParticleEmitter>(flash)) {
+            vt::ParticleEmitter burst = *emitter;
+            burst.burst = 24;
+            ctx.Add(effect, burst);
+        }
+    }
+    if (const vt::Entity tracer = FindTemplate(ctx, TemplateKind::Tracer); tracer && distance > 1.0f) {
+        Transient life;
+        life.velocity = direction * kTracerSpeed;
+        life.life = (distance - 0.7f) / kTracerSpeed; // gone as its front reaches the target
+        Spawn(ctx, tracer, muzzle + direction * 0.7f, life, &along);
+    }
 }
 
 float Hash(int32_t i) { // a cheap repeatable pseudo-random number in [0, 1)
@@ -146,8 +184,10 @@ void WeaponSystem(vt::SystemContext& ctx) {
     }
     player->fireCooldown = kFireInterval;
     const vt::vec3 direction = eye->rotation * vt::vec3(0.0f, 0.0f, -1.0f);
-    const vt::vec3 origin = body->position + eye->position + direction * 0.6f; // outside the player's capsule
+    const vt::vec3 eyeWorld = body->position + eye->position; // the body never turns (rotation lock)
+    const vt::vec3 origin = eyeWorld + direction * 0.6f;      // outside the player's capsule
     const vt::RayHit hit = vt::Raycast(origin, direction, kRange);
+    ShotEffects(ctx, eyeWorld, eye->rotation, hit.hit ? hit.point : origin + direction * kRange);
     if (!hit.hit) {
         return;
     }

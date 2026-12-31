@@ -258,9 +258,9 @@ Entity EditorContext::CreateLight(LightType type, Entity parent, glm::vec3 posit
             world.Add(e, Name{name});
             Light light;
             light.type = static_cast<u32>(type);
-            light.intensity = type == LightType::Directional ? 1.0f : 10.0f;
+            light.intensity = type == LightType::Directional ? 1.0f : type == LightType::Ambient ? 0.1f : 10.0f;
             world.Add(e, light);
-            if (type != LightType::Point) {
+            if (type == LightType::Directional || type == LightType::Spot) {
                 // Shine downwards and forwards.
                 world.Get<LocalTransform>(e)->rotation =
                     glm::quatLookAt(glm::normalize(glm::vec3(0.3f, -1.0f, -0.4f)), glm::vec3(0, 0, -1));

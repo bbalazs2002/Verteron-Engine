@@ -679,6 +679,9 @@ void EditorShell::DrawMenus() {
         if (ImGui::MenuItem("Directional light")) {
             c.CreateLight(LightType::Directional, parent, at);
         }
+        if (ImGui::MenuItem("Ambient light")) {
+            c.CreateLight(LightType::Ambient, parent, at);
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Camera")) {
             c.CreateCamera(parent);

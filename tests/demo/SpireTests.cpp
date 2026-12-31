@@ -15,6 +15,8 @@
 #include "core/serialization/Json.h"
 #include "geometry/curves/CurveFile.h"
 #include "input/InputActions.h"
+#include "physics/PhysicsComponents.h"
+#include "physics/PhysicsScene.h"
 #include "scene/SceneComponents.h"
 #include "scene/SceneSerializer.h"
 
@@ -127,6 +129,45 @@ TEST(Spire, SceneReferencesResolve) {
     EXPECT_TRUE(unknown.contains("spire::Player"));
     EXPECT_TRUE(unknown.contains("spire::Target"));
     EXPECT_GT(loaded.entities.size(), 100u);
+}
+
+// The level's solid parts block the player: the pillar in the middle, the wall around it.
+TEST(Spire, ThePillarAndTheWallAreSolid) {
+    VT_SKIP_WITHOUT_SOURCE_TREE();
+    ComponentRegistry registry;
+    RegisterSceneComponents(registry);
+    World world(registry);
+    AssetCatalog catalog;
+    JsonValue json;
+    std::string error;
+    ASSERT_TRUE(ParseJson(Read("scenes/main.vtscene"), json, error)) << error;
+    ASSERT_TRUE(LoadScene(world, json, catalog).ok);
+    PhysicsScene physics;
+    physics.Sync(world);
+    auto nameOf = [&](Entity e) { return e ? std::string(world.GetConst<Name>(e)->value.View()) : std::string("nothing"); };
+    for (const f32 y : {0.2f, 1.0f, 3.0f, 12.0f, 25.0f, 38.0f, 43.8f}) { // the foot and the top too
+        const std::optional<RayHit> hit = physics.Raycast({0.0f, y, 7.0f}, {0.0f, 0.0f, -1.0f}, 20.0f); // inside the tower, past the player
+        ASSERT_TRUE(hit.has_value()) << y;
+        EXPECT_EQ(nameOf(hit->entity), "Pillar Collider") << y;
+        EXPECT_NEAR(hit->distance, 7.0f - 2.5f, 0.06f) << y;
+    }
+    // Walking into the pillar the way the player code does (the velocity set every frame).
+    Entity player;
+    world.ForEachEntity([&](Entity e) {
+        if (nameOf(e) == "Player") player = e;
+    });
+    ASSERT_TRUE(player);
+    EXPECT_TRUE(world.GetConst<RigidBody>(player)->lockRotation); // upright without code writing its rotation
+    for (int frame = 0; frame < 240; ++frame) {
+        glm::vec3 velocity = physics.LinearVelocity(player).value_or(glm::vec3(0.0f));
+        velocity.x = 0.0f;
+        velocity.z = -7.5f; // sprinting towards the pillar (from z = 8.5)
+        physics.SetLinearVelocity(player, velocity);
+        physics.Update(world, 1.0f / 60.0f);
+    }
+    const glm::vec3 at = world.GetConst<LocalTransform>(player)->position;
+    EXPECT_GT(glm::length(glm::vec2(at.x, at.z)), 2.5f + 0.35f) << at.x << " " << at.y << " " << at.z;
+    EXPECT_NEAR(at.y, 0.9f, 0.05f); // on the ground, upright
 }
 
 } // namespace

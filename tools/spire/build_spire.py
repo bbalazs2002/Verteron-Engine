@@ -119,10 +119,10 @@ def sphere_collider(radius=0.5):
                                  "trigger": False})
 
 
-def body(motion, mass=1.0, friction=0.5, sleeping=True, continuous=False):
+def body(motion, mass=1.0, friction=0.5, sleeping=True, continuous=False, gravity=1.0, lock_rotation=False):
     return comp("vt::RigidBody", {"motion": motion, "mass": mass, "friction": friction, "restitution": 0.0,
-                                  "linearDamping": 0.05, "angularDamping": 0.05, "gravityScale": 1.0,
-                                  "continuous": continuous, "allowSleeping": sleeping})
+                                  "linearDamping": 0.05, "angularDamping": 0.05, "gravityScale": gravity,
+                                  "continuous": continuous, "allowSleeping": sleeping, "lockRotation": lock_rotation})
 
 
 def light(kind, color, intensity, range_=10.0, shadows=False):
@@ -151,10 +151,10 @@ BUTTON = {"color": [0.10, 0.13, 0.20, 1.0], "hoverColor": [0.16, 0.20, 0.30, 1.0
           "pressedColor": list(ORANGE), "cornerRadius": 8, "interactable": True}
 
 
-def page(scene, name, page_id, size, layer=10):
+def page(scene, name, page_id, size, layer=10, parent=None):
     return scene.add(name, transform(), ui_rect((0.5, 0.5), (0.5, 0.5), (0, 0), size, layer),
                      comp("vt::UiPanel", {"color": [0.02, 0.025, 0.04, 0.88], "cornerRadius": 14}),
-                     comp("spire::MenuPage", {"page": page_id}))
+                     comp("spire::MenuPage", {"page": page_id}), parent=parent)
 
 
 def label(scene, parent, text, y, size=32, width=440, color=(0.95, 0.96, 0.98, 1.0)):
@@ -178,16 +178,20 @@ def slider(scene, parent, setting, y, value, low, high):
 
 
 def build_ui(scene):
+    # The menu pages are grouped under "Menus" and the HUD under "HUD": a group's eye in the Outliner hides all of
+    # it in the editor. The groups have no UiRect, so the pages still lay out against the screen.
+    menus = scene.add("Menus", transform())
     # Main menu (page 0)
-    main = page(scene, "Main Menu", 0, (560, 470))
+    main = page(scene, "Main Menu", 0, (600, 500), parent=menus)
     label(scene, main, "SPIRE", 34, 80, color=ORANGE)
-    label(scene, main, "Climb the tower. Shoot the targets.", 140, 26, 500)
+    label(scene, main, "Climb the tower. Shoot the targets.", 140, 26, 540)
     button(scene, main, "Play", 0, 210)
     button(scene, main, "Settings", 1, 280)
-    label(scene, main, "WASD move - Space jump - Shift run - Mouse aim and shoot - P pause", 380, 18, 520,
-          (0.62, 0.66, 0.74, 1.0))
+    muted = (0.62, 0.66, 0.74, 1.0)
+    label(scene, main, "WASD move - Space jump - Shift run", 372, 20, 540, muted)
+    label(scene, main, "Mouse aim - Left click shoot - Esc menu", 404, 20, 540, muted)
     # Pause (page 1)
-    pause = page(scene, "Pause Menu", 1, (440, 470))
+    pause = page(scene, "Pause Menu", 1, (440, 470), parent=menus)
     label(scene, pause, "Paused", 28, 48)
     button(scene, pause, "Resume", 2, 110)
     button(scene, pause, "Back to checkpoint", 7, 175)
@@ -195,7 +199,7 @@ def build_ui(scene):
     button(scene, pause, "Settings", 1, 305)
     button(scene, pause, "Main menu", 4, 370)
     # Settings (page 2)
-    settings = page(scene, "Settings Menu", 2, (480, 460), 11)
+    settings = page(scene, "Settings Menu", 2, (480, 460), 11, parent=menus)
     label(scene, settings, "Settings", 28, 48)
     label(scene, settings, "Mouse sensitivity", 105, 24)
     slider(scene, settings, 0, 145, 0.12, 0.02, 0.5)
@@ -204,16 +208,18 @@ def build_ui(scene):
     button(scene, settings, "Invert Y: Off", 6, 290)
     button(scene, settings, "Back", 5, 370)
     # HUD (page 3): each element is a root of its own, anchored to the screen.
+    hud_group = scene.add("HUD", transform())
     hud = comp("spire::MenuPage", {"page": 3})
-    scene.add("Crosshair", transform(), ui_rect((0.5, 0.5), (0.5, 0.5), (0, 0), (40, 40)), ui_text("+", 36), hud)
+    scene.add("Crosshair", transform(), ui_rect((0.5, 0.5), (0.5, 0.5), (0, 0), (40, 40)), ui_text("+", 36), hud,
+              parent=hud_group)
     scene.add("Timer", transform(), ui_rect((0.0, 0.0), (0.0, 0.0), (28, 20), (260, 44)), ui_text("00:00.0", 34, align=0),
-              comp("spire::HudText", {"field": 0}), hud)
+              comp("spire::HudText", {"field": 0}), hud, parent=hud_group)
     scene.add("Targets", transform(), ui_rect((1.0, 0.0), (1.0, 0.0), (-28, 20), (320, 44)),
-              ui_text("Targets 0 / 0", 30, align=2), comp("spire::HudText", {"field": 1}), hud)
+              ui_text("Targets 0 / 0", 30, align=2), comp("spire::HudText", {"field": 1}), hud, parent=hud_group)
     scene.add("Message", transform(), ui_rect((0.5, 0.0), (0.5, 0.0), (0, 140), (900, 50)),
-              ui_text("", 34, ORANGE), comp("spire::HudText", {"field": 2}), hud)
+              ui_text("", 34, ORANGE), comp("spire::HudText", {"field": 2}), hud, parent=hud_group)
     # Finish (page 4)
-    finish = page(scene, "Finish Menu", 4, (620, 330))
+    finish = page(scene, "Finish Menu", 4, (620, 330), parent=menus)
     label(scene, finish, "You reached the top!", 30, 46, 560, ORANGE)
     scene.add("Result", transform(), ui_rect((0.5, 0.0), (0.5, 0.0), (0, 105), (580, 40)), ui_text("", 28),
               comp("spire::HudText", {"field": 3}), parent=finish)
@@ -231,6 +237,8 @@ def slab(scene, name, center_top, size, material=MAT_LEDGE, rotation=(0, 0, 0, 1
 
 
 def build_level(scene):
+    # Ambient: the inside of the tower gets little direct light; this keeps the unlit sides readable.
+    scene.add("Ambient", transform((0, 20, 0)), light(3, (0.62, 0.68, 0.85), 0.22))
     scene.add("Sun", transform((0, 60, 0), quat_mul(yaw(math.radians(35)), axis_angle((1, 0, 0), math.radians(-58)))),
               light(0, (1.0, 0.94, 0.86), 2.6, shadows=True))
     scene.add("Ground", transform((0, -0.5, 0)), mesh(MESH_GROUND, MAT_PAVING),
@@ -246,10 +254,15 @@ def build_level(scene):
                                              yaw(-math.radians(degrees) + math.pi / 2),
                                              (width, WALL_HEIGHT, WALL_THICKNESS)),
                   box_collider(), parent=tower)
-    scene.add("Pillar", transform((0, 0, 0)), mesh(MESH_PILLAR, MAT_STONE),
-              comp("vt::Collider", {"shape": 2, "size": [1, 1, 1], "radius": PILLAR_RADIUS,
-                                    "height": PILLAR_HEIGHT - 2 * PILLAR_RADIUS, "offset": [0, PILLAR_HEIGHT / 2, 0],
-                                    "trigger": False}))
+    # The pillar's collision: eight bars through its axis, turned by 22.5 degrees each. Their 16 end faces form a
+    # 16-sided prism between radius 2.5 and 2.55 around the round mesh, from the ground to the top. (A capsule
+    # would be round at its ends: the player could walk under its lower cap into the pillar's foot.)
+    pillar = scene.add("Pillar", transform((0, 0, 0)), mesh(MESH_PILLAR, MAT_STONE))
+    bar = 2 * PILLAR_RADIUS * math.tan(math.radians(11.25)) + 0.002
+    for k in range(8):
+        scene.add("Pillar Collider", transform((0, PILLAR_HEIGHT / 2, 0), yaw(math.radians(22.5 * k)),
+                                               (2 * PILLAR_RADIUS, PILLAR_HEIGHT, bar)),
+                  box_collider(), parent=pillar)
 
     targets = []
 
@@ -373,7 +386,8 @@ def build_level(scene):
                                           "shapeRadius": 0.5, "acceleration": [0, 0.6, 0], "drag": 0.3,
                                           "startSize": 0.22, "endSize": 0.02, "startColor": [4.0, 2.4, 0.8, 1.0],
                                           "endColor": [1.2, 0.3, 0.05, 0.0], "blend": 0, "emitting": True}))
-    scene.add("Finish", transform((0, CROWN_TOP + 1.5, 0)), box_collider((3.0, 3.0, 3.0), trigger=True),
+    # The whole crown platform finishes the run (not only the beacon's middle).
+    scene.add("Finish", transform((0, CROWN_TOP + 1.5, 0)), box_collider((7.2, 3.0, 7.2), trigger=True),
               comp("spire::Finish", {"reached": False}))
     del beacon
 
@@ -385,6 +399,17 @@ def build_level(scene):
                                           "startSize": 0.5, "endSize": 0.05, "startColor": [6.0, 2.5, 0.6, 1.0],
                                           "endColor": [1.5, 0.2, 0.05, 0.0], "blend": 0, "emitting": True}),
               light(1, (1.0, 0.55, 0.2), 45.0, 10.0), comp("spire::Template", {"kind": 0}))
+    # The shot: a muzzle flash (a short particle burst along the node's +Y and a flash light) and a tracer (a thin
+    # glowing rod along its -Z) that flies to the hit point.
+    scene.add("Muzzle Flash Template", transform((0, -5, 0)), hidden(),
+              comp("vt::ParticleEmitter", {"rate": 0, "burst": 0, "maxParticles": 64, "lifetimeMin": 0.04,
+                                          "lifetimeMax": 0.12, "speedMin": 2.0, "speedMax": 6.0, "spreadDegrees": 22,
+                                          "shapeRadius": 0.02, "acceleration": [0, 0, 0], "drag": 4.0,
+                                          "startSize": 0.09, "endSize": 0.01, "startColor": [8.0, 4.5, 1.2, 1.0],
+                                          "endColor": [2.0, 0.5, 0.1, 0.0], "blend": 0, "emitting": True}),
+              light(1, (1.0, 0.7, 0.35), 6.0, 4.0), comp("spire::Template", {"kind": 2}))
+    scene.add("Tracer Template", transform((0, -5, 0), scale=(0.035, 0.035, 1.4)), hidden(),
+              mesh(MESH_CRATE, "Sun", False), comp("spire::Template", {"kind": 3}))
     scene.add("Debris Template", transform((30, 0.16, 30), scale=(0.3, 0.3, 0.3)), hidden(),
               mesh(MESH_CRATE, MAT_STONE), box_collider(), body(2, mass=2.0), comp("spire::Template", {"kind": 1}))
     return targets
@@ -396,11 +421,13 @@ def build_actors(scene):
     player = scene.add("Player", transform((0, 1.0, 8.5)),
                        comp("vt::Collider", {"shape": 2, "size": [1, 1, 1], "radius": 0.4, "height": 1.0,
                                              "offset": [0, 0, 0], "trigger": False}),
-                       body(2, mass=70.0, friction=0.0, sleeping=False, continuous=True))
+                       body(2, mass=80.0, friction=0.0, sleeping=False, continuous=True, gravity=2.0, lock_rotation=True))
     eye = scene.add("Eye", transform((0, 0.7, 0)),
                     comp("vt::Camera", {"fovDegrees": 75, "nearPlane": 0.05, "farPlane": 400, "active": False}),
                     parent=player)
-    scene.component(player, comp("spire::Player", {"respawn": [0, 1.2, 8.5], "eye": eye, "killHeight": -20.0}))
+    # Gravity x2 (a snappier fall); jumpSpeed 9.0 keeps the jump about 2.06 m high (v^2 / 2g).
+    scene.component(player, comp("spire::Player", {"jumpSpeed": 9.0, "respawn": [0, 1.2, 8.5], "eye": eye,
+                                                   "killHeight": -20.0}))
     scene.add("Menu Camera", transform((0, 26, 34)),
               comp("vt::Camera", {"fovDegrees": 55, "nearPlane": 0.1, "farPlane": 400, "active": True}),
               comp("spire::OrbitCamera", {"angle": 0.0, "radius": 34.0, "height": 26.0, "speed": 0.12,
@@ -577,9 +604,12 @@ def build_bricks():
 
 
 def build_curves():
-    handrail = []
-    for i in range(-1, 15):
-        handrail.append(polar(7.7, 120 + 30 * i, 0.9 * (i + 1) + 1.0))
+    # Above the outer part of the stepping stones (radius 6.0 +- 1.2), 1 m over their tops, from the first stone to
+    # landing 1. A cubic B-spline of points on a circle runs inside it by (2 + cos step) / 3: the control points
+    # sit that much further out, so the rail follows the stones' radius.
+    radius = 6.85 * 3.0 / (2.0 + math.cos(math.radians(30)))
+    handrail = [polar(radius, 120 + 30 * i, 0.9 * (i + 1) + 1.0) for i in range(13)]
+    handrail.append(polar(radius, 120 + 30 * 13, 12.6 + 1.0))  # over landing 1 (its top is 12.6)
     write(CURVE_HANDRAIL, curve_file(handrail, False, 256))
     rail = [polar(4.2 + (0.8 if i % 2 else 0.0), 45 * i, 19.0 + (1.2 if i % 4 == 1 else 0.0)) for i in range(8)]
     write(CURVE_RAIL, curve_file(rail, True, 192))

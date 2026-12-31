@@ -205,6 +205,7 @@ void GameCodeController::Tick(f32 deltaSeconds) {
     const EditorMode mode = m_context.Mode();
     EditorContext::GameMouse& mouse = m_context.GetGameMouse();
     if (mode == EditorMode::Edit) {
+        mouse.focused = false;
         if (m_playing) {
             m_playing = false;
             host.ClearKeys();
@@ -219,6 +220,7 @@ void GameCodeController::Tick(f32 deltaSeconds) {
     }
     if (!m_playing) {
         m_playing = true;
+        mouse.focused = true; // Play gives the game the input
         m_game->BeginPlay();
     }
     if (mode != EditorMode::Play || !m_game->Loaded()) {
@@ -246,14 +248,36 @@ void GameCodeController::Tick(f32 deltaSeconds) {
     }
     host.EndInputFrame(); // pressed/released and the movement were this frame's
     if (const std::optional<bool> lock = host.TakePointerLockRequest()) {
-        platform::SetPointerLock(*lock);
+        if (mouse.focused || !*lock) {
+            platform::SetPointerLock(*lock); // without the focus the game cannot take the pointer
+        }
     }
 }
 
 void GameCodeController::OnKey(u32 keyCode, bool down) {
-    if (m_playing) {
+    if (m_playing && (m_context.GetGameMouse().focused || !down)) {
         m_game->Host().SetKeyDown(keyCode, down);
     }
+}
+
+bool GameCodeController::ReleaseInput() {
+    EditorContext::GameMouse& mouse = m_context.GetGameMouse();
+    if (!m_playing || !mouse.focused) {
+        return false;
+    }
+    mouse.focused = false;
+    mouse.inside = false;
+    mouse.delta = glm::vec2(0.0f);
+    mouse.wheel = 0.0f;
+    for (bool& button : mouse.buttons) {
+        button = false;
+    }
+    m_game->Host().ClearKeys();
+    if (platform::IsPointerLocked()) {
+        platform::SetPointerLock(false);
+    }
+    m_context.SetStatus("The editor has the mouse and keyboard: click the viewport to return to the game");
+    return true;
 }
 
 void GameCodeController::SetPendingComponents(std::vector<PendingComponent> pending) {

@@ -59,6 +59,16 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       named volumes, so v0.7.1 moved `blobs` and `compile_cache` to bind mounts below `${DATA_DIR}` and
       runs both services as `${APP_UID}:${APP_GID}` (the update copies the old volumes once). To check on
       the server: the update from 0.7.0, then the projects open and a game code build works.
+- [x] Spire improvements (user feedback): the pillar's collision is a 16-sided prism of boxes (the capsule's
+      round foot let the player walk into it) and the player body has the new rotation lock
+      (`RigidBody::lockRotation`; resetting the rotation every frame teleported the capsule into walls);
+      `LightType::Ambient` (SDK 0.8.1, scene sum or the 0.02 default) and an ambient light in the tower; gravity
+      x2 for the player; the main menu's controls on two lines; menus and HUD grouped; muzzle flash and tracer;
+      the handrail follows the stones to landing 1; the finish trigger covers the crown; Escape opens the menu
+      (the duplicate Escape after the pointer release is ignored). Editor Play: Ctrl+Shift+Esc / Shift+F1 give
+      the input back to the editor, a viewport click returns it; raw pointer-lock movement against Chromium's
+      jumps. M10: configurable skybox. Tests: the pillar blocks (native physics and the game as a WASM
+      fixture), shots, Escape, the finish page.
 - [x] Server: a lost database connection no longer ends the process (server/src/db/pool.ts): the pool has
       an `error` listener (idle clients), checked-out clients get their own while in use (`withClient`,
       `transaction`), and a broken client is destroyed instead of going back to the pool. Requests fail

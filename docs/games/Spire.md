@@ -85,10 +85,16 @@ Small, one responsibility per file; components are plain data, systems do the wo
   `OrbitCamera`), the settings (module globals) and shared helpers.
 - `game.cpp`: registration of components, input actions and systems in order (Start, Update, LateUpdate).
 - `menu.cpp`: start of a run, phase switching (`SetTimeScale`, pointer lock), button handling, sliders,
-  showing and hiding pages (`Visibility`), restart (`ResetScene`), the orbiting menu camera.
+  showing and hiding pages (`Visibility`), restart (`ResetScene`), the orbiting menu camera. Escape (or P)
+  opens the in-game menu; the Escape that the browser reports after releasing the pointer does not close it
+  again at once. The menu pages are children of a "Menus" group and the HUD of a "HUD" group (one eye hides
+  them in the editor).
 - `player.cpp`: look (mouse while locked, pitch clamp), movement (velocity set on the body from the input
   actions, sprint, air control, standing on moving platforms), ground check (five rays below the capsule),
-  coyote jump, upright body (rotation reset, angular velocity zeroed), respawn below a kill height.
+  coyote jump, respawn below a kill height. The body has a rotation lock and gravity scale 2 (a quick fall;
+  the jump speed 9 m/s keeps the jump about 2.06 m high).
+- Shots: a muzzle flash (a cloned particle burst and flash light) and a tracer (a thin glowing rod moved by
+  code to the hit point) from below the view; the hit itself is a raycast.
 - `weapon.cpp`: fire, cooldown, raycast from the eye; explosions cloned from hidden templates (particle
   burst, a light faded by code, debris with a kick), radial impulse over rigid bodies, the target hidden
   and its collider removed, key targets start an Animator, slow motion on the last target.
@@ -128,6 +134,7 @@ Closed by SDK 0.8.0 (module ABI 8), so the game needs no workaround for them:
 | 2 | no scene reload / restore from code | `vt::ResetScene()`: the scene as the game started, Start systems again |
 | 3 | no mesh or material lookup, no prefab instantiation | `vt::FindMesh`, `vt::FindMaterial`, `SystemContext::Clone` (copies an entity with its subtree) |
 | 4 | no pause or time scale for the engine | `vt::SetTimeScale` (physics, animation, path followers, spin, particles, DeltaTime), `UnscaledDeltaTime()` |
+| 7 | no rotation lock on rigid bodies (the code reset the capsule's rotation every frame, which teleported it: leaning on the pillar it sank in) | `vt::RigidBody::lockRotation` (SDK 0.8.1); a character controller stays an M10 item |
 
 Still open, planned for M10 (Architecture 20); the game works around them:
 
@@ -135,6 +142,5 @@ Still open, planned for M10 (Architecture 20); the game works around them:
 |---|---|---|---|
 | 5 | no persistent storage (settings, best time) | settings reset on a page reload | kept in module globals (they survive `ResetScene`) |
 | 6 | no audio | silent shots and explosions | none |
-| 7 | no rotation lock on rigid bodies, no character controller | the player capsule can tip over | zero the angular velocity and reset the rotation every frame |
 | 8 | no overlap / shape queries | the explosion radius needs a query over all rigid bodies | iterate RigidBody + LocalTransform (fine at this size) |
 | 9 | no text formatting helper for numbers (the module has no `printf`) | HUD numbers need code | a small `AppendNumber` in `components.h` |

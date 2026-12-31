@@ -24,6 +24,7 @@ struct RigidBody {
     f32 gravityScale = 1.0f;
     bool continuous = false;    // continuous collision detection: fast bodies do not pass through thin ones
     bool allowSleeping = true;  // a body at rest stops simulating until something touches it
+    bool lockRotation = false;  // dynamic bodies: contacts and torques never turn it (characters stay upright)
     friend bool operator==(const RigidBody&, const RigidBody&) = default;
 };
 static_assert(sizeof(RigidBody) == 32 && alignof(RigidBody) == 4, "game code sees vt::RigidBody with this layout (sdk.h)");
@@ -52,7 +53,7 @@ VT_COMPONENT(vt::RigidBody, 1, VT_FIELD(motion, vt::EnumNames("Static\0Kinematic
              VT_FIELD(mass, vt::Range(0.001f, 100000.0f)), VT_FIELD(friction, vt::Range(0.0f, 2.0f)),
              VT_FIELD(restitution, vt::Range(0.0f, 1.0f)), VT_FIELD(linearDamping, vt::Range(0.0f, 10.0f)),
              VT_FIELD(angularDamping, vt::Range(0.0f, 10.0f)), VT_FIELD(gravityScale, vt::Range(-10.0f, 10.0f)),
-             VT_FIELD(continuous), VT_FIELD(allowSleeping));
+             VT_FIELD(continuous), VT_FIELD(allowSleeping), VT_FIELD(lockRotation));
 VT_COMPONENT(vt::Collider, 1, VT_FIELD(shape, vt::EnumNames("Box\0Sphere\0Capsule\0")),
              VT_FIELD(size), VT_FIELD(radius, vt::Range(0.001f, 10000.0f)),
              VT_FIELD(height, vt::Range(0.0f, 10000.0f)), VT_FIELD(offset), VT_FIELD(trigger));

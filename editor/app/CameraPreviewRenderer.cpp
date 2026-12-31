@@ -52,7 +52,7 @@ bool CameraPreviewRenderer::Prepare(const World& world, u32 width, u32 height, b
     m_view.width = width;
     m_view.height = height;
     m_view.debugMode = mode;
-    m_view.ambient = glm::vec3(0.02f);
+    m_view.ambient = SceneAmbient(world);
     m_view.exposure = 1.0f;
     // --verteron-bg #0b0d12, linear (as the viewport).
     m_view.clearColor = {SrgbToLinear(0x0b / 255.0f), SrgbToLinear(0x0d / 255.0f), SrgbToLinear(0x12 / 255.0f), 1.0f};

@@ -93,7 +93,8 @@ kept hidden in the scene); `vt::FindMesh` / `vt::FindMaterial` give ids for `vt:
 `vt::ResetScene()` puts the scene back as the game started and runs the Start systems again;
 `vt::SetTimeScale(0)` pauses the world (physics, animation, particles, `DeltaTime`) while the UI keeps
 working (`ctx.UnscaledDeltaTime()`); `vt::Visibility`, `vt::MeshRenderer`, `vt::Light` and `vt::Spin` are
-available too. Library parts
+available too. SDK 0.8.1 (same module ABI): `vt::RigidBody::lockRotation` keeps a dynamic body upright
+(characters: no code has to reset its rotation), and `vt::LightType::Ambient` lights a scene evenly. Library parts
 that need compiled code (`std::string`, `std::to_string`, `std::unordered_map`, iostreams, threads, files)
 are not available; the build names the function and suggests a replacement. `ctx.ParallelEach<A, B>(fn)`
 spreads a query over the engine's worker threads: `fn` may only change the components it is given and may

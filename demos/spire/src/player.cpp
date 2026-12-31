@@ -1,5 +1,5 @@
-// Spire: the first-person player. A dynamic capsule body kept upright by the code; the child "Eye" holds the
-// camera and turns with the mouse. Walking sets the horizontal velocity, jumping the vertical one.
+// Spire: the first-person player. A dynamic capsule body with a rotation lock (it never tips over); the child
+// "Eye" holds the camera and turns with the mouse. Walking sets the horizontal velocity, jumping the vertical one.
 
 #include "components.h"
 
@@ -60,9 +60,8 @@ void PlayerSystem(vt::SystemContext& ctx) {
             p.yaw -= d.x * turn;
             p.pitch = vt::Clamp(p.pitch - d.y * turn * (settings.invertY ? -1.0f : 1.0f), -kMaxPitch, kMaxPitch);
         }
-        // Upright: the body never tips over (the engine has no rotation lock yet: M10).
-        t.rotation = vt::quat{};
-        vt::SetAngularVelocity(e, vt::vec3{});
+        // The body stays upright by its rotation lock (RigidBody::lockRotation): writing its rotation here would
+        // teleport it every frame, and a capsule turned upright while leaning on a wall sinks into the wall.
         if (vt::LocalTransform* eye = ctx.Get<vt::LocalTransform>(p.eye)) {
             eye->position = vt::vec3(0.0f, p.eyeHeight, 0.0f);
             eye->rotation = vt::AngleAxis(p.yaw, vt::vec3(0, 1, 0)) * vt::AngleAxis(p.pitch, vt::vec3(1, 0, 0));

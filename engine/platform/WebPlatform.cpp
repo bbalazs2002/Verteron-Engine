@@ -333,11 +333,27 @@ EM_JS(void, vt_set_pointer_lock, (const char* selector, int on), {
     if (!globalThis.document) return;
     const canvas = document.querySelector(UTF8ToString(selector));
     if (on && canvas && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+        // Raw mouse movement (no OS acceleration): Chromium's adjusted movement while locked sometimes reports a
+        // large jump in one event, which turns a first-person camera by a sudden step. Where raw movement is not
+        // supported the request is repeated without it.
+        const plain = function () {
+            try {
+                const request = canvas.requestPointerLock();
+                if (request && request.catch) request.catch(function (e) { console.warn("pointer lock refused: " + e.message); });
+            } catch (e) {
+                console.warn("pointer lock refused: " + e.message);
+            }
+        };
         try {
-            const request = canvas.requestPointerLock();
-            if (request && request.catch) request.catch(function (e) { console.warn("pointer lock refused: " + e.message); });
+            const request = canvas.requestPointerLock({ unadjustedMovement: true });
+            if (request && request.catch) {
+                request.catch(function (e) {
+                    if (e && e.name === "NotSupportedError") plain();
+                    else console.warn("pointer lock refused: " + e.message);
+                });
+            }
         } catch (e) {
-            console.warn("pointer lock refused: " + e.message);
+            plain();
         }
     } else if (!on && document.pointerLockElement) {
         document.exitPointerLock();
