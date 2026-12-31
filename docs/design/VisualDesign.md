@@ -62,9 +62,14 @@ JetBrains Mono Regular (164 KB together, licences next to them), regenerated wit
 `tools/subset_fonts.py`; the editor embeds them under `/editor/fonts` and rasterizes them at the device
 pixel ratio. The top bar shows the mark (`editor/assets/brand/verteron-mark-64.png`, made from
 `verteron-mark-1024.png` by `tools/make_editor_icon.py`) and the wordmark in **Verteron Display**, the
-logo's titling face (`VerteronDisplay-Regular.ttf` in the editor, `.woff2` on the website's top bar). It is
+logo's titling face (`VerteronDisplay-Regular.ttf` in the editor and on the website's top bar). It is
 for titles only (the wordmark, headings), never running text or UI labels: it reads poorly at length. The
-editor's loading screen uses `verteron-logo-dark-animated.svg`.
+editor's loading screen uses `verteron-logo-dark-animated.svg` rendered as two animated WebP files,
+`verteron-logo-dark-intro.webp` (played once, 7.2 s) and `verteron-logo-dark-loop.webp` (the seamless 6.4 s
+idle loop): an SVG animation stops while the page's main thread is busy (the engine's start-up), an animated
+image keeps playing. The *Loader logo* workflow renders them (`tools/logo/render_loader_webp.mjs`) when the SVG
+changes; commit its artifact to `docs/design/logos/`. The SVG's endless animations therefore share a 6.4 s
+period and all run by 7.2 s.
 
 Icons: `editor/assets/fonts/VerteronIcons.ttf` (≈ 20 KB) is a subset of **Tabler Icons** outline (MIT,
 `TablerIcons-LICENSE.txt` next to it), merged into each UI font, so an icon is a string in any label.
@@ -183,7 +188,8 @@ copy them, nobody redraws them.
 | `verteron-mark.svg` | Symbol only, for small brand slots next to a text label: editor title bar (20 px), compact headers |
 | `verteron-icon.svg` | Framed symbol: favicon of every web surface, app icon |
 | `verteron-mark-1024.png` | Raster mark for places that need a bitmap (social previews, store listings, native icon generation) |
-| `*-animated.svg` | Intro animation (CSS keyframes, about 4 s) followed by an endless idle loop (glow, hover, particles; disabled under `prefers-reduced-motion`): reserved for loading screens (runtime and editor start-up) |
+| `*-animated.svg` | Intro animation (CSS keyframes, about 4 s) followed by an endless idle loop (glow, hover, particles; one 6.4 s period; disabled under `prefers-reduced-motion`): reserved for loading screens (runtime and editor start-up) |
+| `verteron-logo-dark-intro.webp`, `-loop.webp` | The dark animated logo as animated WebP (2× of 360 px, 30 fps, quality 70, opaque on `#0b0d12`; 314 + 320 KB): the editor's loading screen, on a plain background of that colour |
 
 Current uses: favicon (`verteron-icon.svg`) in the runtime shell and in both mockups; the runtime
 shell's error page shows `verteron-logo-dark.svg` (both copied into `brand/` next to `index.html` by

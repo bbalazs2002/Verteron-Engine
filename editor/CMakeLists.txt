@@ -61,7 +61,7 @@ if(EMSCRIPTEN)
         COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:verteron_editor>/brand"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${VT_BRAND_DIR}/verteron-icon.svg" "${VT_BRAND_DIR}/verteron-logo-dark.svg"
-                "${VT_BRAND_DIR}/verteron-logo-dark-animated.svg"
+                "${VT_BRAND_DIR}/verteron-logo-dark-intro.webp" "${VT_BRAND_DIR}/verteron-logo-dark-loop.webp"
                 "$<TARGET_FILE_DIR:verteron_editor>/brand/"
         VERBATIM)
 endif()

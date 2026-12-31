@@ -1,15 +1,17 @@
 # Renders the editor's loading-screen logo (docs/design/logos/verteron-logo-dark-animated.svg) into the animated
-# WebP intro and loop (tools/logo/render_loader_webp.mjs). The result is an artifact: check it, then commit the
+# WebP intro and loop (tools/logo/render_loader_webp.mjs), by default 2x of 360 px, 30 fps, quality 70, on the
+# loading screen's background colour (#0b0d12, --verteron-bg in web/editor-shell.html; opaque frames are about
+# four times smaller than with an alpha channel). The result is an artifact: check it, then commit the
 # two files to docs/design/logos/ (the build copies them into the editor's brand/ folder).
 name: Loader logo
 
 on:
   workflow_dispatch:
     inputs:
-      quality: { description: "WebP quality (0-100)", default: "80" }
+      quality: { description: "WebP quality (0-100)", default: "70" }
       fps: { description: "Frames per second", default: "30" }
       scale: { description: "Pixels per CSS pixel (the logo is 360 CSS px wide)", default: "2" }
-      background: { description: "transparent or the loading screen's CSS colour", default: "transparent" }
+      background: { description: "transparent or the loading screen's CSS colour", default: "#0b0d12" }
   push:
     branches: [main]
     paths:
@@ -37,9 +39,9 @@ jobs:
           CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
           node tools/logo/render_loader_webp.mjs --chrome "$CHROME" \
             --svg docs/design/logos/verteron-logo-dark-animated.svg --out out --name verteron-logo-dark \
-            --quality "${{ inputs.quality || '80' }}" --fps "${{ inputs.fps || '30' }}" --scale "${{ inputs.scale || '2' }}" \
-            --background "${{ inputs.background || 'transparent' }}"
+            --quality "${{ inputs.quality || '70' }}" --fps "${{ inputs.fps || '30' }}" --scale "${{ inputs.scale || '2' }}" \
+            --background "${{ inputs.background || '#0b0d12' }}"
       - uses: actions/upload-artifact@v7
         with:
-          name: loader-logo-webp-q${{ inputs.quality || '80' }}-${{ inputs.fps || '30' }}fps-x${{ inputs.scale || '2' }}-${{ inputs.background && inputs.background != 'transparent' && 'opaque' || 'alpha' }}
+          name: loader-logo-webp-q${{ inputs.quality || '70' }}-${{ inputs.fps || '30' }}fps-x${{ inputs.scale || '2' }}-${{ inputs.background == 'transparent' && 'alpha' || 'opaque' }}
           path: out/*.webp

@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Verteron Editor</title>
   <link rel="icon" type="image/svg+xml" href="brand/verteron-icon.svg">
-  <!-- The loading animation first: it must be ready before the engine's start-up keeps the main thread busy. -->
-  <link rel="preload" href="brand/verteron-logo-dark-animated.svg" as="image" type="image/svg+xml" fetchpriority="high">
-  <link rel="preload" href="brand/verteron-logo-dark.svg" as="image" type="image/svg+xml">
+  <!-- The loading animation first (animated WebP: it keeps playing while the engine's start-up keeps the main
+       thread busy, an SVG animation would stop), then its idle loop. -->
+  <link rel="preload" href="brand/verteron-logo-dark-intro.webp" as="image" type="image/webp" fetchpriority="high">
+  <link rel="preload" href="brand/verteron-logo-dark-loop.webp" as="image" type="image/webp">
   <style>
     /* Verteron design tokens (docs/design/VisualDesign.md). Fonts fall back to system fonts here:
        the shell must not wait for web fonts before showing loading or error states. */
@@ -36,17 +37,20 @@
     #status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--verteron-beam);
                       box-shadow: 0 0 8px rgba(245, 158, 11, 0.7); }
     /* Loading screen: the animated logo (reserved for loading states, VisualDesign) until the editor is ready. */
+    /* A plain background: the WebP logo is opaque on exactly this colour (#0b0d12, see .github/workflows/
+       loader-logo.yml), so its box does not show. */
     #loader { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
-              justify-content: center; gap: 18px; background:
-                radial-gradient(ellipse 55% 45% at 50% 40%, rgba(245, 158, 11, 0.08), transparent 70%),
-                var(--verteron-bg); transition: opacity 0.25s ease; }
+              justify-content: center; gap: 18px; background: var(--verteron-bg); transition: opacity 0.25s ease; }
     #loader .logo { position: relative; width: min(360px, 60vw); }
-    #loader .logo img { display: block; width: 100%; height: auto; transition: opacity 0.3s ease; }
-    /* The still logo (the intro's last frame) replaces the animation before the engine's start-up blocks the
-       main thread for a moment: a still image cannot stutter. Same artwork box as the animated file. */
-    #loader .logo #loader-still { position: absolute; inset: 0; opacity: 0; }
-    #loader .logo.still #loader-still { opacity: 1; }
-    #loader .logo.still #loader-logo { opacity: 0; }
+    #loader .logo img { display: block; width: 100%; height: auto; }
+    /* The loop lies on the intro and shows once decoded; until then the intro's last frame shows through. */
+    #loader .logo #loader-loop { position: absolute; inset: 0; visibility: hidden; }
+    #loader .logo.looping #loader-loop { visibility: visible; }
+    #loader .logo #loader-still { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      #loader .logo #loader-logo, #loader .logo #loader-loop { display: none; }
+      #loader .logo #loader-still { display: block; }
+    }
     #loader .hint { color: var(--verteron-text-muted); font: 11px/1.6 var(--font-mono); letter-spacing: 0.04em; }
     #loader.done { opacity: 0; pointer-events: none; }
     #error { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; padding: 16px;
@@ -69,7 +73,8 @@
 <body>
   <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
   <div id="loader"><div class="logo" id="loader-logo-box">
-    <img id="loader-logo" src="brand/verteron-logo-dark-animated.svg" alt="Verteron Engine" fetchpriority="high" decoding="sync">
+    <img id="loader-logo" src="brand/verteron-logo-dark-intro.webp" alt="Verteron Engine" fetchpriority="high">
+    <img id="loader-loop" alt="" aria-hidden="true">
     <img id="loader-still" src="brand/verteron-logo-dark.svg" alt="" aria-hidden="true"></div>
     <div class="hint" id="loader-hint">Starting the editor…</div></div>
   <div id="status">Loading…</div>
@@ -89,9 +94,8 @@
       document.getElementById('status').style.display = 'none';
     }
     window.verteronShowError = verteronShowError;
-    // The loading screen stays until the logo's intro has played once (its looping details are not
-    // waited for): the intro ends at about 3.95 s after the SVG loaded (verteron-logo-dark-animated.svg).
-    // With the start-up after the intro the wait below is normally zero.
+    // The loading screen stays until the logo's intro has built up (its last particles and the idle loop are not
+    // waited for): about 3.95 s after the intro loaded.
     // Loader trace (add ?trace=loader to the URL): the console gets the start-up timeline, the main-thread long
     // tasks and the frame gaps (a gap is where the logo animation stood still), to find what makes it stutter.
     var loaderTrace = /[?&]trace=loader\b/.test(location.search);
@@ -118,7 +122,7 @@
         var marks = performance.getEntriesByType('mark').filter(function (m) { return m.name.indexOf('vt:') === 0; })
           .map(function (m) { return { mark: m.name.slice(3), at: Math.round(m.startTime) }; });
         performance.getEntriesByType('resource').forEach(function (r) {
-          if (/index\.(js|wasm)|animated\.svg|editor-bridge/.test(r.name)) {
+          if (/index\.(js|wasm)|\.webp|editor-bridge/.test(r.name)) {
             marks.push({ mark: 'fetched ' + r.name.split('/').pop().split('?')[0] + ' (' + Math.round(r.transferSize / 1024) + ' KB)',
                          at: Math.round(r.responseEnd) });
           }
@@ -134,37 +138,28 @@
     var LOGO_INTRO_MS = 4000;
     var loaderStart = performance.now();
     var logo = document.getElementById('loader-logo');
-    // The engine's start-up (main(): GPU device, shaders and pipelines, the scene) blocks the main thread for
-    // about half a second, which froze the SVG animation in the middle of its intro (measured with
-    // ?trace=loader). So main() waits (a run dependency) until the intro has played; the still logo then
-    // fades in over the animation, and the engine starts once it is shown. The project files and the WASM
-    // load meanwhile. A logo that does not load within 1.5 s holds nothing up.
-    var LOGO_FADE_MS = 300;
-    var logoShown = false;
-    var logoWaiting = false;
-    var logoLoaded = false;
-    function logoReady() {
-      if (logoShown) return;
-      logoShown = true;
-      traceMark('still logo shown (main() may start)');
-      if (logoWaiting) Module.removeRunDependency('verteron-loader-logo');
+    // The logo is two animated WebP files (rendered from verteron-logo-dark-animated.svg by
+    // tools/logo/render_loader_webp.mjs): the intro plays once (LOGO_INTRO_FILE_MS long) and holds its last frame,
+    // then the seamless idle loop takes over on top of it. Animated images keep playing while the engine's
+    // start-up blocks the main thread (about half a second, measured with ?trace=loader), so main() starts at
+    // once. Only the switch to the loop is a main-thread timer: if it comes late, the intro's last frame waits.
+    var LOGO_INTRO_FILE_MS = 7200;
+    function startLoop() {
+      if (document.getElementById('loader').classList.contains('done')) return; // the editor is already up
+      var loop = document.getElementById('loader-loop');
+      loop.addEventListener('load', function () {
+        traceMark('logo loop started');
+        document.getElementById('loader-logo-box').classList.add('looping');
+      });
+      loop.src = logo.src.replace(/-intro\.webp$/, '-loop.webp'); // the server moves brand/ under its base path
     }
-    function afterIntro() {
-      var left = Math.max(0, LOGO_INTRO_MS - (performance.now() - loaderStart));
-      setTimeout(function () {
-        traceMark('logo intro played');
-        document.getElementById('loader-logo-box').classList.add('still');
-        setTimeout(logoReady, LOGO_FADE_MS + 20);
-      }, left);
+    function onLogoLoaded() {
+      loaderStart = performance.now();
+      traceMark('logo loaded');
+      setTimeout(startLoop, LOGO_INTRO_FILE_MS);
     }
-    function onLogoLoaded() { if (!logoLoaded) { logoLoaded = true; afterIntro(); } }
-    if (logo.complete && logo.naturalWidth > 0) {
-      onLogoLoaded();
-    } else {
-      logo.addEventListener('load', function () { loaderStart = performance.now(); traceMark('logo loaded'); onLogoLoaded(); });
-      logo.addEventListener('error', logoReady);
-    }
-    setTimeout(function () { if (!logoLoaded) logoReady(); }, 1500);
+    if (logo.complete && logo.naturalWidth > 0) onLogoLoaded();
+    else logo.addEventListener('load', onLogoLoaded);
     // Called from C++ once the first editor frame with a viewport image was presented.
     window.verteronEditorReady = function () {
       traceMark('first editor frame');
@@ -220,13 +215,7 @@
         if (text) document.getElementById('loader-hint').textContent = text;
       },
       onRuntimeInitialized: function () { traceMark('runtime initialized (wasm ready)'); document.getElementById('status').style.display = 'none'; },
-      preRun: [function () {
-        traceMark('preRun (index.js running)');
-        if (!logoShown) {
-          logoWaiting = true;
-          Module.addRunDependency('verteron-loader-logo');
-        }
-      }],
+      preRun: [function () { traceMark('preRun (index.js running)'); }],
       onAbort: function (what) { showFatal(what); }
     };
 

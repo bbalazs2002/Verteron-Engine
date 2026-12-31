@@ -59,8 +59,9 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       "WebGPU device lost (...)" / the page's reason and `chrome://gpu` Log Messages. Suspects: what Spire
       Play adds over the demo (game UI pages, the game camera with near plane 0.05, the game module).
 - [x] **Loading animation stutter:** `?trace=loader` (v0.8.1, user) showed one 480 ms long task right after
-      "runtime initialized" (main(): device, shaders, pipelines, scene) at 1.3 s into the intro. main() now
-      waits for the intro's end, and a still logo fades in over the animation before it starts.
+      "runtime initialized" (main(): device, shaders, pipelines, scene) at 1.3 s into the intro. A test page
+      showed animated WebP/GIF keep playing while the main thread is blocked, SVG does not; the loader is now
+      an animated WebP intro + seamless loop (Loader logo workflow), and main() starts at once again.
 - [ ] Shorter editor start-up: the 480 ms main() task (createRenderPipelineAsync / compute pipelines in
       the background, lazy panel resources) would let the editor appear sooner.
 - [ ] **Next round (user, 2026-12-31):** in the editor's Play mode the mouse and keyboard are released with
