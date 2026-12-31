@@ -7,7 +7,11 @@
 #include <span>
 #include <string>
 
+#include "core/serialization/Json.h"
+#include "physics/PhysicsScene.h"
 #include "scene/SceneComponents.h"
+#include "scene/SceneSerializer.h"
+#include "ui/UiComponents.h"
 #include "script/GameCode.h"
 #include "geometry/curves/GeometryLibrary.h"
 #include <cmath>
@@ -30,6 +34,10 @@ extern const unsigned char k_game_template_wasm[];
 extern const std::size_t k_game_template_wasm_size;
 extern const unsigned char k_game_flow_wasm[];
 extern const std::size_t k_game_flow_wasm_size;
+extern const unsigned char k_game_spire_wasm[];
+extern const std::size_t k_game_spire_wasm_size;
+extern const unsigned char k_spire_scene[];
+extern const std::size_t k_spire_scene_size;
 #endif
 
 namespace vt {
@@ -173,6 +181,89 @@ TEST_F(GameCodeTest, GameFlowCallsCloneScaleTimeAndAskForAReset) {
     game.BeginPlay(false); // what the application does after restoring the scene
     EXPECT_FLOAT_EQ(game.Host().TimeScale(), 1.0f);
     game.Host().SetCatalog(nullptr);
+}
+
+// The Spire sample game (demos/spire) with its scene: the menu, Play, walking, and Restart (a scene reset).
+TEST_F(GameCodeTest, SpireRunsFromTheMenuToARestart) {
+    RegisterSceneComponents(registry);
+    std::string error;
+    ASSERT_TRUE(game.Load(Bytes(k_game_spire_wasm, k_game_spire_wasm_size), "game", error)) << error;
+    JsonValue json;
+    ASSERT_TRUE(ParseJson(std::string_view(reinterpret_cast<const char*>(k_spire_scene), k_spire_scene_size), json, error))
+        << error;
+    AssetCatalog catalog; // no meshes or materials here: renderers load without them (warnings only)
+    const SceneLoadResult loaded = LoadScene(world, json, catalog);
+    ASSERT_TRUE(loaded.ok) << loaded.error;
+    EXPECT_TRUE(loaded.unknown.empty()) << loaded.unknown.front().type; // every game type is registered
+    InputMap map;
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(ParseJson(R"({"format": "verteron.input", "version": 1, "actions": {
+        "Move X": {"kind": "axis", "bindings": [{"input": "D"}, {"input": "A", "scale": -1}]},
+        "Move Z": {"kind": "axis", "bindings": [{"input": "W"}, {"input": "S", "scale": -1}]},
+        "Jump": {"kind": "button", "bindings": [{"input": "Space"}]},
+        "Sprint": {"kind": "button", "bindings": [{"input": "Shift"}]},
+        "Fire": {"kind": "button", "bindings": [{"input": "Mouse Left"}]},
+        "Menu": {"kind": "button", "bindings": [{"input": "P"}]}}})",
+                          json, error));
+    ASSERT_TRUE(LoadInputMap(json, map, error, &warnings)) << error;
+    game.Host().SetInputMap(&map);
+    PhysicsScene physics;
+    physics.Sync(world);
+    game.Host().SetPhysics(&physics);
+
+    const ComponentId gameId = *registry.FindByName("spire::Game");
+    const ComponentId playerId = *registry.FindByName("spire::Player");
+    const ComponentId buttonId = *registry.FindByName("spire::MenuButton");
+    auto entityWith = [&](ComponentId id) {
+        Entity found;
+        world.ForEachEntity([&](Entity e) {
+            if (!found && world.HasRaw(e, id)) {
+                found = e;
+            }
+        });
+        return found;
+    };
+    auto phase = [&] {
+        i32 value = -1;
+        std::memcpy(&value, world.GetRaw(entityWith(gameId), gameId, false), sizeof(value)); // Game::phase is first
+        return value;
+    };
+    auto click = [&](i32 action) { // what the engine's UI does for one frame
+        world.ForEachEntity([&](Entity e) {
+            i32 a = -1;
+            if (world.HasRaw(e, buttonId)) {
+                std::memcpy(&a, world.GetRaw(e, buttonId, false), sizeof(a));
+                world.Get<UiButton>(e)->clicked = a == action;
+            }
+        });
+    };
+    auto step = [&](int frames) {
+        for (int i = 0; i < frames; ++i) {
+            ASSERT_TRUE(game.Update(1.0f / 60.0f, error)) << error;
+            physics.Update(world, 1.0f / 60.0f * game.Host().TimeScale());
+            game.Host().EndInputFrame();
+            click(-1);
+        }
+    };
+
+    game.BeginPlay();
+    step(3);
+    EXPECT_EQ(phase(), 0); // the main menu
+    const Entity player = entityWith(playerId);
+    const f32 startZ = world.GetConst<LocalTransform>(player)->position.z;
+    click(0); // Play
+    step(1);
+    EXPECT_EQ(phase(), 1);
+    game.Host().SetKeyDown(87, true); // W: forward is -Z at the start
+    step(45);
+    game.Host().SetKeyDown(87, false);
+    EXPECT_LT(world.GetConst<LocalTransform>(player)->position.z, startZ - 1.0f);
+    EXPECT_GT(world.GetConst<LocalTransform>(player)->position.y, 0.5f); // standing on the ground, not fallen through
+    EXPECT_FALSE(game.Host().TakeSceneResetRequest());
+    click(3); // Restart (the button is on the hidden pause page; the game still handles it)
+    step(1);
+    EXPECT_TRUE(game.Host().TakeSceneResetRequest());
+    game.Host().SetPhysics(nullptr);
 }
 
 TEST_F(GameCodeTest, InputActionsComeFromTheProjectInputMap) {

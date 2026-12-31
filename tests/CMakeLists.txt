@@ -41,9 +41,11 @@ add_executable(tests_core
     ui/UiTests.cpp
     input/InputTests.cpp
     scene/ParticleTests.cpp
+    demo/SpireTests.cpp
 )
 target_link_libraries(tests_core PRIVATE vt::core vt::module vt::script vt::physics vt_stb GTest::gtest_main)
-target_compile_definitions(tests_core PRIVATE VT_UI_FONT_FILE="${PROJECT_SOURCE_DIR}/editor/assets/fonts/Inter-Regular.ttf")
+target_compile_definitions(tests_core PRIVATE VT_UI_FONT_FILE="${PROJECT_SOURCE_DIR}/editor/assets/fonts/Inter-Regular.ttf"
+                                             VT_SPIRE_DIR="${PROJECT_SOURCE_DIR}/demos/spire")
 vt_target_warnings(tests_core)
 
 if(EMSCRIPTEN)
@@ -83,13 +85,14 @@ if(EMSCRIPTEN)
     set(_source_game_parallel_misuse game_parallel)
     set(_exports_game_template ${_game_exports})
     set(_exports_game_flow ${_game_exports})
+    set(_exports_game_spire ${_game_exports}) # the Spire sample game (demos/spire/src)
     set(_source_game_template ../../../sdk/templates/game) # the starter game code of new projects
     set(_defines_game_parallel_misuse -DVT_FIXTURE_PARALLEL_MISUSE=1)
     set(_source_game_trap game_bad)
     set(_source_game_fail game_bad)
     set(_defines_game_fail -DVT_FIXTURE_FAIL_REGISTER=1)
     foreach(_fixture good_module trapping_module forbidden_module game_v1 game_v2 game_trap game_fail game_parallel
-                     game_parallel_misuse game_template game_flow)
+                     game_parallel_misuse game_template game_flow game_spire)
         if(DEFINED _source_${_fixture})
             set(_source "${CMAKE_CURRENT_SOURCE_DIR}/module/fixtures/${_source_${_fixture}}.cpp")
         else()
@@ -111,6 +114,17 @@ if(EMSCRIPTEN)
             VERBATIM)
         target_sources(tests_core PRIVATE "${_embedded}")
     endforeach()
+    # The Spire fixture includes the game's sources; its scene is embedded too (the WebAssembly tests do not see
+    # the source tree).
+    file(GLOB _spire_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/demos/spire/src/*")
+    add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/fixtures/game_spire.wasm" APPEND DEPENDS ${_spire_sources})
+    set(_spire_scene "${CMAKE_CURRENT_BINARY_DIR}/fixtures/spire_scene.cpp")
+    add_custom_command(OUTPUT "${_spire_scene}"
+        COMMAND ${CMAKE_COMMAND} -DINPUT=${PROJECT_SOURCE_DIR}/demos/spire/scenes/main.vtscene -DOUTPUT=${_spire_scene}
+                -DSYMBOL=k_spire_scene -P "${PROJECT_SOURCE_DIR}/cmake/VtEmbedFile.cmake"
+        DEPENDS "${PROJECT_SOURCE_DIR}/demos/spire/scenes/main.vtscene" "${PROJECT_SOURCE_DIR}/cmake/VtEmbedFile.cmake"
+        VERBATIM)
+    target_sources(tests_core PRIVATE "${_spire_scene}")
     target_compile_definitions(tests_core PRIVATE VT_TEST_MODULE_FIXTURES=1)
 endif()
 

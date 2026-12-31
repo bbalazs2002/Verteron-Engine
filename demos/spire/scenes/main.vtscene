@@ -1,0 +1,11348 @@
+{
+ "format": "verteron.scene",
+ "version": 1,
+ "entities": [
+  {
+   "id": 0,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Sun"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       60,
+       0
+      ],
+      "rotation": [
+       -0.46237,
+       0.26301,
+       0.14579,
+       0.83414
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 0,
+      "color": [
+       1.0,
+       0.94,
+       0.86
+      ],
+      "intensity": 2.6,
+      "range": 10.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": true,
+      "shadowBias": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ground"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       -0.5,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Ground.2",
+      "material": "assets/shapes/Spire/Paving",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       90,
+       1,
+       90
+      ],
+      "radius": 0.5,
+      "height": 1,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Tower"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Wall.0",
+      "material": "assets/shapes/Spire/Brick",
+      "castShadows": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       11.5,
+       18.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.70711,
+       0.0,
+       0.70711
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       11.21167,
+       18.0,
+       2.55899
+      ],
+      "rotation": [
+       0.0,
+       0.62349,
+       0.0,
+       0.78183
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       10.36114,
+       18.0,
+       4.98966
+      ],
+      "rotation": [
+       0.0,
+       0.53203,
+       0.0,
+       0.84672
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       8.99106,
+       18.0,
+       7.17013
+      ],
+      "rotation": [
+       0.0,
+       0.43388,
+       0.0,
+       0.90097
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       7.17013,
+       18.0,
+       8.99106
+      ],
+      "rotation": [
+       0.0,
+       0.33028,
+       0.0,
+       0.94388
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       4.98966,
+       18.0,
+       10.36114
+      ],
+      "rotation": [
+       0.0,
+       0.22252,
+       0.0,
+       0.97493
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       2.55899,
+       18.0,
+       11.21167
+      ],
+      "rotation": [
+       0.0,
+       0.11196,
+       0.0,
+       0.99371
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0.0,
+       18.0,
+       11.5
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -2.55899,
+       18.0,
+       11.21167
+      ],
+      "rotation": [
+       0.0,
+       -0.11196,
+       0.0,
+       0.99371
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -4.98966,
+       18.0,
+       10.36114
+      ],
+      "rotation": [
+       0.0,
+       -0.22252,
+       0.0,
+       0.97493
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -7.17013,
+       18.0,
+       8.99106
+      ],
+      "rotation": [
+       0.0,
+       -0.33028,
+       0.0,
+       0.94388
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -8.99106,
+       18.0,
+       7.17013
+      ],
+      "rotation": [
+       0.0,
+       -0.43388,
+       0.0,
+       0.90097
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -10.36114,
+       18.0,
+       4.98966
+      ],
+      "rotation": [
+       0.0,
+       -0.53203,
+       0.0,
+       0.84672
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -11.21167,
+       18.0,
+       2.55899
+      ],
+      "rotation": [
+       0.0,
+       -0.62349,
+       0.0,
+       0.78183
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -11.5,
+       18.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       -0.70711,
+       0.0,
+       0.70711
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -11.21167,
+       18.0,
+       -2.55899
+      ],
+      "rotation": [
+       0.0,
+       -0.78183,
+       0.0,
+       0.62349
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -10.36114,
+       18.0,
+       -4.98966
+      ],
+      "rotation": [
+       0.0,
+       -0.84672,
+       0.0,
+       0.53203
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -8.99106,
+       18.0,
+       -7.17013
+      ],
+      "rotation": [
+       0.0,
+       -0.90097,
+       0.0,
+       0.43388
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -7.17013,
+       18.0,
+       -8.99106
+      ],
+      "rotation": [
+       0.0,
+       -0.94388,
+       0.0,
+       0.33028
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -4.98966,
+       18.0,
+       -10.36114
+      ],
+      "rotation": [
+       0.0,
+       -0.97493,
+       0.0,
+       0.22252
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -2.55899,
+       18.0,
+       -11.21167
+      ],
+      "rotation": [
+       0.0,
+       -0.99371,
+       0.0,
+       0.11196
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -0.0,
+       18.0,
+       -11.5
+      ],
+      "rotation": [
+       0.0,
+       -1.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       2.55899,
+       18.0,
+       -11.21167
+      ],
+      "rotation": [
+       0.0,
+       -0.99371,
+       0.0,
+       -0.11196
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 26,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       4.98966,
+       18.0,
+       -10.36114
+      ],
+      "rotation": [
+       0.0,
+       -0.97493,
+       0.0,
+       -0.22252
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 27,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       7.17013,
+       18.0,
+       -8.99106
+      ],
+      "rotation": [
+       0.0,
+       -0.94388,
+       0.0,
+       -0.33028
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 28,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       8.99106,
+       18.0,
+       -7.17013
+      ],
+      "rotation": [
+       0.0,
+       -0.90097,
+       0.0,
+       -0.43388
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 29,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       10.36114,
+       18.0,
+       -4.98966
+      ],
+      "rotation": [
+       0.0,
+       -0.84672,
+       0.0,
+       -0.53203
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 30,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Wall Collider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 2
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       11.21167,
+       18.0,
+       -2.55899
+      ],
+      "rotation": [
+       0.0,
+       -0.78183,
+       0.0,
+       -0.62349
+      ],
+      "scale": [
+       2.73059,
+       36.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 31,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Pillar"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Pillar.1",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 2,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 2.5,
+      "height": 39.0,
+      "offset": [
+       0,
+       22.0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 32,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 1"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -3.0,
+       0.7,
+       5.19615
+      ],
+      "rotation": [
+       0.0,
+       -0.86603,
+       0.0,
+       0.5
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 33,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 2"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -5.19615,
+       1.6,
+       3.0
+      ],
+      "rotation": [
+       0.0,
+       -0.96593,
+       0.0,
+       0.25882
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 34,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 3"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -6.0,
+       2.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       -1.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 35,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 4"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -5.19615,
+       3.4,
+       -3.0
+      ],
+      "rotation": [
+       0.0,
+       -0.96593,
+       0.0,
+       -0.25882
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 36,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 5"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -3.0,
+       4.3,
+       -5.19615
+      ],
+      "rotation": [
+       0.0,
+       -0.86603,
+       0.0,
+       -0.5
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 37,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 6"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -0.0,
+       5.2,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       -0.70711,
+       0.0,
+       -0.70711
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 38,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 7"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       3.0,
+       6.1,
+       -5.19615
+      ],
+      "rotation": [
+       0.0,
+       -0.5,
+       0.0,
+       -0.86603
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 39,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 8"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       5.19615,
+       7.0,
+       -3.0
+      ],
+      "rotation": [
+       0.0,
+       -0.25882,
+       0.0,
+       -0.96593
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 40,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 9"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       6.0,
+       7.9,
+       -0.0
+      ],
+      "rotation": [
+       0.0,
+       -0.0,
+       0.0,
+       -1.0
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 41,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 10"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       5.19615,
+       8.8,
+       3.0
+      ],
+      "rotation": [
+       0.0,
+       0.25882,
+       0.0,
+       -0.96593
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 42,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 11"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       3.0,
+       9.7,
+       5.19615
+      ],
+      "rotation": [
+       0.0,
+       0.5,
+       0.0,
+       -0.86603
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 43,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 12"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0.0,
+       10.6,
+       6.0
+      ],
+      "rotation": [
+       0.0,
+       0.70711,
+       0.0,
+       -0.70711
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 44,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Stone 13"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -3.0,
+       11.5,
+       5.19615
+      ],
+      "rotation": [
+       0.0,
+       0.86603,
+       0.0,
+       -0.5
+      ],
+      "scale": [
+       2.4,
+       0.4,
+       2.4
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 45,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Handrail"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::CurveSweep",
+     "version": 1,
+     "fields": {
+      "curve": "assets/curves/Handrail.vtcurve",
+      "profile": 0,
+      "width": 0.12,
+      "height": 0.12,
+      "segments": 10,
+      "uvScale": 1.0,
+      "material": "Pearl"
+     }
+    }
+   ]
+  },
+  {
+   "id": 46,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Landing 1"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -6.23538,
+       12.35,
+       3.6
+      ],
+      "rotation": [
+       0.0,
+       -0.96593,
+       0.0,
+       0.25882
+      ],
+      "scale": [
+       4.6,
+       0.5,
+       4.6
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 47,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Checkpoint 1"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -6.23538,
+       13.6,
+       3.6
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       4.199999999999999,
+       2.0,
+       4.199999999999999
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": true
+     }
+    },
+    {
+     "type": "spire::Checkpoint",
+     "version": 1,
+     "fields": {
+      "index": 1,
+      "spawn": [
+       -6.23538,
+       13.6,
+       3.6
+      ],
+      "label": "Checkpoint: the shaft"
+     }
+    }
+   ]
+  },
+  {
+   "id": 48,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Checkpoint Lamp 1"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -6.23538,
+       12.66,
+       3.6
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1.2,
+       0.12,
+       1.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Cylinder.3",
+      "material": "Green",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       0.3,
+       1.0,
+       0.45
+      ],
+      "intensity": 10.0,
+      "range": 9.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "id": 49,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Target 1"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -9.91376,
+       4.0,
+       -3.60831
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.45,
+       0.1
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 0,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": null,
+      "alive": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 50,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Target 2"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       9.13657,
+       8.0,
+       -5.275
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.45,
+       0.1
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 0,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": null,
+      "alive": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 51,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Target 3"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       5.275,
+       11.0,
+       9.13657
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.45,
+       0.1
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 0,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": null,
+      "alive": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 52,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ledge 1"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -8.59476,
+       13.4,
+       -0.30014
+      ],
+      "rotation": [
+       0.0,
+       -0.99985,
+       0.0,
+       -0.01745
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 53,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ledge 2"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -7.12972,
+       14.4,
+       -4.80906
+      ],
+      "rotation": [
+       0.0,
+       -0.9563,
+       0.0,
+       -0.29237
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 54,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ledge 3"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -3.49794,
+       15.4,
+       -7.85649
+      ],
+      "rotation": [
+       0.0,
+       -0.83867,
+       0.0,
+       -0.54464
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 55,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Moving Ledge 4"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.19689,
+       16.4,
+       -8.51631
+      ],
+      "rotation": [
+       0.0,
+       -0.65606,
+       0.0,
+       -0.75471
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Wood",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 1,
+      "mass": 1.0,
+      "friction": 0.5,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    },
+    {
+     "type": "vt::Animator",
+     "version": 1,
+     "fields": {
+      "clip": "assets/animations/PlatformA.vtanim",
+      "wrap": 2,
+      "time": 0.0,
+      "speed": 1.0,
+      "playing": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 56,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ledge 5"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       5.52797,
+       17.4,
+       -6.58798
+      ],
+      "rotation": [
+       0.0,
+       -0.42262,
+       0.0,
+       -0.90631
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 57,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ledge 6"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       8.17909,
+       18.4,
+       -2.65755
+      ],
+      "rotation": [
+       0.0,
+       -0.15643,
+       0.0,
+       -0.98769
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 58,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ledge 7"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       8.34454,
+       19.4,
+       2.08053
+      ],
+      "rotation": [
+       0.0,
+       0.12187,
+       0.0,
+       -0.99255
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 59,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Moving Ledge 8"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       5.97406,
+       20.4,
+       6.18632
+      ],
+      "rotation": [
+       0.0,
+       0.39073,
+       0.0,
+       -0.9205
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Wood",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 1,
+      "mass": 1.0,
+      "friction": 0.5,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    },
+    {
+     "type": "vt::Animator",
+     "version": 1,
+     "fields": {
+      "clip": "assets/animations/PlatformB.vtanim",
+      "wrap": 2,
+      "time": 0.0,
+      "speed": 1.0,
+      "playing": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 60,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ledge 9"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.78804,
+       21.4,
+       8.41207
+      ],
+      "rotation": [
+       0.0,
+       0.62932,
+       0.0,
+       -0.77715
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 61,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ledge 10"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -2.94137,
+       22.4,
+       8.08136
+      ],
+      "rotation": [
+       0.0,
+       0.81915,
+       0.0,
+       -0.57358
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 62,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ledge 11"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -6.77689,
+       23.4,
+       5.29469
+      ],
+      "rotation": [
+       0.0,
+       0.94552,
+       0.0,
+       -0.32557
+      ],
+      "scale": [
+       2.2,
+       0.4,
+       2.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 63,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Landing 2"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -7.35946,
+       24.35,
+       0.77351
+      ],
+      "rotation": [
+       0.0,
+       0.99863,
+       0.0,
+       -0.05234
+      ],
+      "scale": [
+       4.6,
+       0.5,
+       4.6
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 64,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Checkpoint 2"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -7.35946,
+       25.6,
+       0.77351
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       4.199999999999999,
+       2.0,
+       4.199999999999999
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": true
+     }
+    },
+    {
+     "type": "spire::Checkpoint",
+     "version": 1,
+     "fields": {
+      "index": 2,
+      "spawn": [
+       -7.35946,
+       25.6,
+       0.77351
+      ],
+      "label": "Checkpoint: the crates"
+     }
+    }
+   ]
+  },
+  {
+   "id": 65,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Checkpoint Lamp 2"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -7.35946,
+       24.66,
+       0.77351
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1.2,
+       0.12,
+       1.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Cylinder.3",
+      "material": "Green",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       0.3,
+       1.0,
+       0.45
+      ],
+      "intensity": 10.0,
+      "range": 9.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "id": 66,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Rail Target 1"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       4.2,
+       19.0,
+       0.0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.45,
+       0.1
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 1,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": null,
+      "alive": true
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 1,
+      "mass": 1.0,
+      "friction": 0.5,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    },
+    {
+     "type": "vt::PathFollower",
+     "version": 1,
+     "fields": {
+      "curve": "assets/curves/Rail.vtcurve",
+      "speed": 2.2,
+      "distance": 0.0,
+      "loop": true,
+      "orient": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 67,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Rail Target 2"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -4.2,
+       19.0,
+       0.0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.45,
+       0.1
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 1,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": null,
+      "alive": true
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 1,
+      "mass": 1.0,
+      "friction": 0.5,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    },
+    {
+     "type": "vt::PathFollower",
+     "version": 1,
+     "fields": {
+      "curve": "assets/curves/Rail.vtcurve",
+      "speed": 2.2,
+      "distance": 13.0,
+      "loop": true,
+      "orient": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 68,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Target 4"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -3.60831,
+       16.0,
+       -9.91376
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.45,
+       0.1
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 0,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": null,
+      "alive": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 69,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Target 5"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       9.91376,
+       21.0,
+       3.60831
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.45,
+       0.1
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 0,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": null,
+      "alive": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 70,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crate Platform 1"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -6.30069,
+       25.15,
+       -4.24987
+      ],
+      "rotation": [
+       0.0,
+       -0.9563,
+       0.0,
+       -0.29237
+      ],
+      "scale": [
+       5.0,
+       0.5,
+       5.0
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 71,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crate"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -4.68181,
+       25.92,
+       -4.21552
+      ],
+      "rotation": [
+       0.0,
+       0.9563,
+       0.0,
+       -0.29237
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Wood",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 2,
+      "mass": 15.0,
+      "friction": 0.8,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 72,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crate"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -5.6479,
+       25.92,
+       -5.08539
+      ],
+      "rotation": [
+       0.0,
+       0.90259,
+       0.0,
+       -0.43051
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Wood",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 2,
+      "mass": 15.0,
+      "friction": 0.8,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 73,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crate"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -6.61399,
+       25.92,
+       -5.95526
+      ],
+      "rotation": [
+       0.0,
+       0.82904,
+       0.0,
+       -0.55919
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Wood",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 2,
+      "mass": 15.0,
+      "friction": 0.8,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 74,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crate Platform 2"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -2.09484,
+       27.75,
+       -7.30559
+      ],
+      "rotation": [
+       0.0,
+       -0.79864,
+       0.0,
+       -0.60182
+      ],
+      "scale": [
+       5.0,
+       0.5,
+       5.0
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 75,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crate"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -0.87679,
+       28.52,
+       -6.23869
+      ],
+      "rotation": [
+       0.0,
+       0.79864,
+       0.0,
+       -0.60182
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Wood",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 2,
+      "mass": 15.0,
+      "friction": 0.8,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 76,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crate"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.05772,
+       28.52,
+       -7.52604
+      ],
+      "rotation": [
+       0.0,
+       0.70091,
+       0.0,
+       -0.71325
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Wood",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 2,
+      "mass": 15.0,
+      "friction": 0.8,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 77,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crate Platform 3"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       3.0912,
+       30.35,
+       -6.94295
+      ],
+      "rotation": [
+       0.0,
+       -0.54464,
+       0.0,
+       -0.83867
+      ],
+      "scale": [
+       5.0,
+       0.5,
+       5.0
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 78,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crate"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       3.33849,
+       31.12,
+       -5.3427
+      ],
+      "rotation": [
+       0.0,
+       0.54464,
+       0.0,
+       -0.83867
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Wood",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 2,
+      "mass": 15.0,
+      "friction": 0.8,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 79,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Lift Stone"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       6.99584,
+       26.0,
+       -2.96956
+      ],
+      "rotation": [
+       0.0,
+       -0.19937,
+       0.0,
+       -0.97992
+      ],
+      "scale": [
+       2.6,
+       0.5,
+       2.6
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 1,
+      "mass": 1.0,
+      "friction": 0.5,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    },
+    {
+     "type": "vt::Animator",
+     "version": 1,
+     "fields": {
+      "clip": "assets/animations/LiftStone.vtanim",
+      "wrap": 0,
+      "time": 0.0,
+      "speed": 1.0,
+      "playing": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 80,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Key Target"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       7.84018,
+       34.0,
+       -7.05933
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sky",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       0.2,
+       0.6,
+       1.0
+      ],
+      "intensity": 8.0,
+      "range": 5.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 2,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": 79,
+      "alive": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 81,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Target 6"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -5.275,
+       30.0,
+       9.13657
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.45,
+       0.1
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 0,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": null,
+      "alive": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 82,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Landing 3"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       6.95373,
+       33.25,
+       2.53095
+      ],
+      "rotation": [
+       0.0,
+       0.17365,
+       0.0,
+       -0.98481
+      ],
+      "scale": [
+       4.6,
+       0.5,
+       4.6
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Ledge",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 83,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Checkpoint 3"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       6.95373,
+       34.5,
+       2.53095
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       4.199999999999999,
+       2.0,
+       4.199999999999999
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": true
+     }
+    },
+    {
+     "type": "spire::Checkpoint",
+     "version": 1,
+     "fields": {
+      "index": 3,
+      "spawn": [
+       6.95373,
+       34.5,
+       2.53095
+      ],
+      "label": "Checkpoint: the crown"
+     }
+    }
+   ]
+  },
+  {
+   "id": 84,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Checkpoint Lamp 3"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       6.95373,
+       33.56,
+       2.53095
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1.2,
+       0.12,
+       1.2
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Cylinder.3",
+      "material": "Green",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       0.3,
+       1.0,
+       0.45
+      ],
+      "intensity": 10.0,
+      "range": 9.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "id": 85,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beam 1"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       3.467,
+       34.425,
+       5.14003
+      ],
+      "rotation": [
+       0.0,
+       -0.9563,
+       0.0,
+       0.29237
+      ],
+      "scale": [
+       2.8,
+       0.35,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 86,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beam 2"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -0.21638,
+       35.525,
+       6.19622
+      ],
+      "rotation": [
+       0.0,
+       -0.99985,
+       0.0,
+       -0.01745
+      ],
+      "scale": [
+       2.8,
+       0.35,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 87,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beam 3"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -3.8171,
+       36.625,
+       4.88567
+      ],
+      "rotation": [
+       0.0,
+       -0.94552,
+       0.0,
+       -0.32557
+      ],
+      "scale": [
+       2.8,
+       0.35,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 88,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beam 4"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -5.95982,
+       37.725,
+       1.70895
+      ],
+      "rotation": [
+       0.0,
+       -0.79864,
+       0.0,
+       -0.60182
+      ],
+      "scale": [
+       2.8,
+       0.35,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 89,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beam 5"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -5.82609,
+       38.825,
+       -2.12052
+      ],
+      "rotation": [
+       0.0,
+       -0.57358,
+       0.0,
+       -0.81915
+      ],
+      "scale": [
+       2.8,
+       0.35,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 90,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beam 6"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -3.467,
+       39.925,
+       -5.14003
+      ],
+      "rotation": [
+       0.0,
+       -0.29237,
+       0.0,
+       -0.9563
+      ],
+      "scale": [
+       2.8,
+       0.35,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 91,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beam 7"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0.21638,
+       41.025,
+       -6.19622
+      ],
+      "rotation": [
+       0.0,
+       0.01745,
+       0.0,
+       -0.99985
+      ],
+      "scale": [
+       2.8,
+       0.35,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 92,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beam 8"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       3.8171,
+       42.125,
+       -4.88567
+      ],
+      "rotation": [
+       0.0,
+       0.32557,
+       0.0,
+       -0.94552
+      ],
+      "scale": [
+       2.8,
+       0.35,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 93,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beam 9"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       5.95982,
+       43.225,
+       -1.70895
+      ],
+      "rotation": [
+       0.0,
+       0.60182,
+       0.0,
+       -0.79864
+      ],
+      "scale": [
+       2.8,
+       0.35,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 94,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring 1"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.70895,
+       36.75,
+       5.95982
+      ],
+      "rotation": [
+       0.0,
+       -0.60182,
+       0.0,
+       0.79864
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Spin",
+     "version": 1,
+     "fields": {
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "radiansPerSecond": 1.2
+     }
+    }
+   ]
+  },
+  {
+   "id": 95,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 94
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.5,
+       0.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 96,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 94
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.06066,
+       1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.38268,
+       0.92388
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 97,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 94
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0.0,
+       1.5,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.70711,
+       0.70711
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 98,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 94
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.06066,
+       1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.92388,
+       0.38268
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 99,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 94
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.5,
+       0.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 100,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 94
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.06066,
+       -1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.92388,
+       -0.38268
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 101,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 94
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -0.0,
+       -1.5,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.70711,
+       -0.70711
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 102,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 94
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.06066,
+       -1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.38268,
+       -0.92388
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 103,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring 2"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -6.19622,
+       40.05,
+       -0.21638
+      ],
+      "rotation": [
+       0.0,
+       -0.99985,
+       0.0,
+       -0.01745
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Spin",
+     "version": 1,
+     "fields": {
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "radiansPerSecond": 1.6
+     }
+    }
+   ]
+  },
+  {
+   "id": 104,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 103
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.5,
+       0.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 105,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 103
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.06066,
+       1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.38268,
+       0.92388
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 106,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 103
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0.0,
+       1.5,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.70711,
+       0.70711
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 107,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 103
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.06066,
+       1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.92388,
+       0.38268
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 108,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 103
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.5,
+       0.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 109,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 103
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.06066,
+       -1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.92388,
+       -0.38268
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 110,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 103
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -0.0,
+       -1.5,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.70711,
+       -0.70711
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 111,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 103
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.06066,
+       -1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.38268,
+       -0.92388
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 112,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring 3"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       2.12052,
+       43.35,
+       -5.82609
+      ],
+      "rotation": [
+       0.0,
+       -0.57358,
+       0.0,
+       -0.81915
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Spin",
+     "version": 1,
+     "fields": {
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "radiansPerSecond": 2.0
+     }
+    }
+   ]
+  },
+  {
+   "id": 113,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 112
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.5,
+       0.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 114,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 112
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.06066,
+       1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.38268,
+       0.92388
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 115,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 112
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0.0,
+       1.5,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.70711,
+       0.70711
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 116,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 112
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.06066,
+       1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.92388,
+       0.38268
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 117,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 112
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.5,
+       0.0,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       1.0,
+       0.0
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 118,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 112
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.06066,
+       -1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.92388,
+       -0.38268
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 119,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 112
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -0.0,
+       -1.5,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.70711,
+       -0.70711
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 120,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Ring Part"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 112
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       1.06066,
+       -1.06066,
+       0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.38268,
+       -0.92388
+      ],
+      "scale": [
+       0.12,
+       1.2,
+       0.12
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "Sun",
+      "castShadows": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 121,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Target 7"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -1.56283,
+       40.0,
+       8.86327
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.45,
+       0.1
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 0,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": null,
+      "alive": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 122,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Target 8"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       -3.07818,
+       43.5,
+       -8.45723
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.9,
+       0.9,
+       0.9
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "Sphere",
+      "material": "Sun",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 1,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.45,
+       0.1
+      ],
+      "intensity": 6.0,
+      "range": 4.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Target",
+     "version": 1,
+     "fields": {
+      "kind": 0,
+      "radius": 5.0,
+      "impulse": 10.0,
+      "opens": null,
+      "alive": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 123,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crown"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       44.25,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       8.0,
+       0.5,
+       8.0
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 124,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beacon"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       45.7,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.8,
+       2.0,
+       0.8
+      ]
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Cylinder.3",
+      "material": "assets/shapes/Spire/Beacon",
+      "castShadows": false
+     }
+    },
+    {
+     "type": "vt::Spin",
+     "version": 1,
+     "fields": {
+      "axis": [
+       0,
+       1,
+       0
+      ],
+      "radiansPerSecond": 0.8
+     }
+    },
+    {
+     "type": "vt::Animator",
+     "version": 1,
+     "fields": {
+      "clip": "assets/animations/Beacon.vtanim",
+      "wrap": 1,
+      "time": 0.0,
+      "speed": 1.0,
+      "playing": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 125,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beacon Light"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       47.5,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.75,
+       0.35
+      ],
+      "intensity": 40.0,
+      "range": 22.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "id": 126,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Beacon Sparks"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       46.9,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::ParticleEmitter",
+     "version": 1,
+     "fields": {
+      "rate": 60,
+      "burst": 0,
+      "maxParticles": 600,
+      "lifetimeMin": 1.2,
+      "lifetimeMax": 2.6,
+      "speedMin": 0.6,
+      "speedMax": 2.2,
+      "spreadDegrees": 35,
+      "shapeRadius": 0.5,
+      "acceleration": [
+       0,
+       0.6,
+       0
+      ],
+      "drag": 0.3,
+      "startSize": 0.22,
+      "endSize": 0.02,
+      "startColor": [
+       4.0,
+       2.4,
+       0.8,
+       1.0
+      ],
+      "endColor": [
+       1.2,
+       0.3,
+       0.05,
+       0.0
+      ],
+      "blend": 0,
+      "emitting": true
+     }
+    }
+   ]
+  },
+  {
+   "id": 127,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Finish"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       46.0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       3.0,
+       3.0,
+       3.0
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": true
+     }
+    },
+    {
+     "type": "spire::Finish",
+     "version": 1,
+     "fields": {
+      "reached": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 128,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Explosion Template"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       -5,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Visibility",
+     "version": 1,
+     "fields": {
+      "hiddenInEditor": false,
+      "hiddenInGame": true
+     }
+    },
+    {
+     "type": "vt::ParticleEmitter",
+     "version": 1,
+     "fields": {
+      "rate": 0,
+      "burst": 0,
+      "maxParticles": 400,
+      "lifetimeMin": 0.35,
+      "lifetimeMax": 1.1,
+      "speedMin": 3.0,
+      "speedMax": 9.0,
+      "spreadDegrees": 180,
+      "shapeRadius": 0.3,
+      "acceleration": [
+       0,
+       -6,
+       0
+      ],
+      "drag": 1.5,
+      "startSize": 0.5,
+      "endSize": 0.05,
+      "startColor": [
+       6.0,
+       2.5,
+       0.6,
+       1.0
+      ],
+      "endColor": [
+       1.5,
+       0.2,
+       0.05,
+       0.0
+      ],
+      "blend": 0,
+      "emitting": true
+     }
+    },
+    {
+     "type": "vt::Light",
+     "version": 2,
+     "fields": {
+      "type": 1,
+      "color": [
+       1.0,
+       0.55,
+       0.2
+      ],
+      "intensity": 45.0,
+      "range": 10.0,
+      "innerConeDegrees": 20,
+      "outerConeDegrees": 30,
+      "castShadows": false,
+      "shadowBias": 1.5
+     }
+    },
+    {
+     "type": "spire::Template",
+     "version": 1,
+     "fields": {
+      "kind": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": 129,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Debris Template"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       30,
+       0.16,
+       30
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     }
+    },
+    {
+     "type": "vt::Visibility",
+     "version": 1,
+     "fields": {
+      "hiddenInEditor": false,
+      "hiddenInGame": true
+     }
+    },
+    {
+     "type": "vt::MeshRenderer",
+     "version": 2,
+     "fields": {
+      "mesh": "assets/shapes/Spire/Crate.4",
+      "material": "assets/shapes/Spire/Stone",
+      "castShadows": true
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 0,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.5,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 2,
+      "mass": 2.0,
+      "friction": 0.5,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": false,
+      "allowSleeping": true
+     }
+    },
+    {
+     "type": "spire::Template",
+     "version": 1,
+     "fields": {
+      "kind": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 130,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Game"
+     }
+    },
+    {
+     "type": "spire::Game",
+     "version": 1,
+     "fields": {
+      "phase": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": 131,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Player"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       1.0,
+       8.5
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Collider",
+     "version": 1,
+     "fields": {
+      "shape": 2,
+      "size": [
+       1,
+       1,
+       1
+      ],
+      "radius": 0.4,
+      "height": 1.0,
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "trigger": false
+     }
+    },
+    {
+     "type": "vt::RigidBody",
+     "version": 1,
+     "fields": {
+      "motion": 2,
+      "mass": 70.0,
+      "friction": 0.0,
+      "restitution": 0.0,
+      "linearDamping": 0.05,
+      "angularDamping": 0.05,
+      "gravityScale": 1.0,
+      "continuous": true,
+      "allowSleeping": false
+     }
+    },
+    {
+     "type": "spire::Player",
+     "version": 1,
+     "fields": {
+      "respawn": [
+       0,
+       1.2,
+       8.5
+      ],
+      "eye": 132,
+      "killHeight": -20.0
+     }
+    }
+   ]
+  },
+  {
+   "id": 132,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Eye"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 131
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0.7,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Camera",
+     "version": 1,
+     "fields": {
+      "fovDegrees": 75,
+      "nearPlane": 0.05,
+      "farPlane": 400,
+      "active": false
+     }
+    }
+   ]
+  },
+  {
+   "id": 133,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Menu Camera"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       26,
+       34
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::Camera",
+     "version": 1,
+     "fields": {
+      "fovDegrees": 55,
+      "nearPlane": 0.1,
+      "farPlane": 400,
+      "active": true
+     }
+    },
+    {
+     "type": "spire::OrbitCamera",
+     "version": 1,
+     "fields": {
+      "angle": 0.0,
+      "radius": 34.0,
+      "height": 26.0,
+      "speed": 0.12,
+      "lookAt": [
+       0,
+       22,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": 134,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Main Menu"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.5
+      ],
+      "pivot": [
+       0.5,
+       0.5
+      ],
+      "offset": [
+       0,
+       0
+      ],
+      "size": [
+       560,
+       470
+      ],
+      "layer": 10
+     }
+    },
+    {
+     "type": "vt::UiPanel",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.02,
+       0.025,
+       0.04,
+       0.88
+      ],
+      "cornerRadius": 14
+     }
+    },
+    {
+     "type": "spire::MenuPage",
+     "version": 1,
+     "fields": {
+      "page": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": 135,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "SPIRE"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 134
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       34
+      ],
+      "size": [
+       440,
+       104.0
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "SPIRE",
+      "color": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "size": 80,
+      "align": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 136,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Climb the tower. Shoot the targets."
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 134
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       140
+      ],
+      "size": [
+       500,
+       33.800000000000004
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Climb the tower. Shoot the targets.",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 26,
+      "align": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 137,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Play Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 134
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       210
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Play",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": 138,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Settings Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 134
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       280
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Settings",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 139,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Text"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 134
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       380
+      ],
+      "size": [
+       520,
+       23.400000000000002
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "WASD move - Space jump - Shift run - Mouse aim and shoot - P pause",
+      "color": [
+       0.62,
+       0.66,
+       0.74,
+       1.0
+      ],
+      "size": 18,
+      "align": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 140,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Pause Menu"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.5
+      ],
+      "pivot": [
+       0.5,
+       0.5
+      ],
+      "offset": [
+       0,
+       0
+      ],
+      "size": [
+       440,
+       470
+      ],
+      "layer": 10
+     }
+    },
+    {
+     "type": "vt::UiPanel",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.02,
+       0.025,
+       0.04,
+       0.88
+      ],
+      "cornerRadius": 14
+     }
+    },
+    {
+     "type": "spire::MenuPage",
+     "version": 1,
+     "fields": {
+      "page": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 141,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Paused"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 140
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       28
+      ],
+      "size": [
+       440,
+       62.400000000000006
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Paused",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 48,
+      "align": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 142,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Resume Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 140
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       110
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Resume",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": 143,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Back to checkpoint Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 140
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       175
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Back to checkpoint",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 7
+     }
+    }
+   ]
+  },
+  {
+   "id": 144,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Restart Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 140
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       240
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Restart",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": 145,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Settings Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 140
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       305
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Settings",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 146,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Main menu Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 140
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       370
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Main menu",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 4
+     }
+    }
+   ]
+  },
+  {
+   "id": 147,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Settings Menu"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.5
+      ],
+      "pivot": [
+       0.5,
+       0.5
+      ],
+      "offset": [
+       0,
+       0
+      ],
+      "size": [
+       480,
+       460
+      ],
+      "layer": 11
+     }
+    },
+    {
+     "type": "vt::UiPanel",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.02,
+       0.025,
+       0.04,
+       0.88
+      ],
+      "cornerRadius": 14
+     }
+    },
+    {
+     "type": "spire::MenuPage",
+     "version": 1,
+     "fields": {
+      "page": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": 148,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Settings"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 147
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       28
+      ],
+      "size": [
+       440,
+       62.400000000000006
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Settings",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 48,
+      "align": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 149,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Mouse sensitivity"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 147
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       105
+      ],
+      "size": [
+       440,
+       31.200000000000003
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Mouse sensitivity",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 24,
+      "align": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 150,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Slider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 147
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       145
+      ],
+      "size": [
+       360,
+       30
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiSlider",
+     "version": 1,
+     "fields": {
+      "value": 0.12,
+      "min": 0.02,
+      "max": 0.5,
+      "trackColor": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "fillColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "handleColor": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "interactable": true
+     }
+    },
+    {
+     "type": "spire::SettingSlider",
+     "version": 1,
+     "fields": {
+      "setting": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": 151,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Field of view"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 147
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       195
+      ],
+      "size": [
+       440,
+       31.200000000000003
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Field of view",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 24,
+      "align": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 152,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Slider"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 147
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       235
+      ],
+      "size": [
+       360,
+       30
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiSlider",
+     "version": 1,
+     "fields": {
+      "value": 75.0,
+      "min": 60.0,
+      "max": 110.0,
+      "trackColor": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "fillColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "handleColor": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "interactable": true
+     }
+    },
+    {
+     "type": "spire::SettingSlider",
+     "version": 1,
+     "fields": {
+      "setting": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 153,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Invert Y: Off Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 147
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       290
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Invert Y: Off",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 6
+     }
+    }
+   ]
+  },
+  {
+   "id": 154,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Back Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 147
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       370
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Back",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 5
+     }
+    }
+   ]
+  },
+  {
+   "id": 155,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Crosshair"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.5
+      ],
+      "pivot": [
+       0.5,
+       0.5
+      ],
+      "offset": [
+       0,
+       0
+      ],
+      "size": [
+       40,
+       40
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "+",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 36,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuPage",
+     "version": 1,
+     "fields": {
+      "page": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": 156,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Timer"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.0,
+       0.0
+      ],
+      "pivot": [
+       0.0,
+       0.0
+      ],
+      "offset": [
+       28,
+       20
+      ],
+      "size": [
+       260,
+       44
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "00:00.0",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 34,
+      "align": 0
+     }
+    },
+    {
+     "type": "spire::HudText",
+     "version": 1,
+     "fields": {
+      "field": 0
+     }
+    },
+    {
+     "type": "spire::MenuPage",
+     "version": 1,
+     "fields": {
+      "page": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": 157,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Targets"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       1.0,
+       0.0
+      ],
+      "pivot": [
+       1.0,
+       0.0
+      ],
+      "offset": [
+       -28,
+       20
+      ],
+      "size": [
+       320,
+       44
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Targets 0 / 0",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 30,
+      "align": 2
+     }
+    },
+    {
+     "type": "spire::HudText",
+     "version": 1,
+     "fields": {
+      "field": 1
+     }
+    },
+    {
+     "type": "spire::MenuPage",
+     "version": 1,
+     "fields": {
+      "page": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": 158,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Message"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       140
+      ],
+      "size": [
+       900,
+       50
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "",
+      "color": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "size": 34,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::HudText",
+     "version": 1,
+     "fields": {
+      "field": 2
+     }
+    },
+    {
+     "type": "spire::MenuPage",
+     "version": 1,
+     "fields": {
+      "page": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": 159,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Finish Menu"
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.5
+      ],
+      "pivot": [
+       0.5,
+       0.5
+      ],
+      "offset": [
+       0,
+       0
+      ],
+      "size": [
+       620,
+       330
+      ],
+      "layer": 10
+     }
+    },
+    {
+     "type": "vt::UiPanel",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.02,
+       0.025,
+       0.04,
+       0.88
+      ],
+      "cornerRadius": 14
+     }
+    },
+    {
+     "type": "spire::MenuPage",
+     "version": 1,
+     "fields": {
+      "page": 4
+     }
+    }
+   ]
+  },
+  {
+   "id": 160,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "You reached the top!"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 159
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       30
+      ],
+      "size": [
+       560,
+       59.800000000000004
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "You reached the top!",
+      "color": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "size": 46,
+      "align": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 161,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Result"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 159
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       105
+      ],
+      "size": [
+       580,
+       40
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::HudText",
+     "version": 1,
+     "fields": {
+      "field": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": 162,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Restart Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 159
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       175
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Restart",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": 163,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
+      "value": "Main menu Button"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 159
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       0.5,
+       0.0
+      ],
+      "pivot": [
+       0.5,
+       0.0
+      ],
+      "offset": [
+       0,
+       245
+      ],
+      "size": [
+       300,
+       56
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiButton",
+     "version": 1,
+     "fields": {
+      "color": [
+       0.1,
+       0.13,
+       0.2,
+       1.0
+      ],
+      "hoverColor": [
+       0.16,
+       0.2,
+       0.3,
+       1.0
+      ],
+      "pressedColor": [
+       0.91,
+       0.36,
+       0.02,
+       1.0
+      ],
+      "cornerRadius": 8,
+      "interactable": true
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "Main menu",
+      "color": [
+       0.95,
+       0.96,
+       0.98,
+       1.0
+      ],
+      "size": 28,
+      "align": 1
+     }
+    },
+    {
+     "type": "spire::MenuButton",
+     "version": 1,
+     "fields": {
+      "action": 4
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+  "format": "verteron.animation",
+  "version": 1,
+  "duration": 3.0,
+  "tracks": [
+    {
+      "target": "",
+      "component": "vt::LocalTransform",
+      "field": "position",
+      "interpolation": "smooth",
+      "keys": [
+        [
+          0.0,
+          5.97406,
+          19.0,
+          6.18632
+        ],
+        [
+          3.0,
+          5.97406,
+          20.6,
+          6.18632
+        ]
+      ]
+    }
+  ]
+}

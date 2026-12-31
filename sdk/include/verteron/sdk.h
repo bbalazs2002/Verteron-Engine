@@ -1002,7 +1002,8 @@ public:
         Host().entityDestroy(Host().context, &v);
     }
     // A copy of the entity with its components and descendants (a prefab placed in the scene, hidden, can be
-    // copied this way). The copy's components and children appear when the system returns.
+    // copied this way). The copy's components and children appear when the system returns; an Add on the copy
+    // in the same system (after Clone) replaces the copied value, e.g. a new LocalTransform.
     Entity Clone(Entity e) {
         const VtEntity v{e.index, e.generation};
         VtEntity out{};
