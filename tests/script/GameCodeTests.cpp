@@ -28,6 +28,8 @@ extern const unsigned char k_game_parallel_misuse_wasm[];
 extern const std::size_t k_game_parallel_misuse_wasm_size;
 extern const unsigned char k_game_template_wasm[];
 extern const std::size_t k_game_template_wasm_size;
+extern const unsigned char k_game_flow_wasm[];
+extern const std::size_t k_game_flow_wasm_size;
 #endif
 
 namespace vt {
@@ -117,6 +119,60 @@ TEST_F(GameCodeTest, RunsSystemsAndHotReloadKeepsState) {
     EXPECT_FALSE(registry.FindByName("Mover").has_value());
     EXPECT_TRUE(world.IsAlive(e)); // the entity stays, without the module's component
     EXPECT_EQ(loader.LoadedCount(), 0u);
+}
+
+TEST_F(GameCodeTest, GameFlowCallsCloneScaleTimeAndAskForAReset) {
+    RegisterSceneComponents(registry);
+    AssetCatalog catalog;
+    catalog.SetMeshName(6, "Cube");
+    game.Host().SetCatalog(&catalog);
+    std::string error;
+    ASSERT_TRUE(game.Load(Bytes(k_game_flow_wasm, k_game_flow_wasm_size), "game", error)) << error;
+    const auto templateId = registry.FindByName("Template");
+    const auto probeId = registry.FindByName("FlowProbe");
+    ASSERT_TRUE(templateId && probeId);
+    const Entity holder = world.Create();
+    world.Add(holder, LocalTransform{});
+    const Entity prefab = world.Create();
+    world.Add(prefab, LocalTransform{glm::vec3(4, 0, 0)});
+    world.Add(prefab, Parent{holder});
+    world.AddRaw(prefab, *templateId);
+    const Entity part = world.Create();
+    world.Add(part, LocalTransform{});
+    world.Add(part, Parent{prefab});
+    const usize before = world.EntityCount();
+
+    game.BeginPlay();
+    ASSERT_TRUE(game.Update(0.1f, error)) << error; // Start makes the probe; Flow copies the prefab
+    EXPECT_EQ(world.EntityCount(), before + 1 + 2);   // the probe, the copy and its child
+    EXPECT_FLOAT_EQ(game.Host().TimeScale(), 0.5f);
+    usize hidden = 0;
+    world.Select<const Visibility, const Parent>().Each([&](const Visibility& v, const Parent& p) {
+        hidden += v.hiddenInGame && p.entity == holder ? 1 : 0; // the copy, next to the prefab
+    });
+    EXPECT_EQ(hidden, 1u);
+
+    ASSERT_TRUE(game.Update(0.1f, error)) << error;
+    Entity probe;
+    world.ForEachEntity([&](Entity e) {
+        if (world.HasRaw(e, *probeId)) {
+            probe = e;
+        }
+    });
+    ASSERT_TRUE(probe);
+    float values[2];
+    i32 mesh = 0;
+    std::memcpy(values, world.GetRaw(probe, *probeId, false), sizeof(values));
+    std::memcpy(&mesh, static_cast<const u8*>(world.GetRaw(probe, *probeId, false)) + 8, sizeof(mesh));
+    EXPECT_FLOAT_EQ(values[0], 0.05f); // scaled
+    EXPECT_FLOAT_EQ(values[1], 0.1f);  // unscaled
+    EXPECT_EQ(mesh, 6);
+    EXPECT_FALSE(game.Host().TakeSceneResetRequest());
+    ASSERT_TRUE(game.Update(0.1f, error)) << error; // third frame: ResetScene
+    EXPECT_TRUE(game.Host().TakeSceneResetRequest());
+    game.BeginPlay(false); // what the application does after restoring the scene
+    EXPECT_FLOAT_EQ(game.Host().TimeScale(), 1.0f);
+    game.Host().SetCatalog(nullptr);
 }
 
 TEST_F(GameCodeTest, InputActionsComeFromTheProjectInputMap) {

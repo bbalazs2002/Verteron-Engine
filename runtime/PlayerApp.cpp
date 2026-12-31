@@ -224,6 +224,7 @@ bool PlayerApp::StartContent() {
     m_game->Host().SetInputMap(&m_inputMap);
     m_game->Host().SetGeometry(&m_geometry);
     m_game->Host().SetAnimations(&m_animations);
+    m_game->Host().SetCatalog(&m_catalog);
     std::string error;
     if (!m_game->BeginLoad(*module, "game", error)) {
         Fail("The game code could not be loaded: " + error);
@@ -277,6 +278,8 @@ bool PlayerApp::StartGame() {
         VT_LOG_WARN("player: {}: component {} is not registered by the game code (skipped)", m_manifest->scene,
                     pending.type);
     }
+    m_startSnapshot.Clear();
+    m_startSnapshot.CaptureAll(*m_world); // for the game code's ResetScene
     if (m_game) {
         m_game->BeginPlay();
     }
@@ -354,6 +357,9 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
     if (m_game) {
         m_game->Host().SetPhysics(m_physics.get());
     }
+    // The world runs at the game code's time scale (it may change it this frame; that applies from the next).
+    const f32 gameDelta = delta;
+    delta *= m_game ? m_game->Host().TimeScale() : 1.0f;
     if (m_frameIndex > 0 || m_manifest) {
         // UI input before the game code, which reads the buttons' `clicked` and the sliders' `changed`.
         const glm::vec2 screen(static_cast<f32>(m_gpu.Width()), static_cast<f32>(m_gpu.Height()));
@@ -369,7 +375,7 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
     if (m_game && m_game->Loaded() && !m_game->Failed()) {
         std::string error;
         m_game->Host().SetPointerLocked(platform::IsPointerLocked());
-        if (!m_game->Update(delta, error)) {
+        if (!m_game->Update(gameDelta, error)) {
             VT_LOG_ERROR("game: {}", error); // the game's systems stop; the scene keeps rendering
         }
         if (const std::optional<bool> lock = m_game->Host().TakePointerLockRequest()) {
@@ -385,8 +391,25 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
     if (m_physics) {
         m_physics->Update(*m_world, delta); // after the game code: it sees this frame's moves and forces
     }
+    if (m_game && m_game->Host().TakeSceneResetRequest()) {
+        ResetScene();
+    }
     RenderFrame(frame, delta);
     return true;
+}
+
+void PlayerApp::ResetScene() {
+    // The game code's ResetScene: the scene as the game started, new bodies (made next frame, before the
+    // Start systems), no particles.
+    if (!m_startSnapshot.RestoreExact(*m_world)) {
+        VT_LOG_WARN("player: some entities could not be restored by the scene reset");
+    }
+    m_game->Host().SetPhysics(nullptr);
+    m_physics.reset();
+    m_particleSync.Clear();
+    m_renderer->ResetParticles();
+    m_game->BeginPlay(false);
+    VT_LOG_INFO("player: scene reset by the game code");
 }
 
 void PlayerApp::RenderFrame(const FrameInfo& frame, f32 delta) {

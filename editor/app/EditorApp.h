@@ -82,6 +82,10 @@ private:
     void ScanInputUsage(); // where src/ uses the input actions (the Input panel)
     // Particle emitters of this frame for the renderer; true if the viewport must render (they moved).
     bool UpdateParticles(VisibilityView view, f32 delta);
+    // The simulation for Play (made before the game code's Start systems so they can query it).
+    void CreatePhysics();
+    // The game code's ResetScene: restores the scene captured on Play and restarts the game.
+    void ResetPlay();
     bool WriteInputMapFile();
     // The Camera Preview panel's image, in its own submit after the frame's main one.
     void RenderCameraPreview(const ViewportFrame& frame);

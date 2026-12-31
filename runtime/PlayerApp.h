@@ -21,6 +21,7 @@
 #include "demo/DemoScene.h"
 #include "physics/PhysicsScene.h"
 #include "ecs/ComponentRegistry.h"
+#include "ecs/EntitySnapshot.h"
 #include "ecs/World.h"
 #include "gpu/GpuContext.h"
 #include "gpu/GpuResources.h"
@@ -69,6 +70,7 @@ private:
     bool StartGame();
     void Fail(const std::string& message);
     void RenderFrame(const FrameInfo& frame, f32 delta);
+    void ResetScene();
 
     GpuContext m_gpu;
     ComponentRegistry m_registry;
@@ -91,6 +93,7 @@ private:
     std::unique_ptr<SweepSync> m_sweeps;
     std::unique_ptr<PhysicsScene> m_physics;
     ScenePhysics m_scenePhysics; // the scene file's gravity and global forces
+    EntitySnapshot m_startSnapshot; // the scene when the game started (ResetScene)
     InputMap m_inputMap; // settings/input.vtinput of the package (empty: no input action fires)
     std::vector<CurveDraw> m_curveDraws;
     ParticleSync m_particleSync;

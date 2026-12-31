@@ -199,38 +199,14 @@ std::vector<Entity> DuplicateSubtrees(World& world, const std::vector<Entity>& r
     hierarchy.Build(world);
     std::vector<Entity> copiedRoots;
     std::vector<Entity> others;
-    const ComponentId parentId = world.Registry().Register<Parent>();
     for (const Entity root : roots) {
         if (!world.IsAlive(root)) {
             continue;
         }
-        std::unordered_map<Entity, Entity> remap;
-        const std::vector<Entity> subtree = hierarchy.Subtree(root);
-        for (const Entity source : subtree) {
-            const Entity copy = world.Create();
-            remap.emplace(source, copy);
-            const ComponentMask mask = world.ComponentsOf(source); // copy: AddRaw may move archetypes
-            for (u32 id = 0; id < kMaxComponents; ++id) {
-                if (!mask.test(id)) {
-                    continue;
-                }
-                const ComponentInfo& info = world.Registry().Info(static_cast<ComponentId>(id));
-                std::vector<u8> bytes(info.size);
-                std::memcpy(bytes.data(), world.GetRaw(source, static_cast<ComponentId>(id), false), info.size);
-                std::memcpy(world.AddRaw(copy, static_cast<ComponentId>(id)), bytes.data(), info.size);
-            }
-            (source == root ? copiedRoots : others).push_back(copy);
-        }
-        // Parents inside the copied subtree point to the copies.
-        for (const auto& [source, copy] : remap) {
-            if (world.HasRaw(copy, parentId)) {
-                Parent* parent = world.Get<Parent>(copy);
-                if (const auto it = remap.find(parent->entity); it != remap.end()) {
-                    parent->entity = it->second;
-                }
-            }
-        }
-        if (Name* name = world.Get<Name>(remap.at(root)); name != nullptr && !name->value.Empty()) {
+        const std::vector<Entity> copies = CopySubtree(world, hierarchy, root, world.Create());
+        copiedRoots.push_back(copies.front());
+        others.insert(others.end(), copies.begin() + 1, copies.end());
+        if (Name* name = world.Get<Name>(copies.front()); name != nullptr && !name->value.Empty()) {
             name->value.Assign(std::string(name->value.View()) + " (copy)");
         }
     }

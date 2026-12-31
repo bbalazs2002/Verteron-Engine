@@ -390,6 +390,26 @@ TEST_F(EditorFixture, GameViewOnlyWhilePlayingWithACamera) {
     context.Stop();
 }
 
+TEST_F(EditorFixture, RestartPlayRestoresTheSceneAndKeepsPlaying) {
+    const Entity orbit = Find("Orbit 1");
+    const glm::quat start = world.GetConst<LocalTransform>(orbit)->rotation;
+    const usize count = world.EntityCount();
+    context.Play();
+    for (int i = 0; i < 30; ++i) {
+        context.Tick(1.0f / 60.0f);
+    }
+    context.CreateEmpty("Spawned", kNullEntity);
+    context.RestartPlay(); // the game code's ResetScene
+    EXPECT_EQ(context.Mode(), EditorMode::Play);
+    EXPECT_GT(std::abs(glm::dot(world.GetConst<LocalTransform>(orbit)->rotation, start)), 0.999999f);
+    EXPECT_EQ(world.EntityCount(), count);
+    context.Tick(0.5f); // still running, and the snapshot is still there for Stop
+    context.CreateEmpty("Spawned again", kNullEntity);
+    context.Stop();
+    EXPECT_EQ(world.EntityCount(), count);
+    EXPECT_GT(std::abs(glm::dot(world.GetConst<LocalTransform>(orbit)->rotation, start)), 0.999999f);
+}
+
 TEST_F(EditorFixture, PlayAndStopRestoreTheScene) {
     const Entity orbit = Find("Orbit 1");
     const glm::quat start = world.GetConst<LocalTransform>(orbit)->rotation;

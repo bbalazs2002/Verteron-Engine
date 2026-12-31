@@ -48,9 +48,10 @@ public:
     ScriptHost& Host() { return m_host; }
     const ScriptHost& Host() const { return m_host; }
 
-    // Game time: BeginPlay resets it; the first Update after it runs the Start systems first.
-    void BeginPlay();
-    // Runs Start (once), Update and LateUpdate. On a trap the module's systems stop until the next BeginPlay
+    // Game time: BeginPlay resets it (and the time scale); the first Update after it runs the Start systems
+    // first. A scene reset keeps the keys held (clearInput = false).
+    void BeginPlay(bool clearInput = true);
+    // Runs Start (once), Update and LateUpdate; the systems see deltaSeconds scaled by the module's time scale. On a trap the module's systems stop until the next BeginPlay
     // or Load, and the reason is returned.
     bool Update(f32 deltaSeconds, std::string& error);
     // A system trapped since the last BeginPlay/Load.

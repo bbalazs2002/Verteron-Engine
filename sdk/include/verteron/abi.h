@@ -14,11 +14,11 @@
 // Version history: 1 = log only (M1 prototype); 2 = components, systems, queries, entities, input (M5);
 // 3 = parallel queries (the module runs on the engine's worker threads too); 4 = curve queries;
 // 5 = physics (raycasts, forces, velocities, contacts, gravity); 6 = animation clips; 7 = input actions, keyboard and
-// mouse queries, pointer lock.
+// mouse queries, pointer lock; 8 = entity copies, mesh and material lookup, scene reset, time scale.
 
 #include <stdint.h>
 
-#define VT_MODULE_ABI_VERSION 7u
+#define VT_MODULE_ABI_VERSION 8u
 
 #ifdef __cplusplus
 #define VT_MODULE_EXPORT extern "C" __attribute__((used, visibility("default")))
@@ -84,6 +84,8 @@ typedef struct VtFrame {
     double time;      // seconds since the game started
     float deltaTime;  // seconds since the previous frame (clamped)
     uint32_t frame;   // frame number since the game started
+    // ABI 8: deltaTime is scaled by the time scale (timeScale); this one is not (menus while paused).
+    float unscaledDeltaTime;
 } VtFrame;
 
 typedef void (*VtSystemFn)(void* user, const VtFrame* frame);
@@ -228,6 +230,22 @@ typedef struct VtModuleHost {
     void (*inputMouse)(void* context, float* out);
     // Hides the pointer and keeps reporting its movement (first-person cameras); Escape always releases it.
     void (*inputSetPointerLock)(void* context, int32_t locked);
+    // ---- ABI 8 ----
+    // Copies the entity with all its components and all its descendants (Parent references inside the copy point
+    // to the copies; the copy keeps the original's parent). out receives the copy's root at once; inside a system
+    // its components and descendants appear when the system returns. Returns 0 if source is not alive.
+    int32_t (*entityClone)(void* context, const VtEntity* source, VtEntity* out);
+    // The id of the mesh or material with this name as the editor lists it ("Cube", "Sphere", a model part, a
+    // material asset), for vt::MeshRenderer; -1 if there is none. Allowed inside parallel calls.
+    int32_t (*meshFind)(void* context, const char* name);
+    int32_t (*materialFind)(void* context, const char* name);
+    // After this frame's systems, puts the scene back as it was when the game started (entities, components,
+    // physics bodies, gravity, time scale), then runs the Start systems again. The module and its globals stay.
+    void (*sceneReset)(void* context);
+    // The game's time scale: physics, animation, path followers, spin, particles and VtFrame.deltaTime run at
+    // this rate (0 pauses the world; game UI and input keep working). Sets it if value is not null (clamped to
+    // 0..100), then writes the current one to out if not null. It is 1 when the game starts or resets.
+    void (*timeScale)(void* context, const float* value, float* out);
 } VtModuleHost;
 
 #ifdef __cplusplus

@@ -531,6 +531,20 @@ void EditorContext::Play() {
                 m_playSnapshot.ByteSize() / 1024);
 }
 
+void EditorContext::RestartPlay() {
+    if (m_mode == EditorMode::Edit) {
+        return;
+    }
+    if (!m_playSnapshot.RestoreExact(m_world)) { // the snapshot stays for the next reset and for Stop
+        VT_LOG_WARN("editor: some entities could not be restored by the scene reset");
+    }
+    m_selection.Clear();
+    if (!(m_scenePhysics == m_playScenePhysics)) {
+        ResetScenePhysics(m_playScenePhysics);
+    }
+    m_hierarchyDirty = true;
+}
+
 void EditorContext::Pause() {
     if (m_mode == EditorMode::Play) {
         m_mode = EditorMode::Paused;

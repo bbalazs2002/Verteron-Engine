@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstring>
 
 #include "scene/SceneComponents.h"
@@ -267,6 +268,88 @@ TEST_F(ScriptHostTest, PhysicsCallsReachTheSimulation) {
     api.physicsGravity(api.context, moon, gravity);
     EXPECT_FLOAT_EQ(gravity[1], -1.62f);
     host.SetPhysics(nullptr);
+}
+
+TEST_F(ScriptHostTest, CloneCopiesTheEntityWithItsDescendants) {
+    RegisterSceneComponents(registry);
+    const Entity holder = world.Create();
+    world.Add(holder, LocalTransform{});
+    const Entity root = world.Create();
+    world.Add(root, LocalTransform{glm::vec3(1, 2, 3)});
+    world.Add(root, Parent{holder});
+    world.Add(root, MeshRenderer{4, 7, false});
+    const Entity child = world.Create();
+    world.Add(child, LocalTransform{glm::vec3(0, 1, 0)});
+    world.Add(child, Parent{root});
+    world.Add(child, Light{});
+
+    const VtEntity source{root.index, root.generation};
+    VtEntity out{};
+    ASSERT_EQ(api.entityClone(api.context, &source, &out), 1);
+    const Entity copy{out.index, out.generation};
+    ASSERT_TRUE(world.IsAlive(copy));
+    EXPECT_NE(copy, root);
+    EXPECT_EQ(world.GetConst<Parent>(copy)->entity, holder); // next to the original
+    EXPECT_EQ(world.GetConst<MeshRenderer>(copy)->material, 7u);
+    EXPECT_FLOAT_EQ(world.GetConst<LocalTransform>(copy)->position.z, 3.0f);
+    EXPECT_EQ(world.EntityCount(), 5u);
+    Entity copiedChild;
+    world.Select<const Parent, const Light>().EachWithEntity([&](Entity e, const Parent& parent, const Light&) {
+        if (e != child) {
+            copiedChild = e;
+            EXPECT_EQ(parent.entity, copy); // the copy's child hangs under the copy
+        }
+    });
+    EXPECT_TRUE(world.IsAlive(copiedChild));
+
+    const VtEntity dead{999, 1};
+    EXPECT_EQ(api.entityClone(api.context, &dead, &out), 0);
+    EXPECT_EQ(world.EntityCount(), 5u);
+}
+
+TEST_F(ScriptHostTest, MeshAndMaterialLookupsUseTheCatalog) {
+    EXPECT_EQ(api.meshFind(api.context, "Cube"), -1); // no catalog yet
+    AssetCatalog catalog;
+    catalog.SetMeshName(0, "Cube");
+    catalog.SetMeshName(3, "Sphere");
+    catalog.SetMaterialName(5, "assets/materials/Brick.vtmat");
+    host.SetCatalog(&catalog);
+    EXPECT_EQ(api.meshFind(api.context, "Cube"), 0);
+    EXPECT_EQ(api.meshFind(api.context, "Sphere"), 3);
+    EXPECT_EQ(api.meshFind(api.context, "Missing"), -1);
+    EXPECT_EQ(api.meshFind(api.context, nullptr), -1);
+    EXPECT_EQ(api.materialFind(api.context, "assets/materials/Brick.vtmat"), 5);
+    EXPECT_EQ(api.materialFind(api.context, "Cube"), -1);
+    host.SetCatalog(nullptr);
+}
+
+TEST_F(ScriptHostTest, TimeScaleAndSceneResetRequests) {
+    float scale = 0.0f;
+    api.timeScale(api.context, nullptr, &scale);
+    EXPECT_FLOAT_EQ(scale, 1.0f);
+    const float quarter = 0.25f;
+    api.timeScale(api.context, &quarter, &scale);
+    EXPECT_FLOAT_EQ(scale, 0.25f);
+    EXPECT_FLOAT_EQ(host.TimeScale(), 0.25f);
+    const float negative = -2.0f;
+    const float huge = 1.0e6f;
+    const float nan = std::nanf("");
+    api.timeScale(api.context, &negative, nullptr);
+    EXPECT_FLOAT_EQ(host.TimeScale(), 0.0f);
+    api.timeScale(api.context, &huge, nullptr);
+    EXPECT_FLOAT_EQ(host.TimeScale(), 100.0f);
+    api.timeScale(api.context, &nan, nullptr);
+    EXPECT_FLOAT_EQ(host.TimeScale(), 1.0f);
+
+    EXPECT_FALSE(host.TakeSceneResetRequest());
+    api.sceneReset(api.context);
+    EXPECT_TRUE(host.TakeSceneResetRequest());
+    EXPECT_FALSE(host.TakeSceneResetRequest()); // once
+    api.timeScale(api.context, &quarter, nullptr);
+    api.sceneReset(api.context);
+    host.ResetGameFlow(); // a fresh start
+    EXPECT_FLOAT_EQ(host.TimeScale(), 1.0f);
+    EXPECT_FALSE(host.TakeSceneResetRequest());
 }
 
 } // namespace

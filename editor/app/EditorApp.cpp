@@ -170,6 +170,7 @@ bool EditorApp::CreateEditor() {
     m_gameCode = std::make_unique<GameCodeController>(*m_context, m_catalog);
     m_gameCode->SetGeometry(&m_geometry);
     m_gameCode->SetAnimations(&m_animations);
+    m_gameCode->SetCatalog(&m_catalog);
     m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }});
     if (bridge) {
         OpenProject(*bridge);
@@ -305,6 +306,27 @@ void EditorApp::LoadProject() {
     m_nextAutosave = m_now + m_autosaveSeconds;
 }
 
+void EditorApp::CreatePhysics() {
+    m_physics = std::make_unique<PhysicsScene>();
+    m_physics->SetScenePhysics(m_context->GetScenePhysics());
+    m_physicsRevision = m_context->ScenePhysicsRevision();
+    m_physics->Sync(*m_world);
+    m_gameCode->SetPhysics(m_physics.get());
+}
+
+void EditorApp::ResetPlay() {
+    // The game code asked for a fresh start (ResetScene): the scene as Play captured it, new bodies, no
+    // particles, and the Start systems again.
+    m_context->RestartPlay();
+    m_gameCode->SetPhysics(nullptr);
+    m_physics.reset();
+    CreatePhysics();
+    m_gameCode->RestartPlay();
+    m_particleSync.Clear();
+    m_renderer->ResetParticles();
+    VT_LOG_INFO("editor: scene reset by the game code");
+}
+
 bool EditorApp::UpdateParticles(VisibilityView view, f32 delta) {
     // Play and Stop start from no particles; Edit mode previews the selected emitters only (the others are not
     // drawn, so an idle editor stays idle); Pause keeps them still.
@@ -315,7 +337,7 @@ bool EditorApp::UpdateParticles(VisibilityView view, f32 delta) {
         m_particleSync.Clear();
         m_renderer->ResetParticles();
     }
-    const f32 step = mode == EditorMode::Paused ? 0.0f : delta;
+    const f32 step = mode == EditorMode::Paused ? 0.0f : mode == EditorMode::Play ? delta * m_gameCode->TimeScale() : delta;
     if (mode == EditorMode::Edit) {
         const Selection& selection = m_context->GetSelection();
         m_particleSync.Update(*m_world, step, view, false, [&](Entity e) { return selection.Contains(e); },
@@ -706,11 +728,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     // The simulation exists while the game runs; it is made before the game code's Start systems, so they
     // can already query it.
     if (m_context->Mode() != EditorMode::Edit && !m_physics) {
-        m_physics = std::make_unique<PhysicsScene>();
-        m_physics->SetScenePhysics(m_context->GetScenePhysics());
-        m_physicsRevision = m_context->ScenePhysicsRevision();
-        m_physics->Sync(*m_world);
-        m_gameCode->SetPhysics(m_physics.get());
+        CreatePhysics();
     }
     if (m_context->Mode() == EditorMode::Play) {
         // The game UI from the pointer over the viewport, before the game code (it reads `clicked`, `changed`).
@@ -720,7 +738,11 @@ bool EditorApp::Frame(const FrameInfo& frame) {
         m_uiInput = {};
     }
     m_gameCode->Tick(frame.deltaSeconds);
-    m_context->Tick(frame.deltaSeconds);
+    if (m_gameCode->TakeSceneResetRequest() && m_context->Mode() != EditorMode::Edit) {
+        ResetPlay();
+    }
+    // The world systems (spin, path followers, animation, physics) run at the game code's time scale.
+    m_context->Tick(frame.deltaSeconds * m_gameCode->TimeScale());
     if (m_context->Mode() == EditorMode::Edit && m_physics) {
         m_gameCode->SetPhysics(nullptr);
         m_physics.reset(); // Stop: the next Play starts from the restored scene

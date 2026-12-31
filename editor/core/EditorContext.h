@@ -131,6 +131,8 @@ public:
     void Play();   // Edit -> Play (captures the scene); Paused -> Play
     void Pause();  // Play -> Paused
     void Stop();   // Play/Paused -> Edit (restores the captured scene)
+    // Play/Paused: the scene back as Play captured it, the mode unchanged (the game code's ResetScene).
+    void RestartPlay();
     void AddSystem(GameSystem system) { m_systems.push_back(std::move(system)); }
     // The scene's physics settings (gravity, global forces; the Physics panel). Edits are undoable; in Play mode
     // they apply to the running game and Stop brings back the settings from before Play.

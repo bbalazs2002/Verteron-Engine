@@ -221,21 +221,26 @@ void GameCode::Unload() {
     m_name.clear();
 }
 
-void GameCode::BeginPlay() {
+void GameCode::BeginPlay(bool clearInput) {
     m_frame = VtFrame{};
     m_started = false;
     m_failed = false;
-    m_host.ClearKeys();
+    m_host.ResetGameFlow();
+    if (clearInput) {
+        m_host.ClearKeys();
+    }
 }
 
 bool GameCode::Update(f32 deltaSeconds, std::string& error) {
     if (m_module.IsNull() || m_failed) {
         return true;
     }
-    m_frame.deltaTime = std::clamp(deltaSeconds, 0.0f, 0.1f);
+    m_frame.unscaledDeltaTime = std::clamp(deltaSeconds, 0.0f, 0.1f);
+    m_frame.deltaTime = m_frame.unscaledDeltaTime * m_host.TimeScale();
     if (!m_started) {
         m_started = true;
         m_frame.deltaTime = 0.0f;
+        m_frame.unscaledDeltaTime = 0.0f;
         if (!m_host.RunPhase(VT_PHASE_START, m_frame, error)) {
             m_failed = true;
             m_loader.ResetStacks(m_module); // the trap left the module's stack pointer where it was

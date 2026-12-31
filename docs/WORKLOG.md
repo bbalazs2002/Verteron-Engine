@@ -47,9 +47,9 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 | M5 — game code (SDK, compiler, hot reload) | done; manual browser check open |
 | M6 — export and deployment | released in v0.1.0; first deployment open |
 | M7 — curves and surfaces | released in v0.2.0 (SDK 0.3.0); fixes in v0.2.1; parametrization in v0.2.2; done |
-| M8 — game features | done: Jolt physics (v0.3.0, ABI 5, SDK 0.4.0), keyframe animation (v0.4.0, ABI 6, SDK 0.5.0), game UI basics, scene physics settings and keyboard/mouse input (v0.5.0, ABI 7, SDK 0.6.0), simple GPU particles (v0.6.0, SDK 0.7.0); next: 1.0.0 (a finished game can be made with it) |
+| M8 — game features | done: Jolt physics (v0.3.0, ABI 5, SDK 0.4.0), keyframe animation (v0.4.0, ABI 6, SDK 0.5.0), game UI basics, scene physics settings and keyboard/mouse input (v0.5.0, ABI 7, SDK 0.6.0), simple GPU particles (v0.6.0, SDK 0.7.0); game flow and assets for game code (SDK 0.8.0, ABI 8, unreleased); next: 1.0.0 (a finished game can be made with it) |
 | M9 | not started (Architecture 20) |
-| M10 — collection point (to be split later) | not started, discuss first: 2D mode (2D scenes and an orthographic editor view, instanced sprites, atlases, tilemaps, 2D physics; Architecture 7.7); game UI touch and gamepad input; CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
+| M10 — collection point (to be split later) | not started, discuss first: game code services (persistent storage, audio, rotation lock and character controller, overlap/shape queries); 2D mode (2D scenes and an orthographic editor view, instanced sprites, atlases, tilemaps, 2D physics; Architecture 7.7); game UI touch and gamepad input; CBT adaptive tessellation with a compute model of the two tessellation shader stages (Architecture 6.3), SolidMesh, CBT + SolidMesh adjacency, the curve and surface options of Architecture 22, control point row/box selection |
 
 ### Open items
 
@@ -93,7 +93,7 @@ Still to do; each line is a short test, pass when the expected result happens:
       the `/browser-check` page, moving/resizing/full screen of the code editor window.
 
 A sample game plan that also tests the developer path without engine changes: [games/Spire.md](games/Spire.md)
-(its gaps list is to be decided before 1.0.0).
+(its gaps 1–4 are closed by SDK 0.8.0, 5–8 are in M10).
 
 Anything that fails is fixed and released as 0.6.n; 1.0.0 follows when the list is clear.
 
@@ -102,7 +102,8 @@ Anything that fails is fixed and released as 0.6.n; 1.0.0 follows when the list 
 - [ ] Editor follow-ups: Profiler and WGSL Preview panels; project shaders (loading, hot reload); dropzone
       target areas drawn by ImGui (today an HTML overlay); upload pause and cancel.
 - [ ] Optional: link the editor shell's error page to `/browser-check` when served by the app service.
-- M10 (Architecture 20, 22; discuss first; a collection point to be split later): 2D mode (2D scenes,
+- M10 (Architecture 20, 22; discuss first; a collection point to be split later): game code services
+  (persistent storage, audio, rotation lock and character controller, overlap/shape queries); 2D mode (2D scenes,
   orthographic editor view, sprites, atlases, tilemaps, 2D physics); touch and gamepad
   input for the game UI; CBT tessellation (compute model of the two tessellation
   shader stages); SolidMesh and its closed-surface constraint; experimental curve
@@ -211,7 +212,16 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   cone, shape radius, acceleration, drag, start/end size and colour, additive/alpha); `ParticleSync` decides the
   spawns on the CPU; `ParticleRenderer` simulates (one compute dispatch per emitter, PCG random) and draws
   camera-facing quads into HDR after the forward pass; editor Create > Particle emitter, Edit mode previews the
-  selected emitters, Play runs all; the demo's sun has flares; SDK 0.7.0 `vt::ParticleEmitter`. Every editor window opens from the Window menu (sorted), and
+  selected emitters, Play runs all; the demo's sun has flares; SDK 0.7.0 `vt::ParticleEmitter`.
+- Game flow and assets for game code (Architecture 11.1; SDK 0.8.0, module ABI 8), found missing by the Spire
+  plan (games/Spire.md): `Clone` (entity with its subtree, deferred like Add; `CopySubtree` in
+  scene/Hierarchy, also used by the editor's Duplicate), `FindMesh` / `FindMaterial` (AssetCatalog names),
+  `ResetScene` (editor: the Play snapshot, `EditorContext::RestartPlay`; player: the snapshot taken when the
+  game starts; new physics, no particles, Start again), `SetTimeScale` / `TimeScale` (world systems, physics,
+  particles and `DeltaTime` scaled; `VtFrame::unscaledDeltaTime`), and `vt::Visibility`, `vt::MeshRenderer`,
+  `vt::Light`, `vt::Spin` in sdk.h. Architecture 22 gained SDF implicit shapes (correct depth), spatial
+  partitioning for collision detection and bounding geometry; M10 gained 2D mode and the game code services
+  the plan still lacks. Every editor window opens from the Window menu (sorted), and
   only there.
 
 ## Findings worth remembering

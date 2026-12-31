@@ -1,5 +1,6 @@
 #include "script/ScriptHost.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <thread>
@@ -7,6 +8,7 @@
 #include "core/Format.h"
 #include "core/Log.h"
 #include "module/ModuleLoader.h"
+#include "scene/Hierarchy.h"
 
 namespace vt {
 
@@ -62,6 +64,11 @@ ScriptHost::ScriptHost(World& world, JobSystem* jobs) : m_world(world), m_jobs(j
     m_host.inputQuery = &InputQuery;
     m_host.inputMouse = &InputMouse;
     m_host.inputSetPointerLock = &InputSetPointerLock;
+    m_host.entityClone = &EntityClone;
+    m_host.meshFind = &MeshFind;
+    m_host.materialFind = &MaterialFind;
+    m_host.sceneReset = &SceneReset;
+    m_host.timeScale = &TimeScaleQuery;
 }
 
 ScriptHost::~ScriptHost() {
@@ -300,6 +307,29 @@ void ScriptHost::EntityDestroy(void* context, const VtEntity* entity) {
     }
 }
 
+i32 ScriptHost::EntityClone(void* context, const VtEntity* source, VtEntity* out) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("Clone cannot be called inside ParallelEach");
+    const Entity from = ToEntity(source);
+    if (!self.m_world.IsAlive(from)) {
+        return 0;
+    }
+    // The root is created at once (an entity without components is invisible to queries); the copying is a
+    // structural change, deferred like Add while a system runs.
+    const Entity copy = self.m_world.Create();
+    if (out != nullptr) {
+        *out = VtEntity{copy.index, copy.generation};
+    }
+    if (self.m_inSystem) {
+        self.m_deferred.push_back(Deferred{Op::Clone, copy, 0, {}, from});
+    } else {
+        SceneHierarchy hierarchy;
+        hierarchy.Build(self.m_world);
+        CopySubtree(self.m_world, hierarchy, from, copy);
+    }
+    return 1;
+}
+
 i32 ScriptHost::EntityAlive(void* context, const VtEntity* entity) {
     Self(context).RefuseInParallel("Alive cannot be called inside ParallelEach");
     return Self(context).m_world.IsAlive(ToEntity(entity)) ? 1 : 0;
@@ -356,6 +386,55 @@ void ScriptHost::ComponentRemove(void* context, const VtEntity* entity, u32 comp
 
 i32 ScriptHost::KeyDown(void* context, u32 key) {
     return Self(context).m_input.KeyDown(key) ? 1 : 0;
+}
+
+// ---- ABI 8: assets and game flow ----
+
+namespace {
+// A fixed buffer instead of std::string: no destructor may be skipped by an aborted parallel call.
+std::string_view BoundedName(const char* name, char (&buffer)[512]) {
+    const usize length = name != nullptr ? ::strnlen(name, sizeof(buffer) - 1) : 0;
+    std::memcpy(buffer, name, length);
+    buffer[length] = '\0';
+    return std::string_view(buffer, length);
+}
+} // namespace
+
+i32 ScriptHost::MeshFind(void* context, const char* name) {
+    const AssetCatalog* catalog = Self(context).m_catalog;
+    char buffer[512];
+    if (catalog == nullptr || name == nullptr) {
+        return -1;
+    }
+    const std::optional<u32> id = catalog->FindMesh(BoundedName(name, buffer));
+    return id && *id <= 0x7fffffffu ? static_cast<i32>(*id) : -1;
+}
+
+i32 ScriptHost::MaterialFind(void* context, const char* name) {
+    const AssetCatalog* catalog = Self(context).m_catalog;
+    char buffer[512];
+    if (catalog == nullptr || name == nullptr) {
+        return -1;
+    }
+    const std::optional<u32> id = catalog->FindMaterial(BoundedName(name, buffer));
+    return id && *id <= 0x7fffffffu ? static_cast<i32>(*id) : -1;
+}
+
+void ScriptHost::SceneReset(void* context) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("ResetScene cannot be called inside ParallelEach");
+    self.m_resetRequested = true;
+}
+
+void ScriptHost::TimeScaleQuery(void* context, const f32* value, f32* out) {
+    ScriptHost& self = Self(context);
+    self.RefuseInParallel("SetTimeScale/TimeScale cannot be called inside ParallelEach");
+    if (value != nullptr) {
+        self.m_timeScale = std::isfinite(*value) ? std::clamp(*value, 0.0f, 100.0f) : 1.0f;
+    }
+    if (out != nullptr) {
+        *out = self.m_timeScale;
+    }
 }
 
 // ---- ABI 7: input ----
@@ -514,7 +593,16 @@ i32 ScriptHost::CurveClosest(void* context, u32 curve, const f32* point, f32* ou
 void ScriptHost::ApplyDeferred() {
     std::vector<Deferred> pending;
     pending.swap(m_deferred);
+    std::optional<SceneHierarchy> hierarchy; // built for the first copy, rebuilt after each (copies add nodes)
     for (Deferred& item : pending) {
+        if (item.op == Op::Clone) {
+            if (m_world.IsAlive(item.entity) && m_world.IsAlive(item.source)) {
+                hierarchy.emplace();
+                hierarchy->Build(m_world);
+                CopySubtree(m_world, *hierarchy, item.source, item.entity);
+            }
+            continue;
+        }
         if (!m_world.IsAlive(item.entity) ||
             (item.op != Op::Destroy && !m_world.Registry().IsRegistered(item.component))) {
             continue;
@@ -535,6 +623,8 @@ void ScriptHost::ApplyDeferred() {
                 m_world.RemoveRaw(item.entity, item.component);
             }
             break;
+        case Op::Clone:
+            break; // handled above
         }
     }
 }

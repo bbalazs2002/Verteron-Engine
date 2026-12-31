@@ -34,7 +34,7 @@
 #include "verteron/abi.h"
 
 #define VT_SDK_VERSION_MAJOR 0
-#define VT_SDK_VERSION_MINOR 7
+#define VT_SDK_VERSION_MINOR 8
 #define VT_SDK_VERSION_PATCH 0
 
 namespace vt {
@@ -286,6 +286,39 @@ static_assert(sizeof(UiSlider) == 64 && alignof(UiSlider) == 4, "vt::UiSlider mu
 // `emitting`, plus `burst` once (the engine resets it to 0: e.g. `emitter.burst = 50` for an explosion). They move
 // along the node's +Y axis spread over a cone, accelerate (world space), and fade from the start to the end size
 // and colour over their lifetime. The GPU simulates and draws them; they live in world space.
+// Hides the node (and its subtree) in the editor's view or in the game. A hidden node still collides.
+struct Visibility {
+    bool hiddenInEditor = false;
+    bool hiddenInGame = false;
+};
+static_assert(sizeof(Visibility) == 2 && alignof(Visibility) == 1, "vt::Visibility must match the engine's layout");
+// Draws a mesh with a material at the node (ids: FindMesh, FindMaterial).
+struct MeshRenderer {
+    uint32_t mesh = 0;
+    uint32_t material = 0;
+    bool castShadows = true;
+};
+static_assert(sizeof(MeshRenderer) == 12 && alignof(MeshRenderer) == 4, "vt::MeshRenderer must match the engine's layout");
+enum class LightType : uint32_t { Directional = 0, Point = 1, Spot = 2 };
+// A light at the node's world position; directional and spot lights shine along the node's -Z axis.
+struct Light {
+    uint32_t type = 1;            // LightType
+    vec3 color{1.0f, 1.0f, 1.0f}; // linear
+    float intensity = 1.0f;
+    float range = 10.0f;          // point/spot: where the light fades to zero
+    float innerConeDegrees = 20.0f;
+    float outerConeDegrees = 30.0f;
+    bool castShadows = false;     // directional and spot lights
+    float shadowBias = 1.5f;      // shadow-map texels
+};
+static_assert(sizeof(Light) == 40 && alignof(Light) == 4, "vt::Light must match the engine's layout");
+// Turns the node about its own axis (scaled by the time scale).
+struct Spin {
+    vec3 axis{0.0f, 1.0f, 0.0f};
+    float radiansPerSecond = 1.0f;
+};
+static_assert(sizeof(Spin) == 16 && alignof(Spin) == 4, "vt::Spin must match the engine's layout");
+
 struct ParticleEmitter {
     float rate = 30.0f;
     uint32_t burst = 0;
@@ -772,6 +805,23 @@ inline float AnimationDuration(uint32_t clip) {
     return detail::Host().animationDuration(detail::Host().context, clip);
 }
 
+// Assets and game flow (ABI 8).
+// The id of a mesh or material by the name the editor lists ("Cube", "Sphere", a model part, a material asset),
+// for MeshRenderer; -1 if there is none. Allowed inside parallel queries.
+inline int32_t FindMesh(const char* name) { return detail::Host().meshFind(detail::Host().context, name); }
+inline int32_t FindMaterial(const char* name) { return detail::Host().materialFind(detail::Host().context, name); }
+// After this frame, the scene goes back to how it was when the game started (entities, components, bodies,
+// gravity, time scale) and the Start systems run again. Global variables of the module keep their values.
+inline void ResetScene() { detail::Host().sceneReset(detail::Host().context); }
+// The world's time scale (physics, animation, path followers, spin, particles, DeltaTime); 0 pauses the world
+// while the game UI and input keep working (menus). Back to 1 on start and reset.
+inline float TimeScale() {
+    float value = 1.0f;
+    detail::Host().timeScale(detail::Host().context, nullptr, &value);
+    return value;
+}
+inline void SetTimeScale(float scale) { detail::Host().timeScale(detail::Host().context, &scale, nullptr); }
+
 // ------------------------------------------------------------------------------------------------
 // Queries and systems
 // ------------------------------------------------------------------------------------------------
@@ -917,7 +967,8 @@ class SystemContext {
 public:
     explicit SystemContext(const VtFrame* frame) : m_frame(frame) {}
 
-    float DeltaTime() const { return m_frame->deltaTime; }
+    float DeltaTime() const { return m_frame->deltaTime; } // scaled by TimeScale()
+    float UnscaledDeltaTime() const { return m_frame->unscaledDeltaTime; }
     float Time() const { return static_cast<float>(m_frame->time); }
     double TimePrecise() const { return m_frame->time; }
     uint32_t Frame() const { return m_frame->frame; }
@@ -949,6 +1000,13 @@ public:
     void Destroy(Entity e) {
         const VtEntity v{e.index, e.generation};
         Host().entityDestroy(Host().context, &v);
+    }
+    // A copy of the entity with its components and descendants (a prefab placed in the scene, hidden, can be
+    // copied this way). The copy's components and children appear when the system returns.
+    Entity Clone(Entity e) {
+        const VtEntity v{e.index, e.generation};
+        VtEntity out{};
+        return Host().entityClone(Host().context, &v, &out) != 0 ? Entity{out.index, out.generation} : Entity{};
     }
     bool Alive(Entity e) const {
         const VtEntity v{e.index, e.generation};
@@ -1074,6 +1132,10 @@ VT_SDK_ENGINE_COMPONENT(vt::UiText, "vt::UiText");
 VT_SDK_ENGINE_COMPONENT(vt::UiButton, "vt::UiButton");
 VT_SDK_ENGINE_COMPONENT(vt::UiSlider, "vt::UiSlider");
 VT_SDK_ENGINE_COMPONENT(vt::ParticleEmitter, "vt::ParticleEmitter");
+VT_SDK_ENGINE_COMPONENT(vt::Visibility, "vt::Visibility");
+VT_SDK_ENGINE_COMPONENT(vt::MeshRenderer, "vt::MeshRenderer");
+VT_SDK_ENGINE_COMPONENT(vt::Light, "vt::Light");
+VT_SDK_ENGINE_COMPONENT(vt::Spin, "vt::Spin");
 
 // Declares a game component and its fields (inspector, saving, hot reload). Use at global namespace scope.
 #define VT_COMPONENT(Type, VersionNumber, ...)                                                                         \

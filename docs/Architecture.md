@@ -49,7 +49,7 @@
 - Bővíthető, dokkolható ImGui-szerkesztő saját Verteron arculattal.
 - Telepítés az Installerrel, a közös Postgres konténerrel.
 
-**Nem célok (egyelőre):** hang, mobil böngészők, node-alapú szerkesztő, WebGL2 tartalék, teljes Firefox- és
+**Nem célok (egyelőre):** hang (az 1.0 után, M10), mobil böngészők, node-alapú szerkesztő, WebGL2 tartalék, teljes Firefox- és
 Safari-támogatás, hálózati többjátékos mód, a kész játékok hosztolása ([22. fejezet](#22-fejlesztési-lehetőségek)).
 
 | Elv | Jelentés |
@@ -705,6 +705,22 @@ VT_GAME_MODULE(registry) {
   host-hívás a rendszert hibával leállítja.
 - A `SystemContext` entitást hoz létre és töröl, komponenst ad és vesz el (a rendszer után, késleltetve),
   billentyűt kérdez (`KeyDown`), naplóz (`vt::Log`).
+- **Játékfolyam és assetek** (ABI 8, SDK 0.8.0):
+  - `Clone(e)`: az entitás másolata minden komponensével és leszármazottjával; a belső `Parent`-hivatkozások
+    a másolatokra mutatnak, a másolat az eredeti szülője alá kerül. A gyökér azonnal megvan, a komponensei
+    és a gyerekei a rendszer végén (mint az `Add`). Így a jelenetben elrejtett „prefab” kódból
+    sokszorosítható.
+  - `FindMesh` / `FindMaterial`: a szerkesztőben látható név szerinti azonosító a `vt::MeshRenderer`-hez
+    (-1, ha nincs).
+  - `ResetScene()`: a képkocka rendszerei után a jelenet visszaáll a játék indulásakori állapotára
+    (entitások, komponensek, fizikai testek, gravitáció, időskála), és újra lefutnak a `Start` rendszerek.
+    A modul és a globális változói megmaradnak; a lenyomva tartott billentyűk is. A szerkesztő a Play
+    pillanatképét, a lejátszó a betöltéskori pillanatképet állítja vissza.
+  - `SetTimeScale(s)` / `TimeScale()`: a világ ezzel a sebességgel fut (fizika, animáció, útkövetés, Spin,
+    részecskék, `DeltaTime`); 0 megállítja, közben a játék UI és a bemenet működik (játékbeli menü). Az
+    `UnscaledDeltaTime()` nem skálázott. Induláskor és visszaállításkor 1.
+  - A `vt::Visibility`, `vt::MeshRenderer`, `vt::Light` és `vt::Spin` is elérhető (a motor oldalán
+    `static_assert` őrzi az elrendezést).
 - A játékkód szabadon álló C++20 + a szabványkönyvtár csak headerből álló része. A libc++ lefordított része
   (`std::string`, `std::unordered_map`, iostream …) nem linkelhető oldalmodulba; a fordító ezt a függvény C++
   nevével és tanáccsal jelzi (pl. `vt::String<N>`). `thread_local` nem engedélyezett.
@@ -1122,7 +1138,7 @@ Tervben: tartós (soak) tesztek memória-platóra, GPU-referenciaképek.
 | M7 — Haladó geometria | görbék és felületek (v0.2.0), javítások (v0.2.1), paraméterezés (v0.2.2) | kész |
 | M8 — Játékfunkciók | fizika (Jolt), kulcskockás animáció (az OBJ marad, csontváz később), játék UI alapeszközei, billentyűzet- és egérbemenet a játékkódnak, egyszerű GPU-részecskék; utána az 1.0.0 kiadás, amellyel már kész játék készíthető | kész: fizika, animáció, a játék UI alapjai, billentyűzet-/egérbemenet, egyszerű GPU-részecskék (az 1.0.0 kiadás előtt) |
 | M9 — GPU-szimulációk | részecskék, ruha, puha testek, csatolás a Jolttal | tervben |
-| M10 — Gyűjtőhely (később több részre bontjuk) | 2D mód ([7.7](#77-2d-út-utófeldolgozás)): 2D jelenet és ortografikus szerkesztőnézet, instanced sprite-ok, atlaszok, tilemap, 2D fizika; a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
+| M10 — Gyűjtőhely (később több részre bontjuk) | a játékkód további szolgáltatásai: tartós tárolás (beállítások, mentett állás), hang, forgászár és karaktervezérlő a merev testekhez, átfedés- és alakzatlekérdezések (gömb, doboz); 2D mód ([7.7](#77-2d-út-utófeldolgozás)): 2D jelenet és ortografikus szerkesztőnézet, instanced sprite-ok, atlaszok, tilemap, 2D fizika; a játék UI érintés- és gamepad-vezérlése ([10](#10-játék-ui-rendszer)); CBT adaptív tesszeláció ([6.3](#63-adaptív-tesszeláció-concurrent-binary-tree-cbt)) a tesszelációs shaderfokozatok compute-os modelljével; SolidMesh ([8.8](#88-solidmesh)) és compute-os szerkesztőműveletei, CBT + SolidMesh szomszédsági buffer; a görbék és felületek további feladatai ([22](#22-fejlesztési-lehetőségek)): kísérleti reprezentációk, trimmelt NURBS, G1/G2 illesztés, sor- és oszlopbeszúrás, felület görbékből (loft, Coons), görbeimport, legkisebb négyzetes fokszámcsökkentés, kontrollpontok sor- és dobozkijelölése | tervben, előtte megbeszélés |
 
 Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M9 és az M10 az 1.0 után jön.
 
@@ -1144,7 +1160,7 @@ Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M
 
 ## 22. Fejlesztési lehetőségek
 
-- Hang; mobil böngészők; WebGL2 tartalék; teljes Firefox- és Safari-támogatás; natív segédprogram a
+- Mobil böngészők; WebGL2 tartalék; teljes Firefox- és Safari-támogatás; natív segédprogram a
   fájlszinkronhoz; node-alapú vizuális szerkesztő.
 - OAuth-bejelentkezés (GitHub, Google); saját szerkesztőpanelek a játékmodulokból; microfacet és PBR árnyalás.
 - **CSM és tesszeláció dinamikus váltása:** távol tesszeláció (CBT), közel cone step mapping vagy más
@@ -1156,6 +1172,21 @@ Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M
   sztringliterálokat számolja ([11.6](#116-bemenet-billentyűzet-és-egér)). Kifinomultabb szkenner: C++-elemzés
   (pl. a fordító AST-je alapján) csak a valódi `Action(...)` hívásokra és a nevet továbbadó konstansokra,
   a futás közben összerakott nevek jelzése, a naplóüzenetek és egyéb azonos szövegek kiszűrése.
+- **Implicit formák SDF-ekkel:** előjeles távolságmezőkből (primitívek, sima unió, metszet, különbség,
+  ismétlés) álló alakzatok ray marchinggal, sugárkövetéses árnyékkal és ambient occlusionnel. Kritikus a
+  helyes mélység: a fragment shader a megtalált felületi pont mélységét írja (`frag_depth`, ugyanazzal a
+  fordított/normál Z-konvencióval és vetítéssel, mint a raszterizált geometria), hogy a háromszöghálókkal,
+  a részecskékkel, a görbékkel és az árnyéktérképekkel kölcsönösen helyesen takarják egymást; a
+  befoglaló proxy-geometria (doboz) korai mélységtesztje csak konzervatív lehet (a valódi felület a proxy
+  mögött van), az árnyéktérképbe is a ray marching mélysége kerül, és a mélységpiramis (HZB) is ezt látja.
+  A fizikának SDF-ütköző (Jolt egyedi alakzat vagy kiértékelt háló).
+- **Térfelosztás az ütközésvizsgálathoz:** a GPU-szimulációknak (M9: részecske–jelenet, ruha, puha testek)
+  és a sok kis test közötti saját lekérdezéseknek egyenletes rács / térbeli hash, rendezett Morton-kódok,
+  dinamikus BVH (LBVH a GPU-n) vagy laza octree; a Jolt broadphase-ével összehangolva, hogy egy test ne
+  legyen két rendszerben eltérő helyen.
+- **Befoglaló geometriák:** a mai gömbök és AABB-k mellett OBB, k-DOP, kapszula és konvex burok a cullinghoz,
+  a kijelöléshez, a fizikai proxykhoz és a fenti térfelosztáshoz; hierarchikus befoglalás (BVH) a nagy
+  hálókon belül is (gyors pontos kijelölés, sugárkövetés).
 - **Görbék és felületek** (az M10 jelöltjei, megbeszélendő):
   - kísérleti reprezentációk: T-spline; Newton-forma; PH-görbék (polinomiális ívhossz, racionális offset);
     klotoid (utak, sínek átmenetívei); THB-, LR- és PHT-splineok; subdivision felületek (Catmull–Clark,

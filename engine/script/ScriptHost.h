@@ -9,8 +9,11 @@
 //
 // Parallel queries (ABI 3) spread a query's chunks over the job system's workers; the module is instantiated
 // on every worker (ModuleLoader with the same JobSystem). Inside a parallel call only log, keyDown, the curve,
-// animation and input queries are allowed (not the physics calls); any other host function ends the call with an
-// error.
+// animation, input, mesh and material queries are allowed (not the physics calls); any other host function ends
+// the call with an error.
+//
+// Game flow (ABI 8): the module may ask for a scene reset and set a time scale; the application reads both
+// (TakeSceneResetRequest, TimeScale) and applies them to the world, the physics and the other systems.
 
 #include <atomic>
 #include <bitset>
@@ -23,6 +26,7 @@
 #include <vector>
 
 #include "animation/AnimationLibrary.h"
+#include "asset/AssetCatalog.h"
 #include "core/jobs/JobSystem.h"
 #include "ecs/World.h"
 #include "geometry/curves/GeometryLibrary.h"
@@ -75,6 +79,19 @@ public:
     void SetPhysics(IPhysicsWorld* physics) { m_physics = physics; }
     // The animation clips (ABI 6 queries); null answers "no clip".
     void SetAnimations(const AnimationLibrary* animations) { m_animations = animations; }
+    // Mesh and material names (ABI 8 lookups); null answers "none".
+    void SetCatalog(const AssetCatalog* catalog) { m_catalog = catalog; }
+
+    // Game flow (ABI 8). The time scale the module set (1 unless it changed it); the application scales the
+    // world's delta with it.
+    f32 TimeScale() const { return m_timeScale; }
+    // True once after the module asked for a scene reset; the application restores the scene and restarts play.
+    bool TakeSceneResetRequest() { return std::exchange(m_resetRequested, false); }
+    // Time scale 1, no reset pending: a fresh start (Play, reset).
+    void ResetGameFlow() {
+        m_timeScale = 1.0f;
+        m_resetRequested = false;
+    }
 
     // Keyboard and mouse of the running game (ABI 7; keyDown since ABI 2). The application feeds it and calls
     // EndInputFrame after the game's systems.
@@ -102,12 +119,13 @@ private:
         usize next = 0;
         bool active = false;
     };
-    enum class Op : u8 { Destroy, Add, Remove };
+    enum class Op : u8 { Destroy, Add, Remove, Clone };
     struct Deferred {
         Op op;
-        Entity entity;
+        Entity entity; // Clone: the copy's root (created, still empty)
         ComponentId component;
         std::vector<u8> value; // Add: initial value (empty = default)
+        Entity source{};       // Clone: the entity copied
     };
 
     static ScriptHost& Self(void* context) { return *static_cast<ScriptHost*>(context); }
@@ -143,6 +161,11 @@ private:
     static f32 InputQuery(void* context, u32 source, u32 code, u32 what);
     static void InputMouse(void* context, f32* out);
     static void InputSetPointerLock(void* context, i32 locked);
+    static i32 EntityClone(void* context, const VtEntity* source, VtEntity* out);
+    static i32 MeshFind(void* context, const char* name);
+    static i32 MaterialFind(void* context, const char* name);
+    static void SceneReset(void* context);
+    static void TimeScaleQuery(void* context, const f32* value, f32* out);
 
     bool ValidComponent(u32 component) const;
     // The chunks of every entity with all `count` components; columns in `writeMask` are marked changed.
@@ -163,6 +186,9 @@ private:
     const GeometryLibrary* m_geometry = nullptr;
     IPhysicsWorld* m_physics = nullptr;
     const AnimationLibrary* m_animations = nullptr;
+    const AssetCatalog* m_catalog = nullptr;
+    f32 m_timeScale = 1.0f;
+    bool m_resetRequested = false;
     VtModuleHost m_host{};
     VtFrame m_frame{}; // in engine memory (shared with the module), passed to systems
     std::vector<ComponentId> m_components;

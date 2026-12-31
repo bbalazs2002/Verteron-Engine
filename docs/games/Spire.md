@@ -36,14 +36,16 @@ Two goals:
 ## Menus and settings
 
 All menus are game UI entities (UiPanel, UiText, UiButton, UiSlider) in the same scene; the game code
-shows one menu at a time by moving the others off screen (see the gaps).
+shows one menu at a time with `vt::Visibility::hiddenInGame` on the menu roots.
 
 - **Main menu** (the first screen; the camera slowly circles the tower behind it): title, Play,
   Settings, a one-line control hint.
 - **In-game menu** (Escape, which also releases the pointer lock): Resume, Restart from checkpoint,
-  Settings, Main menu. While it is open the game is paused (see the gaps for physics).
+  Settings, Main menu. While it is open the world is paused with `vt::SetTimeScale(0)`; the menu itself
+  animates with `UnscaledDeltaTime()`. Restart and Main menu use `vt::ResetScene()`.
 - **Settings** (shared by both menus): mouse sensitivity (slider), field of view (slider, 60–110°),
-  invert Y (button toggling On/Off). The values apply at once.
+  invert Y (button toggling On/Off). The values apply at once and live in a global of the module, so they
+  survive `ResetScene()` (not a page reload: persistent storage is M10).
 - **HUD:** crosshair, timer, targets destroyed / total, a short "Checkpoint" message.
 
 ## Engine features shown
@@ -51,11 +53,13 @@ shows one menu at a time by moving the others off screen (see the gaps).
 | Area | Used for |
 |---|---|
 | Scene, hierarchy, Outliner, Details, undo | building the tower; sections as groups |
-| OBJ meshes and materials, relief (cone step) mapping | brick and metal walls, floor plates |
-| Lights: directional sun with shadows, point lights (clustered), spot lights | sky light, lamps at checkpoints, target glow, explosion flash |
+| OBJ meshes and materials with relief: **cone step mapping** (`reliefMode` ConeStep, the default; not the linear search) with generated cone maps | brick and metal walls, floor plates |
+| Lights: directional sun with shadows, point lights (clustered), spot lights; `vt::Light` from code | sky light, lamps at checkpoints, target glow, explosion flash (a light's intensity animated by code) |
 | Curves and surfaces: CurveSweep, PathFollower, CurveRenderer | spiral ramp and railings, targets on rails, a visible guide line in the tutorial part |
 | Keyframe animation (Animator, clips) | moving platforms, gates, the beacon |
-| Spin | rotating rings in the Crown section |
+| Spin (`vt::Spin` from code) | rotating rings in the Crown section, sped up when a key target is hit |
+| Prefabs by `Clone`, `FindMesh` / `FindMaterial` | debris chunks and replacement targets copied from hidden templates |
+| Game flow: `ResetScene`, `SetTimeScale` | restart and main menu, pause, a short slow motion on the last target |
 | Physics (Jolt): rigid bodies, colliders, triggers, raycasts, contacts, impulses, gravity | player capsule, crates, checkpoint triggers, shooting, explosions, ground check |
 | Input map and Input panel | Move X/Z, Look X/Y, Jump, Sprint, Fire, Menu actions with default bindings |
 | Pointer lock, mouse axes | first-person look |
@@ -77,10 +81,13 @@ Small, one responsibility per file; components are plain data, systems do the wo
   the input actions, air control), ground check (raycast down), jump (impulse), upright body (angular
   velocity zeroed every frame), respawn below the checkpoint.
 - `weapon.cpp`: fire action, cooldown, raycast from the camera, hit handling.
-- `targets.cpp`: explosion (particle burst on a new emitter entity, flash light, radial impulse via a
-  query over rigid bodies), key targets start their door's Animator.
+- `targets.cpp`: explosion (a cloned explosion template: particle burst and a flash light faded by code,
+  destroyed after a second; debris cloned from a hidden template; radial impulse via a query over rigid
+  bodies), the target hidden (`Visibility`) and its collider removed, key targets start their door's
+  Animator.
 - `checkpoints.cpp`: trigger contacts → checkpoint update and HUD message; the beacon finishes the run.
-- `menu.cpp`: phase switching, button handling, sliders, showing and hiding menus, pointer lock.
+- `menu.cpp`: phase switching, button handling, sliders, showing and hiding menus (`Visibility`), pause
+  (`SetTimeScale`), restart (`ResetScene`), pointer lock.
 - `hud.cpp`: timer, score, messages (UiText).
 - `game.cpp`: registration of components, input actions and systems in order (Start, Update, LateUpdate).
 
@@ -102,19 +109,22 @@ Not a gap: switching between the menu camera and the player camera works by togg
 
 ## Gaps: what a developer cannot do today
 
-Found by reading `verteron/sdk.h` and `abi.h` (ABI 7, SDK 0.7.0). Each one is either worked around in the
-game or would need an engine/SDK change. Decision for the release plan: which of them belong before 1.0.0.
+Found by reading `verteron/sdk.h` and `abi.h` (ABI 7, SDK 0.7.0) when the plan was written.
+
+Closed by SDK 0.8.0 (module ABI 8), so the game needs no workaround for them:
+
+| # | Was missing | Now |
+|---|---|---|
+| 1 | Visibility, MeshRenderer, Light and Spin were not in the SDK | `vt::Visibility`, `vt::MeshRenderer`, `vt::Light`, `vt::Spin` |
+| 2 | no scene reload / restore from code | `vt::ResetScene()`: the scene as the game started, Start systems again |
+| 3 | no mesh or material lookup, no prefab instantiation | `vt::FindMesh`, `vt::FindMaterial`, `SystemContext::Clone` (copies an entity with its subtree) |
+| 4 | no pause or time scale for the engine | `vt::SetTimeScale` (physics, animation, path followers, spin, particles, DeltaTime), `UnscaledDeltaTime()` |
+
+Still open, planned for M10 (Architecture 20); the game works around them:
 
 | # | Missing | Effect on this game | Workaround in the game |
 |---|---|---|---|
-| 1 | Visibility (and `MeshRenderer`, `Light`, `Spin`) is not in the SDK | menus cannot be hidden, destroyed targets cannot be hidden, lamps cannot flash | move UI off screen; destroy targets; flash with a particle burst instead of a light |
-| 2 | no scene reload / restore from code | Restart and Main menu cannot reset the level (destroyed targets, moved crates) | the code stores the start poses and restores them; destroyed targets are hidden by moving instead of destroyed |
-| 3 | no way to find a mesh or material by name, no prefab instantiation | targets, debris and decals cannot be spawned with a look; only invisible entities (particles, triggers) can be created | every target and crate is placed in the editor |
-| 4 | no pause / time scale for the engine (physics, animation, particles, path followers) | the in-game menu cannot freeze the world | store and zero the velocities and gravity, stop Animators and PathFollowers; particles keep moving |
-| 5 | no persistent storage (settings, best time) | settings reset on every start | none; documented |
-| 6 | no audio | silent shots and explosions | none (out of scope for 1.0) |
+| 5 | no persistent storage (settings, best time) | settings reset on a page reload | kept in module globals (they survive `ResetScene`) |
+| 6 | no audio | silent shots and explosions | none |
 | 7 | no rotation lock on rigid bodies, no character controller | the player capsule can tip over | zero the angular velocity and reset the rotation every frame |
-| 8 | no overlap / sphere query | the explosion radius needs a query over all rigid bodies | iterate RigidBody + LocalTransform (fine at this size) |
-
-Items 1–4 make the workarounds the largest part of the game code; they are the candidates for SDK 0.8.0
-(1.0.0) if the plan is accepted.
+| 8 | no overlap / shape queries | the explosion radius needs a query over all rigid bodies | iterate RigidBody + LocalTransform (fine at this size) |

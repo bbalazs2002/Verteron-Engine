@@ -87,7 +87,13 @@ by name in the module body (`vt::Action g_jump = game.Action("Jump")`) and reads
 `Down()`, `Value()`). Keys and the mouse can also be read directly
 (`vt::KeyPressed`, `vt::MouseDelta`, `vt::MousePressed`, ...); `vt::LockPointer(true)` hides the pointer for
 first-person cameras. Particles (SDK 0.7.0): `vt::ParticleEmitter` (rate, burst, lifetime, speed, cone,
-acceleration, sizes, colours, additive or alpha blending); the GPU simulates and draws them. Library parts
+acceleration, sizes, colours, additive or alpha blending); the GPU simulates and draws them. Game flow and
+assets (SDK 0.8.0, module ABI 8): `ctx.Clone(e)` copies an entity with its components and children (prefabs
+kept hidden in the scene); `vt::FindMesh` / `vt::FindMaterial` give ids for `vt::MeshRenderer`;
+`vt::ResetScene()` puts the scene back as the game started and runs the Start systems again;
+`vt::SetTimeScale(0)` pauses the world (physics, animation, particles, `DeltaTime`) while the UI keeps
+working (`ctx.UnscaledDeltaTime()`); `vt::Visibility`, `vt::MeshRenderer`, `vt::Light` and `vt::Spin` are
+available too. Library parts
 that need compiled code (`std::string`, `std::to_string`, `std::unordered_map`, iostreams, threads, files)
 are not available; the build names the function and suggests a replacement. `ctx.ParallelEach<A, B>(fn)`
 spreads a query over the engine's worker threads: `fn` may only change the components it is given and may

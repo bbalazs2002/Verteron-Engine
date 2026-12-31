@@ -44,6 +44,12 @@ private:
     std::unordered_map<Entity, std::vector<Entity>> m_children;
 };
 
+// Copies `source` and its descendants: `target` (alive; normally a new, empty entity) receives the components of
+// `source`, every descendant gets a new entity. Parent references inside the copy point to the copies, so the
+// copy hangs under the same parent as `source`. `hierarchy` must describe the world before the call. Returns
+// target followed by the copied descendants.
+std::vector<Entity> CopySubtree(World& world, const SceneHierarchy& hierarchy, Entity source, Entity target);
+
 // Display name: the Name component, or a generated one ("Light 12", "Mesh 7", "Entity 3").
 std::string DisplayName(const World& world, Entity entity);
 

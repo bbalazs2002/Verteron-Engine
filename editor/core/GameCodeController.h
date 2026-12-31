@@ -72,6 +72,13 @@ public:
     // The curves game code may query (module ABI 4).
     void SetGeometry(const GeometryLibrary* geometry) { m_game->Host().SetGeometry(geometry); }
     void SetAnimations(const AnimationLibrary* animations) { m_game->Host().SetAnimations(animations); }
+    // Mesh and material names for the module's lookups (ABI 8).
+    void SetCatalog(const AssetCatalog* catalog) { m_game->Host().SetCatalog(catalog); }
+    // Game flow (ABI 8): the time scale the module set (the world systems and particles run at it), and its
+    // scene reset request (the application restores the scene, then calls RestartPlay).
+    f32 TimeScale() const { return m_game->Host().TimeScale(); }
+    bool TakeSceneResetRequest() { return m_game->Host().TakeSceneResetRequest(); }
+    void RestartPlay() { m_game->BeginPlay(false); }
     // The running simulation (null outside Play) for the module's physics calls.
     void SetPhysics(IPhysicsWorld* physics) { m_game->Host().SetPhysics(physics); }
     // Short state for the status bar ("Game code: 2 systems", "Game code stopped: ...").

@@ -110,6 +110,11 @@ struct Light {
     bool castShadows = false;                       // directional and spot lights
     f32 shadowBias = 1.5f;                          // in shadow-map texels (slope-scaled in the shader)
 };
+// Game code sees these with the same layouts (sdk.h).
+static_assert(sizeof(Light) == 40 && alignof(Light) == 4, "vt::Light layout is part of the SDK");
+static_assert(sizeof(MeshRenderer) == 12 && alignof(MeshRenderer) == 4, "vt::MeshRenderer layout is part of the SDK");
+static_assert(sizeof(Visibility) == 2 && alignof(Visibility) == 1, "vt::Visibility layout is part of the SDK");
+static_assert(sizeof(Spin) == 16 && alignof(Spin) == 4, "vt::Spin layout is part of the SDK");
 
 // The view a game is rendered from (scene/CameraView.h): the active camera with the lowest entity index
 // looks along its node's -Z axis (like lights), with +Y up. The node's scale does not affect the view.

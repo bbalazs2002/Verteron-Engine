@@ -1,6 +1,7 @@
 #include "scene/Hierarchy.h"
 
 #include <algorithm>
+#include <cstring>
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -122,6 +123,41 @@ std::vector<Entity> SceneHierarchy::Subtree(Entity entity) const {
         }
     }
     return result;
+}
+
+std::vector<Entity> CopySubtree(World& world, const SceneHierarchy& hierarchy, Entity source, Entity target) {
+    std::vector<Entity> copies;
+    if (!world.IsAlive(source) || !world.IsAlive(target)) {
+        return copies;
+    }
+    const std::vector<Entity> subtree = hierarchy.Subtree(source);
+    std::unordered_map<Entity, Entity> remap;
+    std::vector<u8> bytes;
+    for (const Entity from : subtree) {
+        const Entity to = from == source ? target : world.Create();
+        remap.emplace(from, to);
+        copies.push_back(to);
+        const ComponentMask mask = world.ComponentsOf(from); // a copy: AddRaw may move archetypes
+        for (u32 id = 0; id < kMaxComponents; ++id) {
+            if (!mask.test(id)) {
+                continue;
+            }
+            const auto component = static_cast<ComponentId>(id);
+            const ComponentInfo& info = world.Registry().Info(component);
+            bytes.resize(info.size); // through a buffer: adding to `to` may move the source's storage
+            std::memcpy(bytes.data(), world.GetRaw(from, component, false), info.size);
+            void* slot = world.HasRaw(to, component) ? world.GetRaw(to, component, true) : world.AddRaw(to, component);
+            std::memcpy(slot, bytes.data(), info.size);
+        }
+    }
+    for (const Entity copy : copies) {
+        if (Parent* parent = world.Get<Parent>(copy); parent != nullptr) {
+            if (const auto it = remap.find(parent->entity); it != remap.end()) {
+                parent->entity = it->second;
+            }
+        }
+    }
+    return copies;
 }
 
 std::string DisplayName(const World& world, Entity entity) {
