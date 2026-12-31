@@ -53,6 +53,10 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 
 ### Open items
 
+- [ ] **Next round (user, 2026-12-31):** in the editor's Play mode the mouse and keyboard are released with
+      **Shift+Esc** only; remove Ctrl+Shift+Esc and Shift+F1 (`EditorApp.cpp` KeyEvent, the viewport overlay
+      and status texts, Architecture's Editor Play input paragraph, Spire.md, the tests). Mind that the plain
+      Esc opens the game menu and the browser's Esc ends the pointer lock.
 - [ ] 0.2.n: review the existing features end to end and fix what is found, before new work.
 - [x] First deployment through the Installer: installed on a server and updated several times; works.
 - [x] Deployment follow-up: the volume backup problem was fixed in Installer 0.5.5; Installer 0.6 refuses
