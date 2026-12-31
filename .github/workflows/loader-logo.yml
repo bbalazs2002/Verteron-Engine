@@ -1,0 +1,38 @@
+# Renders the editor's loading-screen logo (docs/design/logos/verteron-logo-dark-animated.svg) into the animated
+# WebP intro and loop (tools/logo/render_loader_webp.mjs). The result is an artifact: check it, then commit the
+# two files to docs/design/logos/ (the build copies them into the editor's brand/ folder).
+name: Loader logo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - docs/design/logos/verteron-logo-dark-animated.svg
+      - tools/logo/render_loader_webp.mjs
+      - .github/workflows/loader-logo.yml
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: server/.node-version
+      - name: Tools (img2webp, headless Chrome)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q webp > /dev/null
+          npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$HOME/chrome" > /dev/null
+      - name: Render the intro and the loop
+        run: |
+          CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
+          node tools/logo/render_loader_webp.mjs --chrome "$CHROME" \
+            --svg docs/design/logos/verteron-logo-dark-animated.svg --out out --name verteron-logo-dark
+      - uses: actions/upload-artifact@v7
+        with:
+          name: loader-logo-webp
+          path: out/*.webp
