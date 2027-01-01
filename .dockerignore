@@ -12,6 +12,7 @@
 !server/migrations
 !docs/design/logos
 !docs/guide
+!deploy/stable-releases.txt
 !editor/assets/fonts
 !build/web-release/editor/index.html
 !build/web-release/editor/index.js

@@ -69,20 +69,19 @@ Rules to keep:
 ### In review (pull request from `web`)
 
 - [x] The engine and the editor are marked experimental too (site, README, guide), not only the SDK. The site's labels
-      come from `STABLE_RELEASES` in `server/src/services/siteContent.ts`, not from the version number.
+      come from `deploy/stable-releases.txt`, not from the version number.
 
 ### In review (branch `web-redesign`, on top of `web`)
 
 - [x] **Futuristic look** (user, 2027-01-01): half hull, half wireframe 3D bodies, star field with a warp start, lightning
       and slanted dividers, cut panels, arrival animations. Rules: VisualDesign.md section 4; code: `client/space/`,
       `site.css`. The landing page no longer promises 2D games (2D mode is M10).
-- [ ] The user's opinion of the look, then merge.
+- [x] The user asked for the merge into `main` when CI is green, so that the next release has it.
 
 ### Next
 
-- [ ] When the editor's Play release keys change to Shift+Esc (engine session, WORKLOG.md), update
-      `docs/guide/editor.md`.
-- [ ] When the user declares a release stable: add it to `STABLE_RELEASES` before it is built, and update the
+- [ ] When the user declares a release stable: its tag goes into `deploy/stable-releases.txt` before it is built
+      (the site and the release workflows read it); update the
       experimental notes in README, `docs/guide/` (`getting-started`, `game-code`, `sdk`, `self-hosting`) and
       `sdk/README.md`. The next release's notes should mention the new website pages.
 

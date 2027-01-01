@@ -6,14 +6,13 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type AppContext, SESSION_COOKIE } from "../http/context.js";
 import { safeNext } from "../http/security.js";
 import { HttpError } from "../services/errors.js";
-import { loadSiteContent } from "../services/siteContent.js";
+import type { SiteContent } from "../services/siteContent.js";
 
 type Form = Record<string, string | undefined>;
 
-export async function pageRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
+export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: SiteContent): Promise<void> {
     const AUTH_RATE = { config: { rateLimit: { max: ctx.config.authRatePerMinute, timeWindow: "1 minute" } } };
     const base = ctx.config.base;
-    const site = await loadSiteContent(ctx.config.rootDir);
     const url = (path: string): string => `${base}${path}`;
     const cookiePath = base === "" ? "/" : `${base}/`;
     const setSessionCookie = (reply: FastifyReply, token: string): void => {

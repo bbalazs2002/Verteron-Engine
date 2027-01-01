@@ -17,6 +17,7 @@ COPY editor/assets/fonts /src/editor/assets/fonts
 # The website's documentation pages and the SDK version they show (scripts/site-content.mjs).
 COPY docs/guide /src/docs/guide
 COPY sdk/VERSION /src/sdk/VERSION
+COPY deploy/stable-releases.txt /src/deploy/stable-releases.txt
 RUN npm run build && npm prune --omit=dev
 # Production dependencies without what only development reads: source maps, TypeScript sources and
 # declarations, docs (licenses stay), tests, benchmarks and examples (about 28 MB to 8 MB).

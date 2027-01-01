@@ -15,7 +15,7 @@ import { HttpError } from "../services/errors.js";
 import { apiRoutes } from "../routes/api.js";
 import { editorRoutes } from "../routes/editor.js";
 import { pageRoutes } from "../routes/pages.js";
-import { isExperimental, STABLE_RELEASES } from "../services/siteContent.js";
+import { isExperimental, loadSiteContent } from "../services/siteContent.js";
 import { type AppContext, SESSION_COOKIE } from "./context.js";
 import { isCrossOrigin, isSafeMethod, setSecurityHeaders } from "./security.js";
 
@@ -31,6 +31,7 @@ export async function buildApp(ctx: AppContext, options: BuildOptions = {}): Pro
         disableRequestLogging: true,
     });
 
+    const site = await loadSiteContent(ctx.config.rootDir);
     await app.register(cookie);
     await app.register(formbody, { bodyLimit: 64 * 1024 });
     await app.register(rateLimit, { global: false });
@@ -40,7 +41,7 @@ export async function buildApp(ctx: AppContext, options: BuildOptions = {}): Pro
         defaultContext: {
             version: ctx.config.version,
             base: ctx.config.base,
-            experimental: isExperimental(ctx.config.version, STABLE_RELEASES.app),
+            experimental: isExperimental(`v${ctx.config.version}`, site.stableTags),
         },
     });
     await app.register(fastifyStatic, {
@@ -124,7 +125,7 @@ export async function buildApp(ctx: AppContext, options: BuildOptions = {}): Pro
         return reply.status(database ? 200 : 503).send({ status: database ? "ok" : "degraded", version: ctx.config.version, database });
     });
 
-    await app.register(async (scope) => pageRoutes(scope, ctx));
+    await app.register(async (scope) => pageRoutes(scope, ctx, site));
     await app.register(async (scope) => editorRoutes(scope, ctx));
     await app.register(async (scope) => apiRoutes(scope, ctx), { prefix: "/api" });
     return app;

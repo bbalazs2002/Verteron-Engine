@@ -53,7 +53,7 @@ the default.
 ## Play mode
 
 Play runs the game inside the editor, seen through the active camera. Click the Viewport to give the game the
-mouse and keyboard; `Shift+F1` or `Ctrl+Shift+Esc` gives them back to the editor. Nothing can be selected
+mouse and keyboard; `Shift+Esc` gives them back to the editor. Nothing can be selected
 while the game runs or is paused. **Stop** restores the scene as it was before Play.
 
 ## Saves
