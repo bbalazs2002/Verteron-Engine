@@ -1,41 +1,54 @@
-<%- include('partials/head') %>
+<%- include('partials/head', { warp: true }) %>
 <section class="hero">
-  <div class="hero-inner">
-    <div>
-      <span class="badge"><span class="dot"></span>WebGPU game engine</span><% if (experimental) { %> <span class="tag-experimental">Experimental</span><% } %>
-      <h1><img class="hero-logo" src="<%= base %>/static/brand/verteron-logo-dark.svg" alt="Verteron Engine"></h1>
-      <p class="lead">Build 2D and 3D games in the browser: a GPU-driven renderer, an editor with a scene outliner,
-        gizmos and undo, and your own C++ game code and WGSL shaders.</p>
-      <div class="actions">
-        <% if (registrationOpen) { %><a class="btn-beam" href="<%= base %>/register">Create an account</a><% } %>
-        <a class="btn-ghost" href="<%= base %>/login">Sign in</a>
-      </div>
-      <p class="hero-note">Needs a browser with WebGPU (Chrome or Edge recommended). <a href="<%= base %>/browser-check">Check your browser</a></p>
+  <div class="enter">
+    <div><span class="badge">WebGPU game engine</span><% if (experimental) { %> <span class="tag-experimental">Experimental</span><% } %></div>
+    <h1><img class="hero-logo" src="<%= base %>/static/brand/verteron-logo-dark.svg" alt="Verteron Engine"></h1>
+    <p class="lead">Build 3D games in the browser: a GPU-driven renderer, a full scene editor, and your own C++ game
+      code.</p>
+    <div class="actions">
+      <% if (registrationOpen) { %><a class="btn-beam" href="<%= base %>/register">Create an account</a><% } %>
+      <a class="btn-ghost" href="<%= base %>/login">Sign in</a>
     </div>
-    <div class="card code">
-      <div class="card-head"><span>forward.wgsl</span><span class="tag">WGSL</span></div>
-<pre><span class="attr">@fragment</span>
-<span class="kw">fn</span> fs_main(input: VertexOutput) -&gt; <span class="attr">@location(0)</span> vec4f {
-  <span class="kw">let</span> n = normalize(input.normal);
-  <span class="kw">let</span> lit = shade_clustered(input, n);
-  <span class="kw">return</span> vec4f(lit, <span class="num">1.0</span>);
-}</pre>
+    <p class="hero-note"><span id="webgpu-status">Needs a browser with WebGPU (Chrome or Edge recommended).</span> <a href="<%= base %>/browser-check">Check your browser</a></p>
+  </div>
+  <div class="stage" data-body="core" aria-hidden="true"></div>
+</section>
+
+<section class="band hull">
+  <span class="bolt" aria-hidden="true"><i></i></span>
+  <div class="inner split">
+    <div data-reveal>
+      <h2 class="section-title">Editor in the browser</h2>
+      <p class="lead">Build scenes, press Play and save, with nothing to install.</p>
+      <a class="btn-ghost" href="<%= base %>/features#editor">See the editor</a>
+    </div>
+    <figure class="shot" data-reveal><img src="<%= base %>/static/img/editor.webp" width="1600" height="900" alt="The Verteron editor with a demo scene"></figure>
+  </div>
+  <span class="slash" aria-hidden="true"><i></i></span>
+</section>
+
+<section class="band">
+  <div class="inner">
+    <h2 class="section-title" data-reveal>Everything a game needs</h2>
+    <div class="blocks two">
+      <a class="block with-body" data-reveal href="<%= base %>/features#rendering"><div><h3>GPU rendering</h3><p>Many lights, shadows, relief-mapped surfaces and particles on WebGPU.</p><span class="more">See the renderer</span></div><div class="stage" data-body="knot" aria-hidden="true"></div></a>
+      <a class="block with-body" data-reveal href="<%= base %>/features#game-features"><div><h3>Made for games</h3><p>Physics, animation, curves, in-game UI and input.</p><span class="more">See the building blocks</span></div><div class="stage" data-body="blocks" aria-hidden="true"></div></a>
+      <a class="block with-body" data-reveal href="<%= base %>/features#game-code"><div><h3>C++ game code</h3><p>Save a file, and the new code runs without a page reload.</p><span class="more">See how code works</span></div><div class="stage" data-body="crystal" aria-hidden="true"></div></a>
+      <a class="block with-body" data-reveal href="<%= base %>/features#export"><div><h3>Publish anywhere</h3><p>Export your game as static files and host it yourself.</p><span class="more">See the export</span></div><div class="stage" data-body="courier" aria-hidden="true"></div></a>
     </div>
   </div>
 </section>
-<section class="section">
-  <figure class="shot"><img src="<%= base %>/static/img/editor.webp" width="1600" height="900" loading="lazy" alt="The Verteron editor with a demo scene"></figure>
-</section>
-<section class="section">
-  <div class="blocks">
-    <a class="block" href="<%= base %>/features#editor"><h2>Editor in the browser</h2><p>Build scenes, press Play and save, with nothing to install.</p><span class="more">See the editor</span></a>
-    <a class="block" href="<%= base %>/features#rendering"><h2>GPU rendering</h2><p>Many lights, shadows, relief-mapped surfaces and particles on WebGPU.</p><span class="more">See the renderer</span></a>
-    <a class="block" href="<%= base %>/features#game-features"><h2>Made for games</h2><p>Physics, animation, curves, in-game UI and input.</p><span class="more">See the building blocks</span></a>
-    <a class="block" href="<%= base %>/features#game-code"><h2>C++ game code</h2><p>Save a file, and the new code runs without a page reload.</p><span class="more">See how code works</span></a>
-    <a class="block" href="<%= base %>/features#export"><h2>Publish anywhere</h2><p>Export your game as static files and host it yourself.</p><span class="more">See the export</span></a>
-    <a class="block" href="<%= base %>/docs"><h2>Documentation</h2><p>From your first project to a published game.</p><span class="more">Read the docs</span></a>
-    <a class="block" href="<%= base %>/download#sdk"><h2>SDK<% if (sdk.experimental) { %> <span class="tag-experimental">Experimental</span><% } %></h2><p>Build game code on your own computer. Version <%= sdk.version %>.</p><span class="more">Download the SDK</span></a>
-    <a class="block" href="<%= base %>/download#source"><h2>Open source</h2><p>MIT licensed. Read the code or run your own server.</p><span class="more">Get the source</span></a>
+
+<section class="band hull">
+  <span class="bolt" aria-hidden="true"><i></i></span>
+  <div class="inner">
+    <h2 class="section-title" data-reveal>Start here</h2>
+    <div class="blocks">
+      <a class="block" data-reveal href="<%= base %>/docs"><h3>Documentation</h3><p>From your first project to a published game.</p><span class="more">Read the docs</span></a>
+      <a class="block" data-reveal href="<%= base %>/download#sdk"><h3>SDK<% if (sdk.experimental) { %> <span class="tag-experimental">Experimental</span><% } %></h3><p>Build game code on your own computer. Version <%= sdk.version %>.</p><span class="more">Download the SDK</span></a>
+      <a class="block" data-reveal href="<%= base %>/download#source"><h3>Open source</h3><p>MIT licensed. Read the code or run your own server.</p><span class="more">Get the source</span></a>
+    </div>
   </div>
+  <span class="slash" aria-hidden="true"><i></i></span>
 </section>
 <%- include('partials/foot') %>

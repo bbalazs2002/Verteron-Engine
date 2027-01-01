@@ -44,7 +44,7 @@ export async function buildSiteContent(repo, outFile) {
         const marked = new Marked({
             renderer: {
                 heading({ tokens, depth }) {
-                    return `<h${depth} id="${anchor(plain(tokens))}"${depth === 1 ? ' class="display-title"' : ""}>${this.parser.parseInline(tokens)}</h${depth}>\n`;
+                    return `<h${depth} id="${anchor(plain(tokens))}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
                 },
             },
             walkTokens(token) {

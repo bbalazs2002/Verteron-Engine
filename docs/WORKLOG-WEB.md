@@ -71,6 +71,13 @@ Rules to keep:
 - [x] The engine and the editor are marked experimental too (site, README, guide), not only the SDK. The site's labels
       come from `STABLE_RELEASES` in `server/src/services/siteContent.ts`, not from the version number.
 
+### In review (branch `web-redesign`, on top of `web`)
+
+- [x] **Futuristic look** (user, 2027-01-01): half hull, half wireframe 3D bodies, star field with a warp start, lightning
+      and slanted dividers, cut panels, arrival animations. Rules: VisualDesign.md section 4; code: `client/space/`,
+      `site.css`. The landing page no longer promises 2D games (2D mode is M10).
+- [ ] The user's opinion of the look, then merge.
+
 ### Next
 
 - [ ] When the editor's Play release keys change to Shift+Esc (engine session, WORKLOG.md), update

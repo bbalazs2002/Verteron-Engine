@@ -1,13 +1,18 @@
 <%- include('partials/head') %>
-<section class="page">
-  <h1 class="display-title">Features</h1>
+<div class="page-head page">
+  <div class="enter">
+  <h1>Features</h1>
+  <p class="lead">What you can build with Verteron <%= version %> today, and what is still missing.</p>
   <% if (experimental) { %><p class="alert warn">Verteron is experimental: project files and the game API can still change between
     versions. Keep an exported copy of your projects.</p><% } %>
-  <p class="lead">What you can build with Verteron <%= version %> today, and what is still missing.</p>
+  </div>
+  <div class="stage" data-body="knot" aria-hidden="true"></div>
+</div>
 
-  <section class="feature" id="editor">
-    <div>
-      <h2>Editor in the browser</h2>
+<section class="band">
+  <div class="inner feature" id="editor">
+    <div data-reveal>
+      <h2 class="section-title">Editor in the browser</h2>
       <ul>
         <li>Scene tree, component details and a viewport with move, rotate and scale tools</li>
         <li>Undo for every edit, and a Play mode that restores the scene when you stop</li>
@@ -16,12 +21,15 @@
       </ul>
       <p><a href="<%= base %>/docs/editor">How the editor works</a></p>
     </div>
-    <figure class="shot"><img src="<%= base %>/static/img/editor.webp" width="1600" height="900" alt="The Verteron editor: scene tree, viewport with the demo scene, details and animation panels"></figure>
-  </section>
+    <figure class="shot" data-reveal><img src="<%= base %>/static/img/editor.webp" width="1600" height="900" alt="The Verteron editor: scene tree, viewport with the demo scene, details and animation panels"></figure>
+  </div>
+</section>
 
-  <section class="feature" id="rendering">
-    <div>
-      <h2>Rendering on the GPU</h2>
+<section class="band hull">
+  <span class="bolt" aria-hidden="true"><i></i></span>
+  <div class="inner feature flip" id="rendering">
+    <div data-reveal>
+      <h2 class="section-title">Rendering on the GPU</h2>
       <ul>
         <li>WebGPU renderer: the GPU decides what is visible and draws it</li>
         <li>Many lights at once, with shadows from directional, spot and point lights</li>
@@ -30,12 +38,15 @@
       </ul>
       <p><a href="<%= base %>/docs/building-a-game">Shapes, lights and particles</a></p>
     </div>
-    <figure class="shot"><img src="<%= base %>/static/img/runtime.webp" width="800" height="500" loading="lazy" alt="The engine's demo scene: relief-mapped bricks, coloured lights, shadows and a curved track"></figure>
-  </section>
+    <figure class="shot" data-reveal><img src="<%= base %>/static/img/runtime.webp" width="800" height="500" loading="lazy" alt="The engine's demo scene: relief-mapped bricks, coloured lights, shadows and a curved track"></figure>
+  </div>
+  <span class="slash" aria-hidden="true"><i></i></span>
+</section>
 
-  <section class="feature" id="game-features">
-    <div>
-      <h2>Building blocks for games</h2>
+<section class="band">
+  <div class="inner feature" id="game-features">
+    <div data-reveal>
+      <h2 class="section-title">Building blocks for games</h2>
       <ul>
         <li>Rigid body physics with triggers, forces and raycasts</li>
         <li>Keyframe animation of any component value</li>
@@ -44,18 +55,21 @@
       </ul>
       <p><a href="<%= base %>/docs/building-a-game">Building a game</a></p>
     </div>
-    <figure class="shot"><img src="<%= base %>/static/img/editor-curve.webp" width="1600" height="900" loading="lazy" alt="A closed curve selected in the editor, with its control points and settings"></figure>
-  </section>
+    <figure class="shot" data-reveal><img src="<%= base %>/static/img/editor-curve.webp" width="1600" height="900" loading="lazy" alt="A closed curve selected in the editor, with its control points and settings"></figure>
+  </div>
+</section>
 
-  <section class="feature" id="game-code">
-    <div>
-      <h2>Game code in C++</h2>
+<section class="band hull">
+  <span class="bolt" aria-hidden="true"><i></i></span>
+  <div class="inner feature flip" id="game-code">
+    <div data-reveal>
+      <h2 class="section-title">Game code in C++</h2>
       <p>Write components and systems in C++20. The server compiles them to WebAssembly when you save, and the editor
         loads the result without a page reload and keeps the scene's state. With the SDK you can build on your own
         computer instead.<% if (sdk.experimental) { %> <span class="tag-experimental">SDK <%= sdk.version %>: experimental</span><% } %></p>
       <p><a href="<%= base %>/docs/game-code">Writing game code</a></p>
     </div>
-    <div class="card code">
+    <div class="card code" data-reveal>
       <div class="card-head"><span>src/game.cpp</span><span class="tag">C++</span></div>
 <pre><span class="kw">struct</span> Turner { <span class="kw">float</span> speed = <span class="num">1.0f</span>; };
 <span class="attr">VT_COMPONENT</span>(Turner, <span class="num">1</span>, <span class="attr">VT_FIELD</span>(speed));
@@ -63,26 +77,35 @@
 <span class="attr">VT_GAME_MODULE</span>(game) {
   game.Component&lt;Turner&gt;();
   game.System(<span class="num">"UpdateTurners"</span>,
-              vt::Phase::Update, UpdateTurners);
+              vt::Phase::Update,
+              UpdateTurners);
 }</pre>
     </div>
-  </section>
+  </div>
+  <span class="slash" aria-hidden="true"><i></i></span>
+</section>
 
-  <section class="feature text-only" id="export">
-    <div>
-      <h2>Your game, on your server</h2>
+<section class="band">
+  <div class="inner feature" id="export">
+    <div data-reveal>
+      <h2 class="section-title">Your game, on your server</h2>
       <p>Export a finished game as a folder of static files and host it on your own web server. It does not need the
         editor or a Verteron server.</p>
       <p><a href="<%= base %>/docs/export-and-hosting">Exporting and hosting</a></p>
     </div>
-  </section>
+    <div class="stage" data-body="courier" aria-hidden="true"></div>
+  </div>
+</section>
 
-  <section class="feature text-only" id="missing">
-    <div>
-      <h2>Not there yet</h2>
+<section class="band hull">
+  <span class="bolt" aria-hidden="true"><i></i></span>
+  <div class="inner" id="missing">
+    <div data-reveal>
+      <h2 class="section-title">Not there yet</h2>
       <p>Audio, saved game data, skeletal animation, touch and gamepad input, and a
         dedicated 2D mode are missing. Models are imported from OBJ files only.</p>
     </div>
-  </section>
+  </div>
+  <span class="slash" aria-hidden="true"><i></i></span>
 </section>
 <%- include('partials/foot') %>
