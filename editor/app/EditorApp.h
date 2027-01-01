@@ -133,6 +133,20 @@ private:
     std::vector<ParticleEmitterDraw> m_particleDraws;
     EditorMode m_particleMode = EditorMode::Edit;
     bool m_particlesShown = false;
+    // GPU diagnostics: ?gpu=noparticles,nolights,noshadows,noocclusion turns parts of the rendering off, and the
+    // device lost message says how many frames before it the scene's GPU data last changed.
+    struct GpuDiagnostics {
+        bool noParticles = false;
+        bool noLights = false; // point and spot lights
+        bool noShadows = false;
+        bool noOcclusion = false;
+        std::string options;   // as given in the URL
+        u64 frame = 0;
+        u64 lightsChanged = 0;
+        u64 renderablesChanged = 0;
+        u64 emittersChanged = 0;
+        usize emitters = 0;
+    } m_gpuDiagnostics;
     UiFont m_uiFont;           // the game UI's font
     UiInputState m_uiInput;    // game UI state between Play frames
     UiDrawList m_uiDraws;      // as last handed to the renderer

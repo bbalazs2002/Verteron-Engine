@@ -29,6 +29,9 @@ bool LightSync::Sync(const SceneSync& scene) {
             if (light.type > static_cast<u32>(LightType::Spot)) {
                 return; // ambient lights: SceneAmbient
             }
+            if (m_directionalOnly && light.type != static_cast<u32>(LightType::Directional)) {
+                return;
+            }
             const u32 slot = scene.SlotOf(entity);
             if (slot == kNoSlot) {
                 return; // created after the scene sync; picked up next frame
@@ -43,7 +46,7 @@ bool LightSync::Sync(const SceneSync& scene) {
                                          std::max(light.range, 1e-3f),
                                          std::cos(inner * degreesToRadians),
                                          std::cos(outer * degreesToRadians),
-                                         light.castShadows ? 1u : 0u,
+                                         light.castShadows && m_shadows ? 1u : 0u,
                                          kNoShadow,
                                          0,
                                          light.shadowBias});

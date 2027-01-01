@@ -189,7 +189,7 @@ def build_ui(scene):
     button(scene, main, "Settings", 1, 280)
     muted = (0.62, 0.66, 0.74, 1.0)
     label(scene, main, "WASD move - Space jump - Shift run", 372, 20, 540, muted)
-    label(scene, main, "Mouse aim - Left click shoot - Esc menu", 404, 20, 540, muted)
+    label(scene, main, "Mouse aim - Left click shoot - P menu", 404, 20, 540, muted)
     # Pause (page 1)
     pause = page(scene, "Pause Menu", 1, (440, 470), parent=menus)
     label(scene, pause, "Paused", 28, 48)
@@ -218,6 +218,9 @@ def build_ui(scene):
               ui_text("Targets 0 / 0", 30, align=2), comp("spire::HudText", {"field": 1}), hud, parent=hud_group)
     scene.add("Message", transform(), ui_rect((0.5, 0.0), (0.5, 0.0), (0, 140), (900, 50)),
               ui_text("", 34, ORANGE), comp("spire::HudText", {"field": 2}), hud, parent=hud_group)
+    # Always on screen: the menu key (the browser keeps Escape while the pointer is locked, so the menu is on P).
+    scene.add("Menu Hint", transform(), ui_rect((1.0, 1.0), (1.0, 1.0), (-28, -20), (300, 36)),
+              ui_text("P  Menu", 24, (0.62, 0.66, 0.74, 1.0), align=2), hud, parent=hud_group)
     # Finish (page 4)
     finish = page(scene, "Finish Menu", 4, (620, 330), parent=menus)
     label(scene, finish, "You reached the top!", 30, 46, 560, ORANGE)

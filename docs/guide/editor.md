@@ -53,7 +53,9 @@ the default.
 ## Play mode
 
 Play runs the game inside the editor, seen through the active camera. Click the Viewport to give the game the
-mouse and keyboard; `Shift+Esc` gives them back to the editor. Nothing can be selected
+mouse and keyboard; `Shift+Esc` gives them back to the editor. While the game holds the mouse pointer, the
+browser keeps `Esc` for itself: it only releases the pointer, and the game never sees the key, so a game's menu
+should use another key (Spire's is `P`). Nothing can be selected
 while the game runs or is paused. **Stop** restores the scene as it was before Play.
 
 ## Saves

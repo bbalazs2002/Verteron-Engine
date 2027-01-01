@@ -125,7 +125,25 @@ bool EditorApp::CreateEditor() {
     const wgpu::Device& device = m_gpu.Device();
     m_resources = std::make_unique<GpuResources>(device, m_gpu.Queue());
     m_shaders = std::make_unique<ShaderCompiler>(device, m_shaderSource);
-    m_renderer = std::make_unique<SceneRenderer>(*m_resources, *m_shaders, m_shadingModel, m_gpu.SurfaceFormat());
+    // ?gpu=noparticles,nolights,noshadows,noocclusion: diagnostics for a lost GPU device (which part causes it).
+    GpuDiagnostics& diagnostics = m_gpuDiagnostics;
+    diagnostics.options = platform::QueryParameter("gpu");
+    const auto option = [&](std::string_view name) { return diagnostics.options.find(name) != std::string::npos; };
+    diagnostics.noParticles = option("noparticles");
+    diagnostics.noLights = option("nolights");
+    diagnostics.noShadows = option("noshadows");
+    diagnostics.noOcclusion = option("noocclusion");
+    if (!diagnostics.options.empty()) {
+        VT_LOG_WARN("GPU diagnostics: ?gpu={} (particles {}, point and spot lights {}, shadows {}, occlusion culling {})",
+                    diagnostics.options, diagnostics.noParticles ? "off" : "on", diagnostics.noLights ? "off" : "on",
+                    diagnostics.noShadows ? "off" : "on", diagnostics.noOcclusion ? "off" : "on");
+    }
+    m_lights->SetDirectionalOnly(diagnostics.noLights);
+    m_lights->SetShadowsEnabled(!diagnostics.noShadows);
+    SceneRendererSettings rendererSettings;
+    rendererSettings.occlusionCulling = !diagnostics.noOcclusion;
+    m_renderer = std::make_unique<SceneRenderer>(*m_resources, *m_shaders, m_shadingModel, m_gpu.SurfaceFormat(),
+                                                 rendererSettings);
     if (!m_renderer->IsValid()) {
         return false;
     }
@@ -412,6 +430,13 @@ bool EditorApp::UpdateParticles(VisibilityView view, f32 delta) {
                               m_particleDraws);
     } else {
         m_particleSync.Update(*m_world, step, view, mode == EditorMode::Play, m_particleDraws);
+    }
+    if (m_gpuDiagnostics.noParticles) {
+        m_particleDraws.clear();
+    }
+    if (m_particleDraws.size() != m_gpuDiagnostics.emitters) {
+        m_gpuDiagnostics.emitters = m_particleDraws.size();
+        m_gpuDiagnostics.emittersChanged = m_gpuDiagnostics.frame;
     }
     if (m_particleDraws.empty() && !m_particlesShown) {
         return false;
@@ -762,6 +787,14 @@ std::string EditorApp::LossContext() const {
                 std::to_string(m_world->Select<const ParticleEmitter>().Count()) + " particle emitters";
     }
     text += ", window " + std::to_string(m_width) + "x" + std::to_string(m_height) + ".";
+    // How many frames before the loss the GPU data last changed (a change that the loss follows at once points
+    // to the part that handles it).
+    const GpuDiagnostics& d = m_gpuDiagnostics;
+    const auto ago = [&](u64 at) { return at == 0 ? std::string("never") : std::to_string(d.frame - at) + " frames ago"; };
+    text += " Last changes: drawn meshes " + ago(d.renderablesChanged) + ", lights " + ago(d.lightsChanged) +
+            ", particle emitters " + ago(d.emittersChanged) + " (" + std::to_string(d.emitters) + " drawn).";
+    text += d.options.empty() ? " Diagnostics: ?gpu=noparticles, nolights, noshadows or noocclusion in the URL turns that part off."
+                              : " Diagnostics: ?gpu=" + d.options + ".";
     if (const std::string page = PageLossContext(); !page.empty()) {
         text += " " + page;
     }
@@ -847,6 +880,13 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     m_sync->SetVisibilityView(view);
     const SceneSyncStats stats = m_sync->Sync();
     const bool lightsChanged = m_lights->Sync(*m_sync);
+    ++m_gpuDiagnostics.frame;
+    if (lightsChanged) {
+        m_gpuDiagnostics.lightsChanged = m_gpuDiagnostics.frame;
+    }
+    if (m_sync->RenderablesChanged()) {
+        m_gpuDiagnostics.renderablesChanged = m_gpuDiagnostics.frame;
+    }
     const bool sceneChanged = stats.changedSlots > 0 || stats.hierarchyChanged;
     if (sceneChanged) {
         m_context->MarkSceneChanged();

@@ -173,7 +173,7 @@ void WeaponSystem(vt::SystemContext& ctx) {
     }
     if (!vt::PointerLocked()) {
         vt::Log("Spire: the click asks for the pointer (no shot)");
-        vt::LockPointer(true); // the first click (after Escape) takes the pointer again
+        vt::LockPointer(true); // the first click (after the browser released it) takes the pointer again
         return;
     }
     const vt::Entity playerEntity = First<Player>(ctx);

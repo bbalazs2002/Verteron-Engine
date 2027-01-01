@@ -75,6 +75,16 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       raw movement (`unadjustedMovement`); the engine's GPU code barely changed since v0.7.1 (no report there).
       Not proven. Diagnostics added: the lost message and the console name the mode, the scene size and how long
       before the loss the pointer lock was asked for; `?rawpointer=0` asks for the plain lock, to compare.
+      Third report (v0.8.4, 2027-01-01): lost on a shot twice, also with `?rawpointer=0` (1.7 s and 4.4 s after
+      the lock request): the pointer lock is ruled out. The tracer showed, the muzzle flash probably not. A shot
+      adds a cloned mesh (tracer), a point light and a particle emitter (the particle buffer is re-created when
+      the emitter set changes); Play starts the particles too (Edit mode draws only selected emitters). Code
+      reading found no unbounded loop. Diagnostics added: the lost message says how many frames before it the
+      drawn meshes, lights and emitters last changed; `?gpu=noparticles,nolights,noshadows,noocclusion` turns
+      those parts off, to bisect.
+- [x] **Spire menu not on Escape (user, 2027-01-01):** Escape kept failing (the browser keeps it while the
+      pointer is locked). The menu is on P (P resumes too), the HUD shows "P  Menu" in the lower right corner,
+      the guide and Spire.md say why; button clicks are logged.
 - [x] **Loading animation stutter:** `?trace=loader` (v0.8.1, user) showed one 480 ms long task right after
       "runtime initialized" (main(): device, shaders, pipelines, scene) at 1.3 s into the intro. A test page
       showed animated WebP/GIF keep playing while the main thread is blocked, SVG does not; the loader is now
@@ -367,3 +377,5 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
 | v0.8.1 | 2026-12-31 | editor File > Import project (.zip) replaces the open project after a warning and a "Before import" save, Verteron Display wordmark on the site pages (TTF shipped), `?trace=loader` start-up timeline, lost GPU device reason and advice; SDK 0.8.1 unchanged |
 | v0.8.2 | 2026-12-31 | editor loading screen: animated WebP logo (7.2 s intro + seamless 6.4 s loop, 1.5x, 25 fps, quality 55, alpha) that keeps playing while start-up blocks the main thread, main() starts at once, one 6.4 s idle loop period in the logo SVGs, Loader logo workflow; SDK 0.8.1 unchanged |
 | v0.8.3 | 2027-01-01 | new website (look, landing blocks, Features/Docs/Download pages, user guide, experimental labels, BASE_PATH URLs); editor fixes from the v0.8.2 check: Play releases the input with Shift+Esc only (viewport hint while unlocked), blocking window during Import project, Output Log wrapping, line selection, Copy / Copy all, lost GPU device diagnostics (mode, scene size, pointer lock timing, `?rawpointer=0`), loader intro re-rendered (grid flat until the particle lands) and shown only once downloaded, Spire fixes (Escape only pauses, weaker ambient, handrail, blue target hint), releases experimental unless stable; SDK 0.8.1 unchanged |
+| v0.8.4 | 2027-01-01 | fix: projects open again (the editor shell skips and ignores the website's aborted view transition); website: animated logo on the landing page, top menu highlights the current page, download page offers three SDK versions; SDK 0.8.1 unchanged |
+| v0.8.5 | 2027-01-01 | Spire menu on P with a HUD hint (Escape stays the browser's, documented); lost GPU device message names the last GPU data changes, `?gpu=noparticles,nolights,noshadows,noocclusion` diagnostics; Spire logs button clicks; SDK 0.8.1 unchanged |

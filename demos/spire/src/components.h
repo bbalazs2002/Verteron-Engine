@@ -33,7 +33,7 @@ struct Game {
     vt::String<48> message;
     float slowMotion = 0.0f; // seconds of slow motion left (real time)
     bool wasLocked = false;  // the pointer was locked last frame (losing the lock pauses the game)
-    float menuBlock = 0.0f;  // real seconds in which the menu key does not resume (the Escape that paused)
+    float menuBlock = 0.0f;  // real seconds in which the menu key does not resume (the press that paused)
 };
 
 // The player: a capsule body; its child "Eye" holds the camera.
