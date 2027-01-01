@@ -2,6 +2,9 @@
 
 Create a project in the browser, look around in the editor, and run a first change to the game code.
 
+> Verteron is **experimental**: project files and the game API can still change between versions. Keep a copy of
+> important projects with *File > Export project (.zip)*.
+
 ## 1. Check your browser
 
 Verteron needs WebGPU and WebAssembly threads. Chrome or Edge 113 or newer on a desktop computer is

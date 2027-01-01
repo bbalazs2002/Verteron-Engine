@@ -62,25 +62,28 @@ Rules to keep:
 
 - [x] 2027-01-01: reviewed the repository; created the `web` branch, its worktree and this log.
 
-### In review (user's request of 2027-01-01, pull request from `web`)
+- [x] 2027-01-01 (pull request 1, merged): landing blocks, `/features`, `/docs`, `/download`; the user guide
+      `docs/guide/` and the README; font URLs under `BASE_PATH`, with a test that crawls the public pages; CI
+      screenshots (artifact `verteron-site`).
 
-- [x] **Landing page and subpages:** short blocks on `/` that lead to `/features`, `/docs`, `/docs/<page>` and
-      `/download`; screenshots from the CI artifacts in `server/public/img/`.
-- [x] **Paths:** the font URLs are relative to the stylesheet. Checked: pages, redirects, cookie, the editor page and
-      its bridge, Monaco, project import; only the fonts were wrong. `sitePages.test.ts` follows every link, image
-      and anchor of the public pages with and without a `BASE_PATH`.
-- [x] **User documentation:** `docs/guide/` (7 pages, read on GitHub and on the site), a new README, `sdk/README.md`
-      and `server/README.md` updated.
-- [x] **SDK marked experimental** on the site, in the README, the guide and `sdk/README.md`. The site's label goes
-      away by itself when `sdk/VERSION` is 1.0.0.
-- [ ] Look at the CI screenshots (artifact `verteron-site`), then merge.
+### In review (pull request from `web`)
+
+- [x] The engine and the editor are marked experimental too (site, README, guide), not only the SDK. The site's labels
+      come from `deploy/stable-releases.txt`, not from the version number.
+
+### In review (branch `web-redesign`, on top of `web`)
+
+- [x] **Futuristic look** (user, 2027-01-01): half hull, half wireframe 3D bodies, star field with a warp start, lightning
+      and slanted dividers, cut panels, arrival animations. Rules: VisualDesign.md section 4; code: `client/space/`,
+      `site.css`. The landing page no longer promises 2D games (2D mode is M10).
+- [x] The user asked for the merge into `main` when CI is green, so that the next release has it.
 
 ### Next
 
-- [ ] When the editor's Play release keys change to Shift+Esc (engine session, WORKLOG.md), update
-      `docs/guide/editor.md`.
-- [ ] When SDK 1.0.0 is released, remove the experimental notes from README, `docs/guide/` (`sdk.md`,
-      `game-code.md`) and `sdk/README.md`.
+- [ ] When the user declares a release stable: its tag goes into `deploy/stable-releases.txt` before it is built
+      (the site and the release workflows read it); update the
+      experimental notes in README, `docs/guide/` (`getting-started`, `game-code`, `sdk`, `self-hosting`) and
+      `sdk/README.md`. The next release's notes should mention the new website pages.
 
 ### Noticed in the review
 
@@ -95,3 +98,4 @@ Rules to keep:
 | 2027-01-01 | The site may be split into subpages; the landing page holds only short blocks that point to them (user). |
 | 2027-01-01 | Every SDK version before v1.0.0 is experimental; v1.0.0 will be the first stable one (user). |
 | 2027-01-01 | Marking the published `sdk-v0.*` GitHub releases as experimental is done by the engine session, not here (user). |
+| 2027-01-01 | Every release of the engine, editor and SDK is experimental unless the user explicitly asks for it to be stable, also after v1.0.0 (user, in the engine session). |

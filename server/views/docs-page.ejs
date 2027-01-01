@@ -5,7 +5,7 @@
     <% for (const g of guide) { %><a href="<%= base %>/docs/<%= g.slug %>"<% if (g.slug === current.slug) { %> aria-current="page"<% } %>><%= g.title %></a>
     <% } %>
   </nav>
-  <article class="prose">
+  <article class="prose cut">
     <%- current.html %>
     <% if (next) { %><p class="docs-next">Next: <a href="<%= base %>/docs/<%= next.slug %>"><%= next.title %></a></p><% } %>
   </article>

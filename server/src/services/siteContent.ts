@@ -22,19 +22,21 @@ export interface SdkRelease {
 export interface SiteContent {
     repository: string;
     sdk: SdkRelease;
+    stableTags: string[];
     guide: GuidePage[];
 }
 
-// Every SDK before 1.0.0 is experimental, and so are later pre-releases (1.1.0-rc.1).
-export function isExperimental(version: string): boolean {
-    return version.startsWith("0.") || version.includes("-");
+// Every release is experimental unless its tag is in deploy/stable-releases.txt (the release workflows read
+// the same list).
+export function isExperimental(tag: string, stableTags: readonly string[]): boolean {
+    return !stableTags.includes(tag);
 }
 
-export function sdkRelease(repository: string, version: string): SdkRelease {
+export function sdkRelease(repository: string, version: string, stableTags: readonly string[]): SdkRelease {
     const files = `${repository}/releases/download/sdk-v${version}/verteron-sdk-${version}`;
     return {
         version,
-        experimental: isExperimental(version),
+        experimental: isExperimental(`sdk-v${version}`, stableTags),
         page: `${repository}/releases/tag/sdk-v${version}`,
         zip: `${files}.zip`,
         tarGz: `${files}.tar.gz`,
@@ -45,7 +47,9 @@ export async function loadSiteContent(rootDir: string): Promise<SiteContent> {
     const raw = JSON.parse(await readFile(path.join(rootDir, "generated", "site.json"), "utf8")) as {
         repository: string;
         sdkVersion: string;
+        stableTags: string[];
         guide: GuidePage[];
     };
-    return { repository: raw.repository, sdk: sdkRelease(raw.repository, raw.sdkVersion), guide: raw.guide };
+    const { repository, stableTags, guide } = raw;
+    return { repository, stableTags, guide, sdk: sdkRelease(repository, raw.sdkVersion, stableTags) };
 }

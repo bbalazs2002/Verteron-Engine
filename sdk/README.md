@@ -1,7 +1,7 @@
 # Verteron SDK
 
-> **Experimental.** Every SDK version before 1.0.0 is experimental: an update can require changes in your game
-> code. The first stable version will be v1.0.0.
+> **Experimental.** An update can require changes in your game code. The first stable version will be v1.0.0; after
+> it, a release is stable only when its release notes say so.
 
 Build Verteron game code on your own machine. The editor builds game code on the server; the SDK gives you
 the same build locally, for offline work, your own IDE, or servers without the compiler service.

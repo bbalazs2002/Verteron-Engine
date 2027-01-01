@@ -6,7 +6,8 @@ code in the online editor.
 
 ## Status: experimental
 
-Every SDK version before **1.0.0 is experimental**. The first stable version will be **v1.0.0**. Until then:
+Every SDK version so far is **experimental**. The first stable version will be **v1.0.0**; after it, a release is stable
+only when its release notes say so. With an experimental version:
 
 - a new version can change or remove functions, so your code may need changes when you update;
 - keep the SDK version your game was built with.

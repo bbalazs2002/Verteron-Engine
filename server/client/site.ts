@@ -2,6 +2,9 @@
 
 import { Api } from "./editor/api.js";
 import { importProject } from "./projectImport.js";
+import { startSpace } from "./space/main.js";
+
+startSpace();
 
 document.addEventListener("submit", (event) => {
     const form = event.target as HTMLFormElement | null;

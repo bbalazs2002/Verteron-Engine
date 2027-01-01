@@ -1,5 +1,6 @@
 <%- include('partials/head') %>
 <section class="narrow">
+  <div class="stage" data-body="core" aria-hidden="true"></div>
   <h1>Sign in</h1>
   <% if (error) { %><p class="alert err" role="alert"><%= error %></p><% } %>
   <form method="post" action="<%= base %>/login" class="stack">

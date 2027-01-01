@@ -176,6 +176,18 @@ Style: `WindowRounding 0`, `ChildRounding 6`, `FrameRounding 4` (buttons via a `
   CSS tokens above verbatim (`landing.css` is the reference).
 - The website hero follows the style of `mockups/landing.html` (its copy is a placeholder). All shipped
   surfaces are in English.
+- **The website's look** (user's request, 2027-01-01: futuristic, with a Star Trek mood but no LCARS panels; palette, logo
+  and Verteron Display stay). It applies to the website only, not to the editor:
+  - **Backdrop** (`server/client/space/`, WebGL2 so that it also runs without WebGPU): a slow star field that opens the
+    first page of a visit with a short warp jump, and bodies placed by `<div class="stage" data-body="core">` (`core`,
+    `knot`, `blocks`, `crystal`, `courier`). A slanted plane splits each body into lit hull and glowing wireframe. Bodies
+    need an open band behind them: a `hull` band covers the canvas.
+  - **Dividers:** never a horizontal rule. `.bolt` (lightning) and `.slash` close the `.band.hull` sections.
+  - **Panels:** cut corners in place of rounded ones (`--edge`, `--fill`, `--cut` in `site.css`).
+  - **Arrival:** `.enter` on load, `data-reveal` on scroll. Without JavaScript everything is simply visible.
+  - **Limits:** documentation text stays on a calm, nearly opaque plate. Animation follows `prefers-reduced-motion` and
+    the footer's Stop animations button. Beam and particle may be decorative here: beam for the lit side and the cut,
+    particle for the wireframe.
 - Accessibility: text/background pairs meet WCAG AA (text on bg ≈ 17:1, text-muted on surface ≈ 7:1,
   text-dim on surface ≈ 3.6:1, so text-dim is only for labels and non-essential text); focus is always
   visible (2 px particle-hover outline).
