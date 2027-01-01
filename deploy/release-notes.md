@@ -2,6 +2,17 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.8.7: Spire GPU test variants
+
+A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
+
+- File > Load demo > Spire GPU tests loads Spire without one feature, to find what hangs the GPU on shots:
+  **No particles** (no particle emitter), **No game lights** (the game creates no light), **No relief** (no
+  cone step ray march), **No shot effects** (a shot spawns nothing) and **Minimal** (all of them and no
+  shadows). The HUD's bottom left corner names the variant.
+
+- No new settings, volumes or migrations: updating from 0.8.6 needs no input (Installer 0.6.1 or newer).
+
 ## New in 0.8.6: Clicks that do not stick, input independent of the frame
 
 A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
