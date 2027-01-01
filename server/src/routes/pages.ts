@@ -33,6 +33,7 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
         user: request.auth?.user ?? null,
         csrf: request.auth?.csrfToken ?? "",
         registrationOpen: ctx.config.registration === "open",
+        section: request.url.split(/[/?]/)[1] ?? "", // the top menu entry of the page: /docs/sdk -> docs
         ...extra,
     });
 

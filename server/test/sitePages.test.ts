@@ -59,6 +59,14 @@ for (const base of ["", "/verteron"]) {
             assert.doesNotMatch(String((await get(`${base}/`)).headers["content-security-policy"]), /unsafe-inline/);
         });
 
+        test("the menu marks the current page", async () => {
+            const current = async (url: string) => [...(await get(base + url)).body.split("</header>")[0]!.matchAll(/href="([^"]*)" aria-current="page"/g)].map((m) => m[1]);
+            assert.deepEqual(await current("/features"), [`${base}/features`]);
+            assert.deepEqual(await current("/docs/sdk"), [`${base}/docs`]);
+            assert.deepEqual(await current("/login?next=x"), [`${base}/login`]);
+            assert.deepEqual(await current("/"), []);
+        });
+
         test("an unknown documentation page is a 404", async () => {
             assert.equal((await get(`${base}/docs/nope`)).statusCode, 404);
         });

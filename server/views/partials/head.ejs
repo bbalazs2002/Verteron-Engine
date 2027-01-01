@@ -10,20 +10,21 @@
 </head>
 <body>
 <canvas id="space" aria-hidden="true"<% if (locals.warp) { %> data-warp<% } %>></canvas>
+<% const here = (name) => locals.section === name ? ' aria-current="page"' : ''; %>
 <header class="topbar">
   <a class="brand" href="<%= base %><%= user ? '/projects' : '/' %>"><img src="<%= base %>/static/brand/verteron-mark.svg" alt="" width="22" height="22"><span>VERTERON</span></a>
-  <nav>
-    <a href="<%= base %>/features">Features</a>
-    <a href="<%= base %>/docs">Docs</a>
-    <a href="<%= base %>/download">Download</a>
-    <a href="<%= base %>/browser-check">Browser check</a>
+  <nav aria-label="Main">
+    <a href="<%= base %>/features"<%- here('features') %>>Features</a>
+    <a href="<%= base %>/docs"<%- here('docs') %>>Docs</a>
+    <a href="<%= base %>/download"<%- here('download') %>>Download</a>
+    <a href="<%= base %>/browser-check"<%- here('browser-check') %>>Browser check</a>
     <% if (user) { %>
-      <a href="<%= base %>/projects">Projects</a>
-      <a href="<%= base %>/account">Account</a>
+      <a href="<%= base %>/projects"<%- here('projects') %>>Projects</a>
+      <a href="<%= base %>/account"<%- here('account') %>>Account</a>
       <form method="post" action="<%= base %>/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">Sign out</button></form>
     <% } else { %>
-      <a href="<%= base %>/login">Sign in</a>
-      <% if (registrationOpen) { %><a class="btn-beam small" href="<%= base %>/register">Create account</a><% } %>
+      <a href="<%= base %>/login"<%- here('login') %>>Sign in</a>
+      <% if (registrationOpen) { %><a class="btn-beam small" href="<%= base %>/register"<%- here('register') %>>Create account</a><% } %>
     <% } %>
   </nav>
 </header>

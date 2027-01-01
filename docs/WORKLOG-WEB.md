@@ -75,6 +75,7 @@ Rules to keep:
 ### In review (pull request from `web`)
 
 - [x] The animated logo opens the landing page (user, 2027-01-01).
+- [x] Top menu: slashes between the entries, the current page highlighted (user, 2027-01-01).
 
 ### Next
 

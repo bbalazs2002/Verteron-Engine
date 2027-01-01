@@ -122,7 +122,17 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-even
 .topbar::after { bottom: 1.5px; background: var(--verteron-surface); }
 .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--verteron-beam-hover);
   font-family: var(--font-display); font-weight: 400; font-size: 16px; }
-.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; font-size: 13px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; font-size: 13px; isolation: isolate; }
+/* Entries are parted by slashes; the current page stands on a lit slanted plate. */
+.topbar nav > :not(.btn-beam) { position: relative; padding: 5px 14px; }
+.topbar nav > :not(.btn-beam):not(:last-child)::after { content: ""; position: absolute; right: -4px; top: 50%; width: 8px; height: 18px; margin-top: -9px;
+  background: linear-gradient(var(--verteron-beam), var(--verteron-particle)); clip-path: polygon(calc(100% - 1.5px) 0, 100% 0, 1.5px 100%, 0 100%); }
+.topbar nav > .btn-beam { margin-left: 12px; }
+.topbar nav a[aria-current]:not(.btn-beam) { color: var(--verteron-beam-hover); }
+.topbar nav a[aria-current]:not(.btn-beam)::before { content: ""; position: absolute; inset: 0 2px; z-index: -1;
+  background: linear-gradient(var(--verteron-beam), var(--verteron-beam)) 0 100% / 100% 2px no-repeat, rgba(245, 158, 11, 0.2);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.topbar nav a.btn-beam[aria-current] { filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.7)); }
 .topbar nav a { color: var(--verteron-text-muted); text-decoration: none; }
 .topbar nav a:hover { color: var(--verteron-text); }
 .topbar nav a.btn-beam { color: var(--verteron-bg); }
@@ -338,6 +348,7 @@ input[aria-invalid=true] { border-color: var(--verteron-err); }
 .foot button.link { font-size: 12px; text-decoration: underline; }
 
 @media (max-width: 760px) {
+  .topbar nav { margin-left: -14px; }
   .hero, .split, .feature, .feature.flip { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .feature.flip > :first-child { order: 0; }
   .hero { padding: 1.5rem 1.25rem 2rem; }
