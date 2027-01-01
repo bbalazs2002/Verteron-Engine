@@ -1,0 +1,33 @@
+<%- include('partials/head') %>
+<section class="page">
+  <h1 class="display-title">Download</h1>
+  <p class="lead">The editor runs in the browser and needs no download. These packages are for working on your own
+    computer or server.</p>
+  <section class="download" id="sdk">
+    <h2>Verteron SDK <%= sdk.version %><% if (sdk.experimental) { %> <span class="tag-experimental">Experimental</span><% } %></h2>
+    <p>Build, check and export game code on your own computer, with your own IDE. Needs Linux, macOS or WSL, and
+      Emscripten.</p>
+    <% if (sdk.experimental) { %><p class="alert warn">SDK versions before 1.0.0 are experimental: an update can require changes
+      in your code. The first stable version will be v1.0.0.</p><% } %>
+    <div class="actions">
+      <a class="btn-beam" href="<%= sdk.zip %>">Download .zip</a>
+      <a class="btn-ghost" href="<%= sdk.tarGz %>">Download .tar.gz</a>
+      <a class="btn-ghost" href="<%= base %>/docs/sdk">How to use the SDK</a>
+    </div>
+    <p class="hint">Checksums are on the <a href="<%= sdk.page %>">release page</a>.</p>
+  </section>
+  <section class="download" id="server">
+    <h2>Your own Verteron server</h2>
+    <p>Run the editor, the accounts and the game code compiler on your own machine with Docker.</p>
+    <div class="actions">
+      <a class="btn-ghost" href="<%= base %>/docs/self-hosting">How to install it</a>
+      <a class="btn-ghost" href="<%= repository %>/releases">All releases</a>
+    </div>
+  </section>
+  <section class="download" id="source">
+    <h2>Source code</h2>
+    <p>The engine, the editor and this website are open source under the MIT license.</p>
+    <div class="actions"><a class="btn-ghost" href="<%= repository %>">Verteron on GitHub</a></div>
+  </section>
+</section>
+<%- include('partials/foot') %>

@@ -1,10 +1,12 @@
-/* Verteron app pages. Tokens: docs/design/VisualDesign.md (CSS custom properties verbatim). */
-@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/static/fonts/Inter-Regular.ttf") format("truetype"); }
-@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/static/fonts/Inter-SemiBold.ttf") format("truetype"); }
-@font-face { font-family: "Verteron Display"; font-weight: 400; font-display: swap; src: url("/static/fonts/VerteronDisplay-Regular.ttf") format("truetype"); }
-@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url("/static/fonts/JetBrainsMono-Regular.ttf") format("truetype"); }
+/* Verteron app pages. Tokens: docs/design/VisualDesign.md (CSS custom properties verbatim).
+   URLs are relative to this file, so that they work under any BASE_PATH. */
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("../fonts/Inter-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("../fonts/Inter-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Verteron Display"; font-weight: 400; font-display: swap; src: url("../fonts/VerteronDisplay-Regular.ttf") format("truetype"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url("../fonts/JetBrainsMono-Regular.ttf") format("truetype"); }
 
 :root {
+  color-scheme: dark;
   --verteron-bg: #0b0d12;
   --verteron-surface: #121620;
   --verteron-elevated: #1a2030;
@@ -39,11 +41,11 @@ h2 { font-size: 1.1rem; margin: 2rem 0 0.75rem; }
 .muted { color: var(--verteron-text-muted); }
 
 /* Top bar (44 px, beam-tinted border like the editor). */
-.topbar { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+.topbar { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; padding: 6px 16px;
           background: var(--verteron-surface); border-bottom: 1px solid var(--verteron-border-beam); }
 .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--verteron-beam-hover);
          font-family: "Verteron Display", "Inter", system-ui, sans-serif; font-weight: 400; font-size: 15px; }
-.topbar nav { display: flex; align-items: center; gap: 16px; font-size: 13px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; }
 .topbar nav a { color: var(--verteron-text-muted); text-decoration: none; }
 .topbar nav a:hover { color: var(--verteron-text); }
 .topbar nav a.btn-beam { color: var(--verteron-bg); }
@@ -192,3 +194,68 @@ input[aria-invalid=true] { border-color: var(--verteron-err); }
 .error-page { text-align: center; }
 .error-logo { height: 40px; margin-bottom: 1rem; }
 .foot { padding: 1rem; text-align: center; color: var(--verteron-text-dim); font-size: 12px; border-top: 1px solid var(--verteron-border); }
+
+/* Landing blocks: short texts that lead to the subpages. */
+.section { max-width: 1160px; margin: 0 auto; padding: 3.5rem 1.5rem 0; }
+.section:last-child { padding-bottom: 4rem; }
+.section > h2, .feature h2 { margin: 0 0 0.75rem; font-size: 1.35rem; letter-spacing: -0.01em; }
+.section > .lead { margin-bottom: 1.5rem; }
+.blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.block { display: flex; flex-direction: column; gap: 8px; padding: 1.25rem; border: 1px solid var(--verteron-border);
+  border-radius: 6px; background: var(--verteron-surface); color: var(--verteron-text-muted); text-decoration: none; }
+.block:hover { border-color: var(--verteron-border-beam); background: var(--verteron-elevated); color: var(--verteron-text-muted); }
+.block h2, .block h3 { margin: 0; font-size: 1.05rem; color: var(--verteron-text); }
+.block p { margin: 0; flex: 1; }
+.block .more { color: var(--verteron-accent-sky); font-size: 14px; }
+.block:hover .more { color: var(--verteron-beam-hover); }
+.shot { margin: 0; }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--verteron-border); border-radius: 6px; }
+.shot figcaption { margin-top: 8px; color: var(--verteron-text-muted); font-size: 13px; }
+.tag-experimental { display: inline-block; padding: 0.1rem 0.55rem; border: 1px solid rgba(234, 179, 8, 0.5); border-radius: 999px;
+  background: rgba(234, 179, 8, 0.1); color: #fde68a; font: 12px/1.6 var(--font-sans); letter-spacing: 0; vertical-align: middle; }
+
+/* Features. */
+.page { max-width: 1160px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+.feature { display: grid; grid-template-columns: 1fr 1.15fr; gap: 2.5rem; align-items: center; padding: 2.5rem 0;
+  border-top: 1px solid var(--verteron-border); scroll-margin-top: 1rem; }
+.feature.text-only { grid-template-columns: 1fr; }
+.feature > * { min-width: 0; }
+.feature p, .feature ul { margin: 0 0 1rem; color: var(--verteron-text-muted); max-width: 65ch; }
+.feature ul { padding-left: 1.2rem; }
+.feature li { margin: 0.35rem 0; }
+
+/* Download. */
+.download { margin: 0 0 16px; padding: 1.5rem; border: 1px solid var(--verteron-border); border-radius: 6px; background: var(--verteron-surface); }
+.download h2 { margin: 0 0 0.5rem; }
+.download p { color: var(--verteron-text-muted); max-width: 70ch; }
+.download .alert { color: #fde68a; }
+
+/* Documentation: a list of the pages beside the text. */
+.docs { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 3rem; max-width: 1060px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+.docs-nav { display: flex; flex-direction: column; gap: 2px; align-self: start; position: sticky; top: 1rem; font-size: 14px; }
+.docs-nav a { padding: 0.35rem 0.7rem; border-left: 2px solid var(--verteron-border); color: var(--verteron-text-muted); text-decoration: none; }
+.docs-nav a:hover { color: var(--verteron-text); }
+.docs-nav a[aria-current] { border-left-color: var(--verteron-beam); color: var(--verteron-beam-hover); }
+.prose { max-width: 74ch; }
+.prose h2 { margin: 2.25rem 0 0.75rem; font-size: 1.3rem; }
+.prose h3 { margin: 1.75rem 0 0.5rem; font-size: 1.05rem; }
+.prose h2, .prose h3 { scroll-margin-top: 1rem; }
+.prose li { margin: 0.35rem 0; }
+.prose img { display: block; max-width: 100%; height: auto; margin: 1.25rem 0; border: 1px solid var(--verteron-border); border-radius: 6px; }
+.prose code { padding: 0.1rem 0.35rem; border-radius: 4px; background: var(--verteron-elevated); font: 0.87em var(--font-mono); overflow-wrap: anywhere; }
+.prose pre { padding: 1rem 1.1rem; border: 1px solid var(--verteron-border); border-radius: 6px; background: var(--verteron-surface); overflow-x: auto; }
+.prose pre code { padding: 0; background: none; font: 13px/1.65 var(--font-mono); overflow-wrap: normal; }
+.prose blockquote { margin: 1.25rem 0; padding: 0.1rem 1rem; border: 1px solid rgba(234, 179, 8, 0.5); border-radius: 6px; background: rgba(234, 179, 8, 0.08); }
+.table-wrap { overflow-x: auto; margin: 1rem 0; }
+.prose table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.prose th, .prose td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--verteron-border); text-align: left; vertical-align: top; }
+.prose th { color: var(--verteron-text-muted); font-weight: 600; }
+.docs-next { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--verteron-border); }
+
+@media (max-width: 860px) {
+  .feature { grid-template-columns: 1fr; gap: 1.25rem; }
+  .docs { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .docs-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .hero { padding: 3rem 1.25rem; }
+  .hero-inner > * { min-width: 0; }
+}

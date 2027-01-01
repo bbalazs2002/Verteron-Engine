@@ -1,6 +1,6 @@
 # Verteron app service
 
-Web pages (accounts, projects, browser check), the project API and the editor page. Node.js 26.15.1 (pinned, see below), TypeScript, Fastify,
+Web pages (landing, features, download, documentation, accounts, projects, browser check), the project API and the editor page. Node.js 26.15.1 (pinned, see below), TypeScript, Fastify,
 EJS, PostgreSQL. Design: [docs/Architecture.md](../docs/Architecture.md) sections 12–13 and 15.
 
 ## Develop
@@ -62,7 +62,11 @@ emsdk (`EMSDK=/opt/emsdk node --test dist/test/compiler.test.js`).
   `services/` (projects, saves, blobs, uploads, builds, maintenance), `repositories/` (PostgreSQL +
   memory), `storage/` (blob store), `db/` (migrations), `compiler/` (the compiler service and the SDK's `vt` tool).
 - `client/` browser code: `editor/` (bridge, working copy, sync, local folder, Monaco, ZIP, builds), `site.ts`.
-- `views/` EJS pages, `public/css/`, `migrations/`, `scripts/` (bundling, SDK package, CI session helper).
+- `views/` EJS pages, `public/css/`, `public/img/` (screenshots from the CI artifacts), `migrations/`, `scripts/`
+  (bundling, SDK package, CI session helper).
+- `generated/site.json` (ignored by git): the documentation pages, rendered from `docs/guide/*.md`, and the SDK version
+  (`sdk/VERSION`), made by `npm run build` (`scripts/site-content.mjs`). A new guide page must be added to `PAGES`
+  there.
 
 ## Node.js version
 

@@ -1,16 +1,19 @@
-// Server-rendered pages (EJS): landing, browser check, sign-in, registration, projects, account.
+// Server-rendered pages (EJS): landing, features, download, documentation, browser check, sign-in,
+// registration, projects, account.
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import { type AppContext, SESSION_COOKIE } from "../http/context.js";
 import { safeNext } from "../http/security.js";
 import { HttpError } from "../services/errors.js";
+import { loadSiteContent } from "../services/siteContent.js";
 
 type Form = Record<string, string | undefined>;
 
 export async function pageRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
     const AUTH_RATE = { config: { rateLimit: { max: ctx.config.authRatePerMinute, timeWindow: "1 minute" } } };
     const base = ctx.config.base;
+    const site = await loadSiteContent(ctx.config.rootDir);
     const url = (path: string): string => `${base}${path}`;
     const cookiePath = base === "" ? "/" : `${base}/`;
     const setSessionCookie = (reply: FastifyReply, token: string): void => {
@@ -36,12 +39,33 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
     app.get("/", async (request, reply) => {
         if (request.auth) return reply.redirect(url("/projects"));
-        return reply.view("landing.ejs", page(request, { title: "Verteron Engine" }));
+        return reply.view("landing.ejs", page(request, { title: "Verteron Engine", sdk: site.sdk }));
     });
 
     // Whether the visitor's browser can run the editor (WebGPU, WebAssembly threads, ...): checked client-side.
     app.get("/browser-check", async (request, reply) => {
         return reply.view("browser-check.ejs", page(request, { title: "Browser check" }));
+    });
+
+    // --- Public pages: what the engine can do, downloads and the user guide (docs/guide) ----------------
+
+    app.get("/features", async (request, reply) => {
+        return reply.view("features.ejs", page(request, { title: "Features", sdk: site.sdk }));
+    });
+
+    app.get("/download", async (request, reply) => {
+        return reply.view("download.ejs", page(request, { title: "Download", sdk: site.sdk, repository: site.repository }));
+    });
+
+    app.get("/docs", async (request, reply) => {
+        return reply.view("docs-index.ejs", page(request, { title: "Documentation", guide: site.guide, repository: site.repository }));
+    });
+
+    app.get("/docs/:slug", async (request, reply) => {
+        const index = site.guide.findIndex((g) => g.slug === (request.params as { slug: string }).slug);
+        const current = site.guide[index];
+        if (!current) throw new HttpError(404, "This page does not exist.");
+        return reply.view("docs-page.ejs", page(request, { title: current.title, guide: site.guide, current, next: site.guide[index + 1] ?? null }));
     });
 
     // --- Sign-in and registration ---------------------------------------------------------------------

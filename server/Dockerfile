@@ -14,6 +14,9 @@ RUN npm ci --no-audit --no-fund
 COPY server/ ./
 COPY docs/design/logos /src/docs/design/logos
 COPY editor/assets/fonts /src/editor/assets/fonts
+# The website's documentation pages and the SDK version they show (scripts/site-content.mjs).
+COPY docs/guide /src/docs/guide
+COPY sdk/VERSION /src/sdk/VERSION
 RUN npm run build && npm prune --omit=dev
 # Production dependencies without what only development reads: source maps, TypeScript sources and
 # declarations, docs (licenses stay), tests, benchmarks and examples (about 28 MB to 8 MB).
@@ -48,6 +51,7 @@ COPY --from=build /src/server/package.json ./
 COPY --from=build /src/server/node_modules ./node_modules
 COPY --from=build /src/server/dist/src ./dist/src
 COPY --from=build /src/server/public ./public
+COPY --from=build /src/server/generated ./generated
 COPY --from=build /src/server/views ./views
 COPY --from=build /src/server/migrations ./migrations
 COPY build/web-release/editor/index.html build/web-release/editor/index.js build/web-release/editor/index.wasm ./editor/

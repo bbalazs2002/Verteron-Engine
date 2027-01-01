@@ -1,5 +1,8 @@
 # Verteron SDK
 
+> **Experimental.** Every SDK version before 1.0.0 is experimental: an update can require changes in your game
+> code. The first stable version will be v1.0.0.
+
 Build Verteron game code on your own machine. The editor builds game code on the server; the SDK gives you
 the same build locally, for offline work, your own IDE, or servers without the compiler service.
 
@@ -43,7 +46,7 @@ folder as the editor's *File > Export game*.
 
 ### Using it with the editor
 
-Choose the project folder as the editor's **local workspace folder** (Content Browser, *Choose folder…*). The
+Open the project folder in the editor with *File > Open local folder…*. The
 editor mirrors the folder both ways: when `vt build` writes `build/game.wasm`, the editor loads the new
 module and keeps the scene's state (hot reload). On a server with the compiler service the editor also
 builds by itself when a source changes (*File > Build on save*); turn that off if you build locally.
