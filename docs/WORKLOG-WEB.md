@@ -81,7 +81,6 @@ Rules to keep:
       `docs/guide/editor.md`.
 - [ ] When SDK 1.0.0 is released, remove the experimental notes from README, `docs/guide/` (`sdk.md`,
       `game-code.md`) and `sdk/README.md`.
-- [ ] Open question: mark the published `sdk-v0.*` GitHub releases, and the release workflow, as experimental too?
 
 ### Noticed in the review
 
@@ -95,3 +94,4 @@ Rules to keep:
 | 2027-01-01 | Authentication will move to a central Installer module, so the current sign-in, registration and account features stay as they are (user). |
 | 2027-01-01 | The site may be split into subpages; the landing page holds only short blocks that point to them (user). |
 | 2027-01-01 | Every SDK version before v1.0.0 is experimental; v1.0.0 will be the first stable one (user). |
+| 2027-01-01 | Marking the published `sdk-v0.*` GitHub releases as experimental is done by the engine session, not here (user). |
