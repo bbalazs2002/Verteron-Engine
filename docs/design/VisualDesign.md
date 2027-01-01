@@ -68,7 +68,9 @@ editor's loading screen uses `verteron-logo-dark-animated.svg` rendered as two a
 `verteron-logo-dark-intro.webp` (played once, 7.2 s) and `verteron-logo-dark-loop.webp` (the seamless 6.4 s
 idle loop): an SVG animation stops while the page's main thread is busy (the engine's start-up), an animated
 image keeps playing. The *Loader logo* workflow renders them (`tools/logo/render_loader_webp.mjs`); it runs only
-when started by hand (Run workflow) after the SVG changes; commit its artifact to `docs/design/logos/`. The SVG's endless animations therefore share a 6.4 s
+when started by hand (Run workflow) after the SVG changes; commit its artifact to `docs/design/logos/`. The grid's bend under the falling particle is SMIL
+(`<animate>`), not CSS: the renderer pauses and seeks the SVG's own clock as well, so that the grid stays flat
+until the particle lands. The SVG's endless animations therefore share a 6.4 s
 period and all run by 7.2 s. Limitation (checked by the user, 2026-12-31): this holds on desktop
 Chrome; on a phone the animated WebP stops too while the main thread is blocked, so the loader may still
 pause briefly there. Accepted: the editor targets desktop browsers.
@@ -191,7 +193,7 @@ copy them, nobody redraws them.
 | `verteron-icon.svg` | Framed symbol: favicon of every web surface, app icon |
 | `verteron-mark-1024.png` | Raster mark for places that need a bitmap (social previews, store listings, native icon generation) |
 | `*-animated.svg` | Intro animation (CSS keyframes, about 4 s) followed by an endless idle loop (glow, hover, particles; one 6.4 s period; disabled under `prefers-reduced-motion`): reserved for loading screens (runtime and editor start-up) |
-| `verteron-logo-dark-intro.webp`, `-loop.webp` | The dark animated logo as animated WebP (1.5× of 360 px, 25 fps, quality 55, with alpha; 658 + 760 KB, chosen on a comparison page of the rendered variants): the editor's loading screen |
+| `verteron-logo-dark-intro.webp`, `-loop.webp` | The dark animated logo as animated WebP (1.5× of 360 px, 25 fps, quality 55, with alpha; 664 + 742 KB, chosen on a comparison page of the rendered variants): the editor's loading screen |
 
 Current uses: favicon (`verteron-icon.svg`) in the runtime shell and in both mockups; the runtime
 shell's error page shows `verteron-logo-dark.svg` (both copied into `brand/` next to `index.html` by
