@@ -10,7 +10,21 @@
   <!-- The intro is fetched whole before it is shown (see the script): as="fetch" matches that request. -->
   <link rel="preload" id="loader-intro-url" href="brand/verteron-logo-dark-intro.webp" as="fetch" crossorigin="anonymous" fetchpriority="high">
   <link rel="preload" href="brand/verteron-logo-dark-loop.webp" as="image" type="image/webp">
+  <script>
+    // Arriving from a website page with an animated navigation: skip the view transition before the first
+    // rendering and keep its aborted promises from counting as the editor's errors (see showFatal).
+    window.addEventListener('pagereveal', function (e) {
+      var transition = e.viewTransition;
+      if (!transition) return;
+      [transition.ready, transition.finished, transition.updateCallbackDone].forEach(function (promise) {
+        if (promise && promise.catch) promise.catch(function () {});
+      });
+      try { transition.skipTransition(); } catch (error) { /* already finished */ }
+    });
+  </script>
   <style>
+    /* No animated navigation into the editor (the website opts in with @view-transition). */
+    @view-transition { navigation: none; }
     /* Verteron design tokens (docs/design/VisualDesign.md). Fonts fall back to system fonts here:
        the shell must not wait for web fonts before showing loading or error states. */
     :root {
@@ -215,7 +229,18 @@
       verteronShowError('The application stopped unexpectedly', details);
     }
     window.addEventListener('error', function (e) { showFatal(e.error || e.message); });
-    window.addEventListener('unhandledrejection', function (e) { showFatal(e.reason); });
+    window.addEventListener('unhandledrejection', function (e) {
+      if (isViewTransitionAbort(e.reason)) { e.preventDefault(); return; }
+      showFatal(e.reason);
+    });
+    // The website's pages animate navigations (cross-document view transitions); the editor does not take part.
+    // Arriving from them the browser aborts the transition and rejects its promises: that is not an error of the
+    // editor, so the transition is skipped quietly (and any rejection it still causes is ignored above).
+    function isViewTransitionAbort(reason) {
+      return !!reason && (reason.name === 'AbortError' || reason.name === 'InvalidStateError') &&
+             /transition/i.test(String(reason.message));
+    }
+    // (The pagereveal handler that skips it is in <head>: it must exist before the first rendering.)
 
     function webGpuHelpHtml() {
       const linux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
