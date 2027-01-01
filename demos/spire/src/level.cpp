@@ -20,7 +20,9 @@ void CheckpointSystem(vt::SystemContext& ctx) {
                                                                          checkpoint->index > player->checkpoint) {
             player->checkpoint = checkpoint->index;
             player->respawn = checkpoint->spawn;
-            ShowMessage(*game, checkpoint->label.CStr());
+            // The crates section ends at a gap that only the lift stone bridges: say how to raise it.
+            ShowMessage(*game, checkpoint->index == 2 ? "Checkpoint! Shoot the blue target for the lift" : checkpoint->label.CStr(),
+                        checkpoint->index == 2 ? 5.0f : 2.5f);
         }
         if (Finish* finish = ctx.Get<Finish>(other); finish != nullptr && !finish->reached) {
             finish->reached = true;

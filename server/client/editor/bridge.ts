@@ -206,9 +206,12 @@ function start(boot: Bootstrap): void {
         input.addEventListener("change", () => {
             const file = input.files?.[0];
             if (!file) return;
-            void replaceWithZip(file, before).catch((error: unknown) => {
-                emit({ type: "message", level: "error", text: `import project: ${(error as Error).message ?? String(error)}` });
-            });
+            // The editor shows a blocking window from the first "import" event until "done" or "failed".
+            emit({ type: "import", state: "running", text: `Reading ${file.name}` });
+            void replaceWithZip(file, before).then(
+                () => emit({ type: "import", state: "done", text: "" }),
+                (error: unknown) => emit({ type: "import", state: "failed", text: (error as Error).message ?? String(error) }),
+            );
         });
         input.click();
     }
@@ -218,12 +221,15 @@ function start(boot: Bootstrap): void {
         const plan = planImport(file.name, await readZip(new Uint8Array(await file.arrayBuffer())));
         const tooLarge = plan.files.find((f) => f.data.length > boot.limits.maxBlobBytes);
         if (tooLarge) throw new Error(`${tooLarge.path} is larger than the ${Math.round(boot.limits.maxBlobBytes / 1048576)} MB a file may have.`);
+        emit({ type: "import", state: "running", text: "Waiting for the save before the import" });
         if (!(await before)) throw new Error("the project could not be saved first, so nothing was replaced (see the save error).");
+        emit({ type: "import", state: "running", text: `Writing ${plan.files.length} files` });
         await queue(async () => {
             copy!.clear();
             copy!.ensureRoot();
             for (const entry of plan.files) copy!.write(entry.path, entry.data);
             emit({ type: "message", level: "info", text: `import project: ${plan.files.length} files from ${file.name}; saving` });
+            emit({ type: "import", state: "running", text: "Saving the imported project" });
             const { save } = await sync!.save("autosave", "");
             emit({ type: "restored", save: saveEvent(save) });
             void workspace?.mirror(copy!.list().map((f) => f.path));

@@ -172,6 +172,7 @@ void WeaponSystem(vt::SystemContext& ctx) {
         return;
     }
     if (!vt::PointerLocked()) {
+        vt::Log("Spire: the click asks for the pointer (no shot)");
         vt::LockPointer(true); // the first click (after Escape) takes the pointer again
         return;
     }
@@ -192,6 +193,7 @@ void WeaponSystem(vt::SystemContext& ctx) {
         return;
     }
     if (const Target* target = ctx.Read<Target>(hit.entity); target != nullptr && target->alive) {
+        vt::Log("Spire: shot hit a target");
         ExplodeTarget(ctx, hit.entity, hit.point);
     } else {
         vt::AddImpulse(hit.entity, direction * 4.0f); // crates react to shots (static bodies ignore it)

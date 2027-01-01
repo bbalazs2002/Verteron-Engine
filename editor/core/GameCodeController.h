@@ -57,8 +57,8 @@ public:
     // Keyboard for the game (Play mode only; released when Play stops).
     void OnKey(u32 keyCode, bool down);
     void ReleaseKeys() { m_game->Host().ClearKeys(); }
-    // Ctrl+Shift+Esc / Shift+F1 while playing: the keyboard and the mouse go back to the editor (the pointer is
-    // unlocked) until the viewport is clicked. False when the game did not have them.
+    // Shift+Esc while playing: the keyboard and the mouse go back to the editor (the pointer is unlocked) until the
+    // viewport is clicked. False when the game did not have them. A plain Escape stays the game's (its menu).
     bool ReleaseInput();
 
     // Automatic build: true once the debounce time after a source change has passed (then it resets).
@@ -100,6 +100,7 @@ private:
     std::vector<PendingComponent> m_pending;
     std::string m_statusText;
     bool m_playing = false;
+    bool m_wasLocked = false; // the pointer was locked last frame (a lost lock with Shift down is Shift+Esc)
     bool m_loadIsReload = false;
     bool m_autoBuild = true;
     f64 m_buildAt = -1.0; // when the debounced automatic build is due (< 0: none)

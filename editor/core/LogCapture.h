@@ -37,6 +37,9 @@ private:
     usize m_counts[6] = {};
 };
 
+// Lines as clipboard text, one per line; warnings and errors keep their level as a prefix ("warning: ...").
+std::string LogLinesText(const std::vector<LogBuffer::Line>& lines);
+
 // Installs a sink that writes to `buffer` and to the console (replaces the log's sinks).
 void InstallLogCapture(std::shared_ptr<LogBuffer> buffer);
 

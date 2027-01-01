@@ -189,7 +189,7 @@ void EditorShell::SaveLayoutIfNeeded() {
 }
 
 bool EditorShell::WantsContinuousRedraw() const {
-    if (m_context.Mode() == EditorMode::Play || !m_focusRequests.empty()) {
+    if (m_context.Mode() == EditorMode::Play || !m_focusRequests.empty() || m_context.Blocked()) {
         return true;
     }
     for (const PanelRegistry::Entry& entry : m_panels.Entries()) {
@@ -392,6 +392,9 @@ void EditorShell::OpenPanel(std::string_view id) {
 }
 
 void EditorShell::HandleShortcuts() {
+    if (m_context.Blocked()) {
+        return; // a modal task (the project import) runs
+    }
     const ImGuiInputFlags global = ImGuiInputFlags_RouteGlobal;
     // Shift+Space: maximize the focused panel or restore (not while typing: it would be a space).
     if (!ImGui::GetIO().WantTextInput && ImGui::Shortcut(ImGuiMod_Shift | ImGuiKey_Space, global)) {

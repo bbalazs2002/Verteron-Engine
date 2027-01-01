@@ -847,13 +847,17 @@ jelenetben megmaradnak (`PendingComponent`), és a típus regisztrálásakor vis
   `vt::LockPointer` (a böngésző Pointer Lock API-ja; a kérést a futtató a képkocka végén teljesíti, az Esc
   mindig felold, a Stop is). A lekérdezések párhuzamos query-ből is hívhatók (csak olvasnak).
 - **Szerkesztőben** Play módban a viewport egere és (szövegmező fókusza nélkül) a billentyűzet a játéké;
-  Pause alatt az elmozdulás nem gyűlik. A játék a Play indításakor kapja meg a bemenetet. **Ctrl+Shift+Esc** vagy
-  **Shift+F1** visszaadja a szerkesztőnek: a pointer lock feloldódik, és a játék nem kap billentyűt, egeret,
-  UI-kattintást, és a pointert sem foghatja el. A bemenet csak a viewportra kattintva tér vissza a játékhoz, és ez
-  a kattintás nem a játéké; addig a viewport tetején egy felirat jelzi. Windows a Ctrl+Shift+Esc-et a Feladatkezelőnek
-  tartja meg, ezért ott a Shift+F1 használható. Az Esc a játéké (például a játékbeli menühöz); pointer lock
-  alatt a böngésző is feloldja vele a zárat. A zárolt pointer nyers egérmozgást kér (`unadjustedMovement`, ahol
-  támogatott), mert a Chromium igazított mozgása néha egy eseményben nagyot ugrik.
+  Pause alatt az elmozdulás nem gyűlik. A játék a Play indításakor kapja meg a bemenetet. Egyedül a **Shift+Esc**
+  adja vissza a szerkesztőnek: a pointer lock feloldódik, és a játék nem kap billentyűt, egeret, UI-kattintást,
+  és a pointert sem foghatja el. A bemenet csak a viewportra kattintva tér vissza a játékhoz, és ez a kattintás
+  nem a játéké; addig a viewport tetején egy felirat jelzi. Pointer lock alatt a böngésző az Esc-et magának
+  tartja (feloldja a zárat, a billentyűt legfeljebb utána adja tovább), ezért a zár elvesztése lenyomott
+  Shifttel is Shift+Esc-nek számít. Az Esc a játéké (például a játékbeli menühöz): a zár nélkül is a játéknál
+  marad a bemenet, a viewport sarkában egy felirat mondja, hogy a Shift+Esc adja vissza. A zárolt pointer nyers
+  egérmozgást kér (`unadjustedMovement`, ahol támogatott; `?rawpointer=0` az URL-ben kikapcsolja), mert a
+  Chromium igazított mozgása néha egy eseményben nagyot ugrik. A GPU-eszköz elvesztésekor a hibaoldal és a
+  napló a szerkesztő állapotát (mód, entitások, fények, emitterek) és az utolsó pointer lock kérés idejét is
+  kiírja.
 
 ---
 
@@ -877,7 +881,10 @@ registry.Register<OutlinerPanel>();
 ```
 
 - Panelek: Viewport, Outliner, Details, Content Browser (modellek, alakzatok, anyagok, fájlkezelő), Output
-  Log, Compute Passes, Settings, Code Editor, Uploads. A panelek csak az `EditorContext` homlokzatot és az
+  Log (tördelt sorok; kattintással, Shift- és Ctrl-kattintással kijelölhető, Ctrl+C-vel és a helyi menüből
+  másolható, a *Copy all* a teljes naplót másolja), Compute Passes, Settings, Code Editor, Uploads. A projekt
+  importja alatt egy modális ablak blokkolja a szerkesztőt (`EditorContext::Blocked`: nincs gyorsbillentyű,
+  a játék nem kap bemenetet). A panelek csak az `EditorContext` homlokzatot és az
   eseményeket látják. A panel a fülén maximalizálható; a szerkesztő teljes képernyőre váltható.
 - Szerkesztési modell: minden módosítás `IUndoableCommand` (256 lépés, a húzások összeolvadnak);
   létrehozás és törlés `EntitySnapshot`-tal ugyanazokat az entitásokat (index + generáció) állítja vissza.
@@ -1101,10 +1108,12 @@ exportkvóta, és több (2) főverzió SDK-ja egy image-ben.
   megkívánja. Hatókör: az SDK forrás-API-ja és modul-ABI-ja (csak bővül), a motor shader-könyvtára, a
   fájlformátumok (verziószámmal, tűrő olvasással).
 - Az SDK-nak saját verziója van; a motor kiadási jegyzete mondja meg, melyik SDK tartozik hozzá.
-- Minden v1.0.0 előtti kiadás (motor és SDK) kísérleti: a GitHub-kiadás címe „(experimental)” végződést,
-  a jegyzete figyelmeztetést kap (`deploy/experimental-notice.md`, a két kiadási workflow teszi hozzá). A
-  GitHub pre-release jelzőjét ez nem állítja, mert az Installer frissítéskeresése és alapértelmezett
-  telepítése csak a jelző nélküli kiadásokat látja. Az első stabil verzió a v1.0.0.
+- Minden kiadás (motor és SDK) kísérleti, kivéve amelyet a felhasználó kifejezetten stabilként kér (a v1.0.0
+  után is): a GitHub-kiadás címe „(experimental)” végződést, a jegyzete figyelmeztetést kap
+  (`deploy/experimental-notice.md`, a két kiadási workflow teszi hozzá); a stabilként kért tagek a
+  `deploy/stable-releases.txt`-ben állnak. A GitHub pre-release jelzőjét ez nem állítja, mert az Installer
+  frissítéskeresése és alapértelmezett telepítése csak a jelző nélküli kiadásokat látja. Az első stabil verzió
+  a v1.0.0 lesz.
 - A projekt rögzíti a motorverzióját (`projects.engine_version`). A Projects oldal menüjében a „Change engine
   version” modál a szerveren hosztolt verziók közül választ (ma egy: a telepített build;
   `EngineVersionService`). Kompatibilis frissítés (azonos major, 1.0 alatt azonos minor) azonnali; törő

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <system_error>
 #include <type_traits>
@@ -22,6 +23,7 @@
 #include "animation/Animator.h"
 #include "scene/Animation.h"
 #include "scene/CameraView.h"
+#include "scene/Particles.h"
 #include "scene/SceneComponents.h"
 #include "scene/SceneSerializer.h"
 
@@ -52,6 +54,17 @@ EM_JS(void, vt_editor_show_error, (const char* message), {
         window.verteronShowError(lines[0], details);
     }
 });
+// What the page knows about the moments before a lost GPU device (the pointer lock request, see WebPlatform).
+EM_JS(char*, vt_editor_loss_context, (), {
+    let text = "";
+    const at = globalThis.verteronPointerLockAt;
+    if (typeof at === "number" && performance.now() - at < 30000) {
+        text = "The game asked for the pointer lock " + ((performance.now() - at) / 1000).toFixed(1) +
+               " s before (raw mouse movement " + (globalThis.verteronPointerLockRaw ? "on" : "off") +
+               "; ?rawpointer=0 in the URL turns it off).";
+    }
+    return stringToNewUTF8(text);
+});
 EM_JS(void, vt_editor_ready, (), {
     if (window.verteronEditorReady) {
         window.verteronEditorReady();
@@ -60,9 +73,16 @@ EM_JS(void, vt_editor_ready, (), {
 void ShowPageError(const std::string& message) {
     vt_editor_show_error(message.c_str());
 }
+std::string PageLossContext() {
+    char* text = vt_editor_loss_context();
+    std::string result = text != nullptr ? text : "";
+    std::free(text);
+    return result;
+}
 #else
 void ShowPageError(const std::string&) {}
 void vt_editor_ready() {}
+std::string PageLossContext() { return {}; }
 #endif
 
 EditorApp* g_editorApp = nullptr; // for the page's autosave call
@@ -729,6 +749,25 @@ void EditorApp::NewScene() {
     RequestRedraw();
 }
 
+std::string EditorApp::LossContext() const {
+    std::string text = "Editor: ";
+    if (m_context) {
+        const EditorMode mode = m_context->Mode();
+        text += mode == EditorMode::Play ? "Play" : mode == EditorMode::Paused ? "Pause" : "Edit";
+        text += " mode";
+    }
+    if (m_world) {
+        text += ", " + std::to_string(m_world->EntityCount()) + " entities, " +
+                std::to_string(m_world->Select<const Light>().Count()) + " lights, " +
+                std::to_string(m_world->Select<const ParticleEmitter>().Count()) + " particle emitters";
+    }
+    text += ", window " + std::to_string(m_width) + "x" + std::to_string(m_height) + ".";
+    if (const std::string page = PageLossContext(); !page.empty()) {
+        text += " " + page;
+    }
+    return text;
+}
+
 bool EditorApp::Frame(const FrameInfo& frame) {
     switch (m_gpu.State()) {
     case GpuState::Ready:
@@ -737,7 +776,14 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     case GpuState::Lost:
         if (!m_failureReported) {
             m_failureReported = true;
-            ShowPageError(m_gpu.State() == GpuState::Lost ? GpuLostMessage(m_gpu.LostReason()) : m_gpu.FailureReason());
+            if (m_gpu.State() == GpuState::Lost) {
+                // What the editor was doing, for a report (the console keeps it after a reload too).
+                const std::string context = LossContext();
+                VT_LOG_ERROR("GPU device lost: {} ({})", m_gpu.LostReason(), context);
+                ShowPageError(GpuLostMessage(m_gpu.LostReason()) + "\n" + context);
+            } else {
+                ShowPageError(m_gpu.FailureReason());
+            }
         }
         return true;
     default:
@@ -986,12 +1032,13 @@ void EditorApp::OnEvent(const Event& event) {
                 m_height = std::max(e.height, 1u);
                 m_gpu.Resize(m_width, m_height);
             } else if constexpr (std::is_same_v<T, KeyEvent>) {
-                // Ctrl+Shift+Esc (Windows keeps it for the Task Manager) or Shift+F1: the game lets go of the input.
-                const bool release = e.pressed && e.shift && ((e.keyCode == 27 && e.control) || e.keyCode == 112);
+                // Shift+Esc: the game lets go of the input (while the pointer is locked the browser keeps Escape:
+                // GameCodeController releases on the lost lock when Shift is down).
+                const bool release = e.pressed && e.shift && e.keyCode == 27;
                 if (release && m_gameCode && m_gameCode->ReleaseInput()) {
                     return;
                 }
-                if (m_gameCode && (!m_imguiReady || !ImGui::GetIO().WantTextInput)) {
+                if (m_gameCode && (!m_context || !m_context->Blocked()) && (!m_imguiReady || !ImGui::GetIO().WantTextInput)) {
                     m_gameCode->OnKey(e.keyCode, e.pressed); // used only while playing
                 }
             } else if constexpr (std::is_same_v<T, MouseMoveEvent>) {

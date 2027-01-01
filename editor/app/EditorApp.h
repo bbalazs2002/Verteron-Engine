@@ -56,6 +56,8 @@ public:
 
     bool Init(u32 width, u32 height) override;
     bool Frame(const FrameInfo& frame) override;
+    // One line for the GPU device lost message: mode, scene size, the page's pointer lock request.
+    std::string LossContext() const;
     void OnEvent(const Event& event) override;
     void Shutdown() override;
     bool CapturesKeyboard() const override { return m_imguiReady; }

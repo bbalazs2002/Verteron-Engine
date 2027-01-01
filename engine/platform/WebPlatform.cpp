@@ -332,10 +332,24 @@ EM_JS(int, vt_is_pointer_locked, (), { return globalThis.document && document.po
 EM_JS(void, vt_set_pointer_lock, (const char* selector, int on), {
     if (!globalThis.document) return;
     const canvas = document.querySelector(UTF8ToString(selector));
+    if (!globalThis.verteronPointerLockLog) {
+        // The lock's changes in the console (with the time: a report can relate them to other events).
+        globalThis.verteronPointerLockLog = true;
+        document.addEventListener("pointerlockchange", function () {
+            console.info("pointer lock " + (document.pointerLockElement ? "on" : "off") + " at " + Math.round(performance.now()) + " ms");
+        });
+        document.addEventListener("pointerlockerror", function () {
+            console.warn("pointer lock error at " + Math.round(performance.now()) + " ms");
+        });
+    }
     if (on && canvas && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
         // Raw mouse movement (no OS acceleration): Chromium's adjusted movement while locked sometimes reports a
         // large jump in one event, which turns a first-person camera by a sudden step. Where raw movement is not
-        // supported the request is repeated without it.
+        // supported the request is repeated without it. ?rawpointer=0 in the URL asks for the plain lock only.
+        // The request's time is kept for the GPU device lost message (EditorApp).
+        const raw = new URLSearchParams(location.search).get("rawpointer") !== "0";
+        globalThis.verteronPointerLockAt = performance.now();
+        globalThis.verteronPointerLockRaw = raw;
         const plain = function () {
             try {
                 const request = canvas.requestPointerLock();
@@ -344,6 +358,10 @@ EM_JS(void, vt_set_pointer_lock, (const char* selector, int on), {
                 console.warn("pointer lock refused: " + e.message);
             }
         };
+        if (!raw) {
+            plain();
+            return;
+        }
         try {
             const request = canvas.requestPointerLock({ unadjustedMovement: true });
             if (request && request.catch) {
