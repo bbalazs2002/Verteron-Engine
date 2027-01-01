@@ -1,11 +1,14 @@
 // Builds the browser code of the app service into public/ and copies the brand and font files from the
-// repository (the single sources: docs/design/logos, editor/assets/fonts).
+// repository (the single sources: docs/design/logos, editor/assets/fonts). Renders the user guide (docs/guide)
+// and the SDK version into generated/site.json, which the pages read.
 
 import { cp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
+
+import { buildSiteContent } from "./site-content.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = path.resolve(root, "..");
@@ -56,4 +59,5 @@ await mkdir(path.join(out, "fonts"), { recursive: true });
 for (const name of ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "JetBrainsMono-Regular.ttf", "VerteronDisplay-Regular.ttf", "Inter-OFL.txt", "JetBrainsMono-OFL.txt"]) {
     await cp(path.join(repo, "editor", "assets", "fonts", name), path.join(out, "fonts", name));
 }
+await buildSiteContent(repo, path.join(root, "generated", "site.json"));
 console.log("client built");

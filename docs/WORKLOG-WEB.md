@@ -39,7 +39,10 @@ Node.js, TypeScript, Fastify, server-rendered EJS, one stylesheet, no UI framewo
 
 | Page | View | Content |
 |---|---|---|
-| `/` | `landing.ejs` | hero only (logo, lead, sign-in/register, WGSL sample); signed-in users go to `/projects` |
+| `/` | `landing.ejs` | hero, screenshot, short blocks that link to the subpages; signed-in users go to `/projects` |
+| `/features` | `features.ejs` | what the engine can do, and what is missing |
+| `/docs`, `/docs/<page>` | `docs-index.ejs`, `docs-page.ejs` | the user guide, rendered from `docs/guide/*.md` at build time (`scripts/site-content.mjs`) |
+| `/download` | `download.ejs` | SDK (version from `sdk/VERSION`), own server, source code |
 | `/browser-check` | `browser-check.ejs` | client-side check of WebGPU, WASM threads and browser features, copyable report |
 | `/login`, `/register` | `login.ejs`, `register.ejs` | email and password; registration can be closed |
 | `/projects` | `projects.ejs` | create, import zip, rename, delete, engine version dialog, storage use |
@@ -59,24 +62,30 @@ Rules to keep:
 
 - [x] 2027-01-01: reviewed the repository; created the `web` branch, its worktree and this log.
 
-### In progress (user, 2027-01-01)
+### In review (user's request of 2027-01-01, pull request from `web`)
 
-- [ ] **Landing page and subpages:** the landing page is made of short blocks only, each linking to a subpage with
-      the details (features, screenshots, documentation, SDK download, GitHub link).
-- [ ] **Paths:** the font URLs must respect `BASE_PATH`; check every other path of the site too.
-- [ ] **User documentation:** write and update it, the README above all.
-- [ ] **SDK versions are marked experimental** wherever the site and the documentation show them; the first
-      stable version will be v1.0.0.
+- [x] **Landing page and subpages:** short blocks on `/` that lead to `/features`, `/docs`, `/docs/<page>` and
+      `/download`; screenshots from the CI artifacts in `server/public/img/`.
+- [x] **Paths:** the font URLs are relative to the stylesheet. Checked: pages, redirects, cookie, the editor page and
+      its bridge, Monaco, project import; only the fonts were wrong. `sitePages.test.ts` follows every link, image
+      and anchor of the public pages with and without a `BASE_PATH`.
+- [x] **User documentation:** `docs/guide/` (7 pages, read on GitHub and on the site), a new README, `sdk/README.md`
+      and `server/README.md` updated.
+- [x] **SDK marked experimental** on the site, in the README, the guide and `sdk/README.md`. The site's label goes
+      away by itself when `sdk/VERSION` is 1.0.0.
+- [ ] Look at the CI screenshots (artifact `verteron-site`), then merge.
 
-### Noticed in the review (from reading the code, nothing changed or decided)
+### Next
 
-- The font URLs in `site.css` are fixed to `/static/…`, so they miss `BASE_PATH` (no effect on the current
-  deployment at the root path).
-- There is no password reset, email change or account deletion, in the pages or the routes. Stays as it is: see
-  Decisions.
-- The landing page is a single hero: no features, screenshots, documentation, SDK download or GitHub link.
-- VisualDesign.md section 5 says the top bar uses the `.woff2` of Verteron Display; the pages load the TTF.
-- The README's status still says that M4 is next.
+- [ ] When the editor's Play release keys change to Shift+Esc (engine session, WORKLOG.md), update
+      `docs/guide/editor.md`.
+- [ ] When SDK 1.0.0 is released, remove the experimental notes from README, `docs/guide/` (`sdk.md`,
+      `game-code.md`) and `sdk/README.md`.
+- [ ] Open question: mark the published `sdk-v0.*` GitHub releases, and the release workflow, as experimental too?
+
+### Noticed in the review
+
+- There is no password reset, email change or account deletion. Stays as it is: see Decisions.
 
 ## Decisions
 

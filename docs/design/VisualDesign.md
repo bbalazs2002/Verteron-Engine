@@ -200,4 +200,4 @@ shell's error page shows `verteron-logo-dark.svg` (both copied into `brand/` nex
 `runtime/CMakeLists.txt`); the landing hero title is `verteron-logo-dark.svg`; the editor mockup's brand
 slot is `verteron-mark.svg` + "VERTERON". The ImGui editor's top bar shows `verteron-mark-64.png` (from
 `verteron-mark-1024.png`) and the wordmark in Verteron Display; the website's top bar does the same with the
-`.woff2`.
+TTF (`server/public/fonts`, copied by the client build).

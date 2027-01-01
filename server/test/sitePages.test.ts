@@ -1,0 +1,64 @@
+// The public pages: every link and asset on them exists, also under a BASE_PATH, and the SDK is marked
+// experimental until 1.0.0.
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+
+import { isExperimental, sdkRelease } from "../src/services/siteContent.js";
+import { createTestApp, type TestApp } from "./helpers.js";
+
+const PAGES = ["/", "/features", "/download", "/docs", "/browser-check", "/login", "/register"];
+
+for (const base of ["", "/verteron"]) {
+    describe(`public pages (base path "${base}")`, () => {
+        let t: TestApp;
+        before(async () => { t = await createTestApp({ base }); });
+        after(async () => { await t.close(); });
+
+        // What a browser behind the prefix-stripping proxy would request.
+        const get = (url: string) => {
+            assert.ok(url.startsWith(`${base}/`), `${url} leaves the base path`);
+            return t.app.inject({ method: "GET", url: url.slice(base.length) });
+        };
+
+        test("links, images, scripts and anchors resolve", async () => {
+            const bodies = new Map<string, string>();
+            const queue = PAGES.map((p) => base + p);
+            const anchors: Array<{ from: string; path: string; id: string }> = [];
+            while (queue.length > 0) {
+                const url = queue.pop()!;
+                if (bodies.has(url)) continue;
+                const response = await get(url);
+                assert.equal(response.statusCode, 200, url);
+                const html = String(response.headers["content-type"]).startsWith("text/html");
+                bodies.set(url, html ? response.body : "");
+                if (!html) continue;
+                assert.doesNotMatch(response.body, /<script(?![^>]*\ssrc=)|<style|\sstyle="/, `${url}: inline code breaks the CSP`);
+                for (const [, raw] of response.body.matchAll(/(?:href|src)="([^"]*)"/g)) {
+                    const target = new URL(raw!, `http://site.test${url}`);
+                    if (target.host !== "site.test") continue;
+                    if (target.hash) anchors.push({ from: url, path: target.pathname, id: target.hash.slice(1) });
+                    queue.push(target.pathname);
+                }
+            }
+            assert.ok([...bodies.keys()].filter((u) => u.startsWith(`${base}/docs/`)).length >= 7, "the guide pages are linked");
+            for (const a of anchors) assert.ok(bodies.get(a.path)!.includes(`id="${a.id}"`), `${a.from} links to a missing ${a.path}#${a.id}`);
+        });
+
+        test("an unknown documentation page is a 404", async () => {
+            assert.equal((await get(`${base}/docs/nope`)).statusCode, 404);
+        });
+    });
+}
+
+describe("SDK release", () => {
+    test("versions before 1.0.0 and pre-releases are experimental", () => {
+        for (const v of ["0.8.1", "0.99.0", "1.0.0-rc.1"]) assert.equal(isExperimental(v), true, v);
+        for (const v of ["1.0.0", "1.2.3", "10.0.0"]) assert.equal(isExperimental(v), false, v);
+    });
+
+    test("links to the release's files", () => {
+        const sdk = sdkRelease("https://example.test/repo", "0.8.1");
+        assert.equal(sdk.zip, "https://example.test/repo/releases/download/sdk-v0.8.1/verteron-sdk-0.8.1.zip");
+    });
+});

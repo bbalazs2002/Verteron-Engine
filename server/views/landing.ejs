@@ -23,4 +23,19 @@
     </div>
   </div>
 </section>
+<section class="section">
+  <figure class="shot"><img src="<%= base %>/static/img/editor.webp" width="1600" height="900" loading="lazy" alt="The Verteron editor with a demo scene"></figure>
+</section>
+<section class="section">
+  <div class="blocks">
+    <a class="block" href="<%= base %>/features#editor"><h2>Editor in the browser</h2><p>Build scenes, press Play and save, with nothing to install.</p><span class="more">See the editor</span></a>
+    <a class="block" href="<%= base %>/features#rendering"><h2>GPU rendering</h2><p>Many lights, shadows, relief-mapped surfaces and particles on WebGPU.</p><span class="more">See the renderer</span></a>
+    <a class="block" href="<%= base %>/features#game-features"><h2>Made for games</h2><p>Physics, animation, curves, in-game UI and input.</p><span class="more">See the building blocks</span></a>
+    <a class="block" href="<%= base %>/features#game-code"><h2>C++ game code</h2><p>Save a file, and the new code runs without a page reload.</p><span class="more">See how code works</span></a>
+    <a class="block" href="<%= base %>/features#export"><h2>Publish anywhere</h2><p>Export your game as static files and host it yourself.</p><span class="more">See the export</span></a>
+    <a class="block" href="<%= base %>/docs"><h2>Documentation</h2><p>From your first project to a published game.</p><span class="more">Read the docs</span></a>
+    <a class="block" href="<%= base %>/download#sdk"><h2>SDK<% if (sdk.experimental) { %> <span class="tag-experimental">Experimental</span><% } %></h2><p>Build game code on your own computer. Version <%= sdk.version %>.</p><span class="more">Download the SDK</span></a>
+    <a class="block" href="<%= base %>/download#source"><h2>Open source</h2><p>MIT licensed. Read the code or run your own server.</p><span class="more">Get the source</span></a>
+  </div>
+</section>
 <%- include('partials/foot') %>

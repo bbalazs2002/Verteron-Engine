@@ -1,0 +1,12 @@
+<%- include('partials/head') %>
+<section class="page">
+  <h1 class="display-title">Documentation</h1>
+  <p class="lead">How to make a game with Verteron, from the first project to a published game.</p>
+  <div class="blocks">
+    <% for (const g of guide) { %>
+      <a class="block" href="<%= base %>/docs/<%= g.slug %>"><h2><%= g.title %></h2><p><%= g.summary %></p><span class="more">Read</span></a>
+    <% } %>
+  </div>
+  <p class="muted">Found a mistake or something missing? <a href="<%= repository %>/issues">Open an issue on GitHub</a>.</p>
+</section>
+<%- include('partials/foot') %>
