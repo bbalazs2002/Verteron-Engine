@@ -88,8 +88,9 @@ private:
     void CreatePhysics();
     // The game code's ResetScene: restores the scene captured on Play and restarts the game.
     void ResetPlay();
-    // File > Load demo > Spire (confirmed in the shell): the sample game's files into the open project.
-    void LoadSpire();
+    // File > Load demo > Spire or a GPU test variant of it (confirmed in the shell): the sample game's files into
+    // the open project.
+    void LoadSpire(SpireVariant variant);
     bool WriteInputMapFile();
     // The Camera Preview panel's image, in its own submit after the frame's main one.
     void RenderCameraPreview(const ViewportFrame& frame);

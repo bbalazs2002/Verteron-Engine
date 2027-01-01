@@ -571,9 +571,21 @@ void EditorShell::DrawMenus() {
             ImGui::SetItemTooltip("The engine's demo scene (replaces the current scene)");
             if (ImGui::MenuItem("Spire", nullptr, false, static_cast<bool>(m_actions.loadSpire))) {
                 m_confirmSpire = true; // replaces project files: asks first (DrawHelpPopups)
+                m_spireVariant = SpireVariant::Full;
             }
             ImGui::SetItemTooltip(m_actions.loadSpire ? "The Spire sample game: scene, game code and input map"
                                                       : "Open a project to load the Spire sample game into it");
+            // Spire without one feature each: which one a hanging GPU survives without.
+            if (ImGui::BeginMenu("Spire GPU tests", static_cast<bool>(m_actions.loadSpire))) {
+                for (const SpireVariantInfo& variant : SpireTestVariants()) {
+                    if (ImGui::MenuItem(variant.name)) {
+                        m_confirmSpire = true;
+                        m_spireVariant = variant.variant;
+                    }
+                    ImGui::SetItemTooltip("%s", variant.tooltip);
+                }
+                ImGui::EndMenu();
+            }
             ImGui::EndMenu();
         }
         ImGui::Separator();
@@ -850,10 +862,14 @@ void EditorShell::DrawHelpPopups() {
         ImGui::TextUnformatted("Spire, the first-person sample game, replaces this project's scene, input map and");
         ImGui::TextUnformatted("game code (every file under src/), and adds its assets under assets/.");
         ImGui::TextUnformatted("Save a version first (File > Save version) to keep the current state.");
+        if (const SpireVariantInfo* variant = FindSpireVariant(m_spireVariant)) {
+            ImGui::Spacing();
+            ImGui::Text("GPU test variant: %s. %s.", variant->name, variant->tooltip);
+        }
         ImGui::Spacing();
         if (EditorTheme::PrimaryButton("Load Spire", ImVec2(140.0f * EditorTheme::Scale(), 0))) {
             if (m_actions.loadSpire) {
-                m_actions.loadSpire();
+                m_actions.loadSpire(m_spireVariant);
             }
             ImGui::CloseCurrentPopup();
         }

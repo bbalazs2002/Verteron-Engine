@@ -288,19 +288,24 @@ void EditorApp::LoadDemoScene() {
     RequestRedraw();
 }
 
-void EditorApp::LoadSpire() {
+void EditorApp::LoadSpire(SpireVariant variant) {
     if (!m_project) {
         return;
     }
     if (m_context->Mode() != EditorMode::Edit) {
         m_context->Stop();
     }
-    const DemoCopyResult copied = CopyDemoProject(kSpireDemoDir, kProjectRoot);
+    DemoCopyResult copied = CopyDemoProject(kSpireDemoDir, kProjectRoot);
+    if (copied.error.empty()) {
+        std::vector<std::string> rewritten; // already among the written files
+        copied.error = ApplySpireVariant(variant, kProjectRoot, rewritten);
+    }
     if (!copied.error.empty()) {
         VT_LOG_ERROR("editor: Spire: {}", copied.error);
         m_context->SetStatus("Spire could not be loaded (see the Output Log)");
         return;
     }
+    const SpireVariantInfo* test = FindSpireVariant(variant);
     m_project->FilesRemoved(copied.removed);
     m_project->FilesWritten(copied.written); // mirrored to a connected folder; saved with the project
     std::vector<std::string> paths;
@@ -317,8 +322,9 @@ void EditorApp::LoadSpire() {
     MarkProjectSaved();
     ++m_fileChanges; // the working copy differs from the server's save until the project is saved
     m_project->Build();
-    m_context->SetStatus("Spire loaded: its game code is building; press Play when it is ready");
-    VT_LOG_INFO("editor: Spire loaded ({} files written, {} removed)", copied.written.size(), copied.removed.size());
+    const std::string name = test != nullptr ? std::string("Spire (GPU test: ") + test->name + ")" : std::string("Spire");
+    m_context->SetStatus(name + " loaded: its game code is building; press Play when it is ready");
+    VT_LOG_INFO("editor: {} loaded ({} files written, {} removed)", name, copied.written.size(), copied.removed.size());
 }
 
 // ---- Server project --------------------------------------------------------------------------------------
@@ -333,7 +339,7 @@ void EditorApp::OpenProject(const BridgeInfo& info) {
     m_animationEditor->SetProject(m_projectAnimations.get());
     m_context->SetProject(m_project.get());
     m_context->SetProjectRoot(kProjectRoot);
-    m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }, [this] { LoadSpire(); }});
+    m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }, [this](SpireVariant variant) { LoadSpire(variant); }});
     m_context->SetFileChangeHandler([this](const FileChangeSet& changes) {
         // The file manager changed the working copy: mirror it to the local folder, then reload what depends
         // on the files (models, curves, game code, the scene) and mark the project dirty.

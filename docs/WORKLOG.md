@@ -105,6 +105,12 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       from the ImGui frame: button, move and wheel events go straight to GameCodeController, a delivered press
       always gets its release, and UiPointer carries press/release edges (a click between two frames counts;
       the runtime uses them too). Spire's log calls used `%` instead of `%d`/`%s`.
+- [ ] **GPU hang on shots, bisected with Spire variants (user, v0.8.6, 2027-01-01):** DXGI_ERROR_DEVICE_HUNG
+      still after a shot or a long run (Intel Iris Xe, D3D12); `?gpu=` runs were inconclusive (`nolights` hung,
+      the others survived once; lights had not changed for 4062 frames). The user's idea: Spire variants, each
+      without one feature. *File > Load demo > Spire GPU tests*: No particles, No game lights, No relief (no
+      cone step ray march), No shot effects, Minimal; the editor rewrites the copied scene/materials and the HUD
+      names the variant. Waiting for the user's runs.
 - [x] **Spire menu not on Escape (user, 2027-01-01):** Escape kept failing (the browser keeps it while the
       pointer is locked). The menu is on P (P resumes too), the HUD shows "P  Menu" in the lower right corner,
       the guide and Spire.md say why; button clicks are logged.

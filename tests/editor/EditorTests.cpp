@@ -21,6 +21,9 @@
 #include "core/Log.h"
 #include "core/GameCodeController.h"
 #include "core/SampleGame.h"
+#include "core/serialization/Json.h"
+#include "animation/AnimationComponents.h"
+#include "ui/UiComponents.h"
 #include "core/InterfaceScale.h"
 #include "panels/BuiltinPanels.h"
 #include "panels/CameraPreviewPanel.h"
@@ -1200,6 +1203,86 @@ TEST(SampleGame, CopiesTheSampleAndRemovesTheProjectsOwnCode) {
     EXPECT_EQ(text, "// demo");
     EXPECT_TRUE(fs::exists(project / "assets/rock.obj")); // other assets stay
     EXPECT_FALSE(CopyDemoProject((base / "missing").string(), project.string()).error.empty());
+    fs::remove_all(base);
+}
+
+// The GPU test variants change the real Spire files: each leaves out its feature and names itself in the HUD.
+TEST(SampleGame, SpireVariantsLeaveOutTheirFeature) {
+    namespace fs = std::filesystem;
+    const fs::path base = fs::temp_directory_path() / "vt_spire_variant_test";
+    const auto read = [](const fs::path& path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    };
+    const auto count = [](const std::string& text, std::string_view what) {
+        size_t n = 0;
+        for (size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + 1)) {
+            ++n;
+        }
+        return n;
+    };
+    if (!fs::is_directory(VT_SPIRE_DIR)) {
+        GTEST_SKIP() << "the source tree is not visible from here (the WebAssembly tests)";
+    }
+    const std::string original = read(fs::path(VT_SPIRE_DIR) / "scenes/main.vtscene");
+    ASSERT_GT(count(original, "\"vt::ParticleEmitter\""), 0u);
+    ASSERT_GT(count(read(fs::path(VT_SPIRE_DIR) / "assets/shapes/Spire.mtl"), "disp "), 0u);
+    EXPECT_EQ(FindSpireVariant(SpireVariant::Full), nullptr);
+    for (const SpireVariantInfo& info : SpireTestVariants()) {
+        fs::remove_all(base);
+        fs::create_directories(base);
+        ASSERT_TRUE(CopyDemoProject(VT_SPIRE_DIR, base.string()).error.empty());
+        std::vector<std::string> written;
+        ASSERT_EQ(ApplySpireVariant(info.variant, base.string(), written), "") << info.name;
+        const std::string scene = read(base / "scenes/main.vtscene");
+        JsonValue json;
+        std::string error;
+        ASSERT_TRUE(ParseJson(scene, json, error)) << error;
+        EXPECT_NE(scene.find(std::string("GPU test: ") + info.name), std::string::npos) << info.name;
+        {
+            ComponentRegistry registry; // the engine loads the rewritten scene: one entity more (the label)
+            RegisterSceneComponents(registry);
+            RegisterPhysicsComponents(registry);
+            RegisterUiComponents(registry);
+            RegisterAnimationComponents(registry);
+            World world(registry);
+            AssetCatalog catalog;
+            const SceneLoadResult loaded = LoadScene(world, json, catalog);
+            EXPECT_TRUE(loaded.ok) << loaded.error;
+            JsonValue before;
+            ASSERT_TRUE(ParseJson(original, before, error));
+            EXPECT_EQ(loaded.entities.size(), before.Find("entities")->AsArray().size() + 1);
+        }
+        const bool minimal = info.variant == SpireVariant::Minimal;
+        const size_t emitters = count(scene, "\"vt::ParticleEmitter\"");
+        const size_t templates = count(scene, "\"spire::Template\"");
+        const bool relief = count(read(base / "assets/shapes/Spire.mtl"), "disp ") > 0;
+        EXPECT_EQ(emitters == 0, info.variant == SpireVariant::NoParticles || minimal) << info.name;
+        EXPECT_EQ(templates == 0, info.variant == SpireVariant::NoEffects || minimal) << info.name;
+        EXPECT_EQ(!relief, info.variant == SpireVariant::NoRelief || minimal) << info.name;
+        bool shadows = false;
+        for (const JsonValue& entity : json.Find("entities")->AsArray()) {
+            for (const JsonValue& component : entity.Find("components")->AsArray()) {
+                if (component.Find("type")->AsString() == "vt::Light") {
+                    shadows |= component.Find("fields")->Find("castShadows")->AsBool();
+                }
+            }
+        }
+        EXPECT_EQ(!shadows, minimal) << info.name;
+        if (info.variant == SpireVariant::NoGameLights) {
+            // No template that the game copies has a light; the level keeps its own.
+            for (const JsonValue& entity : json.Find("entities")->AsArray()) {
+                bool isTemplate = false;
+                bool hasLight = false;
+                for (const JsonValue& component : entity.Find("components")->AsArray()) {
+                    isTemplate |= component.Find("type")->AsString() == "spire::Template";
+                    hasLight |= component.Find("type")->AsString() == "vt::Light";
+                }
+                EXPECT_FALSE(isTemplate && hasLight);
+            }
+            EXPECT_GT(count(scene, "\"vt::Light\""), 10u);
+        }
+    }
     fs::remove_all(base);
 }
 

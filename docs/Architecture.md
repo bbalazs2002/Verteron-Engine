@@ -982,7 +982,12 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
   belső nézetes mintajátékot (jelenet, játékkód, input map; [games/Spire.md](games/Spire.md)) a nyitott
   projektbe: megerősítés után a `demos/spire` fájljai (a szerkesztőbe ágyazva) felülírják a projektéit, a
   projekt saját `src/` fájljai törlődnek, majd a szokásos fájlváltozás-folyamat betölti az asseteket, és a
-  kód lefordul. Projekt nélkül (demó módban) a menüpont tiltott.
+  kód lefordul. Projekt nélkül (demó módban) a menüpont tiltott. A *Spire GPU tests* almenü a Spire egy-egy
+  funkció nélküli változatát tölti be (GPU-lefagyás keresésére): *No particles* (egy emitter sem), *No game
+  lights* (a játék által másolt sablonoknak nincs fénye, így a játék nem hoz létre fényt), *No relief* (a
+  `Spire.mtl` `disp` sorai nélkül: nincs cone step ray march), *No shot effects* (nincs `spire::Template`: a
+  lövés semmit sem hoz létre), *Minimal* (mind, és árnyék sem). A szerkesztő a bemásolt fájlokat írja át
+  (`ApplySpireVariant`, `editor/core/SampleGame`), és a HUD bal alsó sarkába kiírja a változat nevét.
 - **Kijelölés Play és Pause módban: nincs.** A Play gomb megszünteti a kijelölést; sem az Outlinerben, sem a
   viewportban nem lehet kijelölni (a közben létrehozott entitás sem marad kijelölve). Stop után üres a kijelölés.
 
