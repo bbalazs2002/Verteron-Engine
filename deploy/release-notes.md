@@ -2,6 +2,27 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.8.3: Editor fixes from the 0.8.2 check
+
+A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
+
+- Editor Play: Shift+Esc alone gives the mouse and keyboard back to the editor (also when the browser
+  releases the pointer lock while Shift is held). Ctrl+Shift+Esc and Shift+F1 are removed. While the game
+  has the input without the pointer lock, a hint in the viewport corner says so.
+- *File > Import project*: a blocking window is shown while the import runs.
+- Output Log: long lines wrap; lines can be selected (click, Shift+click, Ctrl+click, Ctrl+A) and copied
+  (Ctrl+C or the context menu); *Copy all* copies the whole log.
+- Lost GPU device: the error page and the console name the editor mode, the scene size and how long before
+  the loss the pointer lock was requested. `?rawpointer=0` in the editor URL asks for the plain pointer lock
+  (no raw mouse movement), for comparison.
+- Loading screen: the logo intro is re-rendered (the grid above the V stays flat until the particle lands)
+  and is shown only once it has fully downloaded (it could restart before the V was drawn).
+- Spire sample: Escape only pauses (P or *Resume* continues); pauses, pointer requests and hits are logged;
+  weaker ambient light; the handrail ends at the last stone; the crates checkpoint says to shoot the blue
+  target for the lift.
+- Releases are marked experimental unless released as stable (the first stable release will be v1.0.0).
+- No new settings, volumes or migrations: updating from 0.8.2 needs no input (Installer 0.6.1 or newer).
+
 ## New in 0.8.2: Smooth editor loading animation
 
 A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
