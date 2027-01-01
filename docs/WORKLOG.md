@@ -57,6 +57,13 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 
 ### Open items
 
+- [x] **Projects did not open after v0.8.3 (user, 2027-01-01):** "Transition was aborted because of invalid state.
+      ViewTransition opt-in disabled". The new website opts into cross-document view transitions
+      (`@view-transition` in site.css); arriving in the editor, which does not, the browser aborts the transition
+      and its rejected promise reached the shell's unhandledrejection handler as a fatal error. The shell now opts
+      out (`@view-transition { navigation: none; }`), skips the transition in `pagereveal` (in `<head>`) and
+      ignores such aborts.
+
 - [ ] **GPU device lost in Spire Play (user, v0.8.0, Chrome 159 on Windows):** pressing Play with Spire loaded
       loses the device and afterwards `requestAdapter()` returns null until the browser restarts (the GPU
       process crashed); the demo scene is fine. Not reproduced yet; waiting for the console line
