@@ -78,12 +78,27 @@ Rules to keep:
 - [x] Top menu: slashes between the entries, the current page highlighted (user, 2027-01-01).
 - [x] Download page: three SDK versions and a link to all of them on GitHub (user, 2027-01-01).
 
+Text for the next release's notes (the engine session writes `deploy/release-notes.md`):
+
+> Website:
+>
+> - The landing page opens with the animated logo; *Stop animations* and reduced motion show the still one.
+> - Top menu: slashes between the entries, the current page highlighted.
+> - Download page: three SDK versions (the latest stable and the two before it; the three newest while none is
+>   stable) and a link to all releases.
+
+Pitfall: v0.8.3 could not open projects, because `@view-transition` in `site.css` made the browser abort a transition
+into the editor and the editor shell took that for a fatal error (fixed in `web/editor-shell.html`, 21e4791). The
+website's checks did not follow the way from *Projects* into the editor.
+
 ### Next
+
+- [ ] An automatic check that opens a project from the *Projects* page, so that website changes cannot break it unseen.
 
 - [ ] When the user declares a release stable: its tag goes into `deploy/stable-releases.txt` before it is built
       (the site and the release workflows read it); update the
       experimental notes in README, `docs/guide/` (`getting-started`, `game-code`, `sdk`, `self-hosting`) and
-      `sdk/README.md`. The next release's notes should mention the new website pages.
+      `sdk/README.md`.
 
 ### Noticed in the review
 
