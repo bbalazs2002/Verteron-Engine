@@ -55,6 +55,7 @@ for (const base of ["", "/verteron"]) {
         test("the animated logo may style itself but not run scripts", async () => {
             const logo = await get(`${base}/static/brand/verteron-logo-dark-animated.svg`);
             assert.equal(logo.statusCode, 200);
+            assert.doesNotMatch(logo.body, /<animate|<set\b/, "SVG animation elements run on another clock than the CSS keyframes: the grid bent too early");
             assert.match(String(logo.headers["content-security-policy"]), /default-src 'none'; style-src 'unsafe-inline'/);
             assert.doesNotMatch(String((await get(`${base}/`)).headers["content-security-policy"]), /unsafe-inline/);
         });
