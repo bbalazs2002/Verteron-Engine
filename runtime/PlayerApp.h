@@ -101,8 +101,6 @@ private:
     UiFont m_uiFont;
     UiPointer m_uiPointer;
     UiInputState m_uiInput;
-    bool m_uiPressUnseen = false;  // a press the UI has not run with yet
-    bool m_uiReleasePending = false; // its release, held back for one UI update (fast clicks)
     UiDrawList m_uiDraws;
     AssetCatalog m_catalog;
     DemoScene m_demo;

@@ -107,6 +107,20 @@ TEST_F(UiTest, ButtonsClickAndSlidersDrag) {
     EXPECT_FLOAT_EQ(world.Get<UiSlider>(slider)->value, 1.0f);
     step({900, 900}, false);
     EXPECT_FALSE(world.Get<UiSlider>(slider)->dragging);
+
+    // A whole click between two frames (press and release edges from the events, the button up again).
+    UiPointer quick{{150, 120}, false, true};
+    quick.pressed = true;
+    quick.released = true;
+    UpdateUiInput(world, LayoutUi(world, kScreen, VisibilityView::Game), quick, state);
+    EXPECT_TRUE(world.Get<UiButton>(button)->clicked);
+    EXPECT_EQ(world.Get<UiButton>(button)->clicks, 2u);
+
+    // A button that hides itself when clicked (a menu page's Play) does not stay clicked in the next frames.
+    world.Add(button, Visibility{false, true});
+    step({150, 120}, false);
+    EXPECT_FALSE(world.Get<UiButton>(button)->clicked);
+    EXPECT_EQ(world.Get<UiButton>(button)->clicks, 2u);
 }
 
 TEST_F(UiTest, OpaqueBackgroundsBecomeOccluders) {

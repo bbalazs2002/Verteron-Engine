@@ -56,6 +56,13 @@ public:
     void Tick(f32 deltaSeconds);
     // Keyboard for the game (Play mode only; released when Play stops).
     void OnKey(u32 keyCode, bool down);
+    // The mouse for the game, straight from the input events (not from the UI frame): a press counts when the
+    // game has the input and the pointer is locked or over the uncovered viewport image, and its release always
+    // follows it, so no click is lost or left held, whatever the frame rate. `canvas` is in canvas pixels.
+    // The first click on the viewport while the editor has the input gives it back to the game (not the game's).
+    void OnMouseButton(u32 button, bool down, glm::vec2 canvas);
+    void OnMouseMove(glm::vec2 canvas);
+    void OnMouseWheel(f32 notches);
     void ReleaseKeys() { m_game->Host().ClearKeys(); }
     // Shift+Esc while playing: the keyboard and the mouse go back to the editor (the pointer is unlocked) until the
     // viewport is clicked. False when the game did not have them. A plain Escape stays the game's (its menu).
@@ -88,6 +95,7 @@ public:
     const std::string& StatusText() const { return m_statusText; }
 
 private:
+    void ReleaseMouseButtons(); // the held buttons up for the game (Stop, Shift+Esc)
     bool LoadFile(const std::string& path, bool reload);
     void FinishLoad();
     void ApplyPending();
