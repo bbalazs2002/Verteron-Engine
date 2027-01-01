@@ -20,6 +20,21 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
    screenshots: `gh run download <id> -n verteron-editor-web` (or `-n runtime`).
 4. Git: https://github.com/bbalazs2002/Verteron-Engine, branch `main`, pushed with `gh` (fine-grained token).
    Identity `bbalazs2002` + GitHub noreply address. CI: `gh run list`, `gh run watch <id>`.
+5. CI starts **by hand only** (user, 2027-01-01): no push and no pull request starts it. Start the parts that the
+   change needs: `gh workflow run ci.yml --ref <branch> -f server=true -f website=true`.
+
+   | Part | When |
+   |---|---|
+   | `native` | engine, editor logic |
+   | `sanitizers` | memory handling, threads |
+   | `server` | server, website, user guide, README links |
+   | `website` | the website's look (artifact `verteron-site`) |
+   | `web` | shaders, runtime, editor UI, bridge, SDK, export, `server/Dockerfile` |
+   | `compiler` | `server/Dockerfile.compiler`, compiler service |
+   | `all` | before a release: on the commit that gets the tag |
+
+   Documentation alone needs none. `release.yml` does not run the native, sanitizer, server and browser checks
+   itself, so a release without an `all` run is unchecked.
 
 ## Conventions (from the user)
 

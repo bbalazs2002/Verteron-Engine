@@ -1138,7 +1138,7 @@ exportkvóta, és több (2) főverzió SDK-ja egy image-ben.
 
 | Workflow | Tartalom |
 |---|---|
-| `ci.yml` (push) | **Native (GCC, no GPU)**; **Native (ASan + UBSan, leak check)**; **Server** (típusellenőrzés, build, tesztek memória- és PostgreSQL-tárolóval, a Node- és Emscripten-rögzítés ellenőrzése); **Web** (WASM build, tesztek Node alatt, valódi em++ fordítóteszt, headless Chrome: runtime-képek, szerkesztő-önteszt, projekt mentés/betöltés, játékkód végpontig, export); **Compiler image** (build + smoke teszt) |
+| `ci.yml` (csak kézi indítás, részenként választható: `docs/WORKLOG.md`) | **Native (GCC, no GPU)**; **Native (ASan + UBSan, leak check)**; **Server** (típusellenőrzés, build, tesztek memória- és PostgreSQL-tárolóval, a Node- és Emscripten-rögzítés ellenőrzése); **Website** (a weboldal oldalai headless Chrome-ban, képek); **Web** (WASM build, tesztek Node alatt, valódi em++ fordítóteszt, headless Chrome: runtime-képek, szerkesztő-önteszt, projekt mentés/betöltés, játékkód végpontig, export); **Compiler image** (build + smoke teszt) |
 | `release.yml` (tag `vX.Y.Z`) | build, teszt, az image indítása és a `/healthz` verzió ellenőrzése, GitHub release a `deploy/release-notes.md`-ből: `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`, `image-compiler.tar.gz`, `migrations.txt`, `SHA256SUMS` |
 | `sdk-release.yml` (tag `sdk-vX.Y.Z`) | lejátszó build, SDK-csomag, smoke teszt, `verteron-sdk-X.Y.Z.tar.gz` / `.zip` |
 

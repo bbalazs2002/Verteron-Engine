@@ -19,8 +19,9 @@ conventions also apply here. Visual rules: [design/VisualDesign.md](design/Visua
    ```
    Without `DATABASE_URL` the data is in memory. The website runs without a web editor build; only the
    editor page needs `VERTERON_EDITOR_DIR`.
-5. CI runs on pushes to `main` and on pull requests, **not** on a push to `web`: open a pull request
-   to get it.
+5. CI starts by hand only (WORKLOG.md, step 5). For the website:
+   `gh workflow run ci.yml --ref web -f server=true -f website=true`; add `-f web=true` when the change touches
+   the editor page, the bridge, page transitions or the Dockerfile. It tests the branch, so merge `origin/main` first.
 6. At the end of each step: update this file, commit, push `web`.
 
 ## Scope
@@ -74,6 +75,7 @@ Rules to keep:
 
 ### In review (pull request from `web`)
 
+- [x] CI by hand, in selectable parts; the website's pictures no longer need the engine build (user, 2027-01-01).
 - [x] Signed-in users see the landing page too (user, 2027-01-01): no redirect to *Projects*, the top bar's logo leads
       there, and the hero offers *Open your projects*. Signing in still leads to *Projects*.
 
