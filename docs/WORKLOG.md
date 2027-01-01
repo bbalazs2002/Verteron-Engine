@@ -33,6 +33,9 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 - Resources: the server froze once from memory exhaustion. Batch changes into few build and verify cycles;
   never a build and a browser together; local Chrome only to debug visuals.
 - Releases: after the user's go-ahead, a background agent does the version bump, CI, tag and release.
+- Every release before v1.0.0 is experimental (user, 2027-01-01): the workflows add "(experimental)" to the
+  title and `deploy/experimental-notice.md` to the notes (not GitHub's pre-release flag: the Installer would
+  no longer offer the release). All existing releases were marked the same way by hand.
 - The production domain never appears in the public repo (`<subdomain>`).
 
 ## Status

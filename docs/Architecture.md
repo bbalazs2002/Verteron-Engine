@@ -1101,6 +1101,10 @@ exportkvóta, és több (2) főverzió SDK-ja egy image-ben.
   megkívánja. Hatókör: az SDK forrás-API-ja és modul-ABI-ja (csak bővül), a motor shader-könyvtára, a
   fájlformátumok (verziószámmal, tűrő olvasással).
 - Az SDK-nak saját verziója van; a motor kiadási jegyzete mondja meg, melyik SDK tartozik hozzá.
+- Minden v1.0.0 előtti kiadás (motor és SDK) kísérleti: a GitHub-kiadás címe „(experimental)” végződést,
+  a jegyzete figyelmeztetést kap (`deploy/experimental-notice.md`, a két kiadási workflow teszi hozzá). A
+  GitHub pre-release jelzőjét ez nem állítja, mert az Installer frissítéskeresése és alapértelmezett
+  telepítése csak a jelző nélküli kiadásokat látja. Az első stabil verzió a v1.0.0.
 - A projekt rögzíti a motorverzióját (`projects.engine_version`). A Projects oldal menüjében a „Change engine
   version” modál a szerveren hosztolt verziók közül választ (ma egy: a telepített build;
   `EngineVersionService`). Kompatibilis frissítés (azonos major, 1.0 alatt azonos minor) azonnali; törő

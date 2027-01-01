@@ -67,8 +67,13 @@ jobs:
         run: |
           version="${{ steps.version.outputs.version }}"
           abi=$(sed -n 's/^#define VT_MODULE_ABI_VERSION \([0-9]*\)u*$/\1/p' sdk/include/verteron/abi.h)
-          flags=(--title "Verteron SDK $version" --latest=false)
+          title="Verteron SDK $version"
+          echo "Verteron SDK $version: module ABI $abi, Emscripten $(cat toolchain/emsdk-version). Unpack it and see README.md (vt new, vt build, vt export, the CMake package)." > notes.md
+          # Every SDK before 1.0.0 is experimental (see release.yml: a title suffix and a notice, no pre-release flag).
+          case "$version" in 0.*)
+            title="$title (experimental)"; { cat deploy/experimental-notice.md; echo; cat notes.md; } > notes.tmp && mv notes.tmp notes.md;; esac
+          flags=(--title "$title" --latest=false)
           if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" "${flags[@]}" \
-            --notes "Verteron SDK $version: module ABI $abi, Emscripten $(cat toolchain/emsdk-version). Unpack it and see README.md (vt new, vt build, vt export, the CMake package)." \
+            --notes-file notes.md \
             "dist/verteron-sdk-$version.tar.gz" "dist/verteron-sdk-$version.zip" dist/SHA256SUMS
