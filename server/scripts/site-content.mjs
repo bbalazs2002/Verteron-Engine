@@ -16,14 +16,18 @@ const PAGES = ["getting-started", "editor", "building-a-game", "game-code", "exp
 // GitHub's heading anchors, so that `page.md#section` works in both places.
 const anchor = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").trim().replace(/\s/g, "-");
 const plain = (tokens) => tokens.map((t) => (t.tokens ? plain(t.tokens) : (t.text ?? ""))).join("");
+const firstSentence = (text) => /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text;
 
 function resolveLink(repo, slug, href) {
     if (/^(https?:|#)/.test(href)) return href;
     const [file, hash] = href.split("#");
     const target = path.join(repo, "docs", "guide", file);
-    if (!existsSync(target)) throw new Error(`docs/guide/${slug}.md links to a missing file: ${href}`);
     const inRepo = path.relative(repo, target).split(path.sep).join("/");
     const suffix = hash ? `#${hash}` : "";
+    // Other repository files are links to GitHub; the image build has no copy of them, so test/sitePages.test.ts
+    // checks those.
+    const onSite = inRepo.startsWith("docs/guide/") || inRepo.startsWith("server/public/");
+    if (onSite && !existsSync(target)) throw new Error(`docs/guide/${slug}.md links to a missing file: ${href}`);
     const page = /^docs\/guide\/([^/]+)\.md$/.exec(inRepo);
     if (page) return `${page[1]}${suffix}`;
     if (inRepo.startsWith("server/public/")) return `../static/${inRepo.slice("server/public/".length)}`;
@@ -53,7 +57,7 @@ export async function buildSiteContent(repo, outFile) {
         if (!title || !summary) throw new Error(`docs/guide/${slug}.md needs a title and an introduction`);
         marked.walkTokens(tokens, marked.defaults.walkTokens);
         const html = marked.parser(tokens).replaceAll("<table>", '<div class="table-wrap"><table>').replaceAll("</table>", "</table></div>");
-        guide.push({ slug, title: plain(title.tokens), summary: plain(summary.tokens).replace(/\s+/g, " "), html });
+        guide.push({ slug, title: plain(title.tokens), summary: firstSentence(plain(summary.tokens).replace(/\s+/g, " ")), html });
     }
 
     const version = (await readFile(path.join(repo, "sdk", "VERSION"), "utf8")).trim();

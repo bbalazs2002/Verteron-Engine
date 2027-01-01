@@ -1,5 +1,7 @@
 # The editor
 
+Find your way around the panels, the controls, Play mode, saves and project files.
+
 ![The Verteron editor with the demo scene](../../server/public/img/editor.webp)
 
 ## Panels

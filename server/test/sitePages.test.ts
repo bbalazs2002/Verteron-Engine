@@ -2,9 +2,11 @@
 // experimental until 1.0.0.
 
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
 
-import { isExperimental, sdkRelease } from "../src/services/siteContent.js";
+import { isExperimental, loadSiteContent, sdkRelease } from "../src/services/siteContent.js";
 import { createTestApp, type TestApp } from "./helpers.js";
 
 const PAGES = ["/", "/features", "/download", "/docs", "/browser-check", "/login", "/register"];
@@ -50,6 +52,15 @@ for (const base of ["", "/verteron"]) {
         });
     });
 }
+
+describe("user guide", () => {
+    test("links to repository files on GitHub point to files that exist", async () => {
+        const site = await loadSiteContent(fileURLToPath(new URL("../../", import.meta.url)));
+        const files = site.guide.flatMap((g) => [...g.html.matchAll(/href="[^"]*\/blob\/main\/([^"#]+)/g)].map((m) => m[1]!));
+        assert.ok(files.length > 0);
+        for (const file of files) assert.ok(existsSync(fileURLToPath(new URL(`../../../${file}`, import.meta.url))), `${file} is missing`);
+    });
+});
 
 describe("SDK release", () => {
     test("versions before 1.0.0 and pre-releases are experimental", () => {

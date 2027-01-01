@@ -6,6 +6,7 @@
 @font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url("../fonts/JetBrainsMono-Regular.ttf") format("truetype"); }
 
 :root {
+  color-scheme: dark;
   --verteron-bg: #0b0d12;
   --verteron-surface: #121620;
   --verteron-elevated: #1a2030;
