@@ -342,13 +342,15 @@ input[aria-invalid=true] { border-color: var(--verteron-err); }
   .hero { padding: 1.5rem 1.25rem 2rem; }
   .blocks.two { grid-template-columns: minmax(0, 1fr); }
   .block.with-body { grid-template-columns: minmax(0, 1fr) minmax(0, 120px); min-height: 170px; }
-  .page-head { grid-template-columns: minmax(0, 1fr) minmax(0, 120px); gap: 1rem; }
+  .page-head { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .page-head > .stage { width: 200px; justify-self: center; }
   .band > .inner { padding: 2.5rem 1.25rem; }
   .band.hull > .inner { padding: 7rem 1.25rem; }
   .docs { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding-inline: 1rem; }
   .docs-nav { position: static; flex-direction: row; flex-wrap: wrap; }
   .prose.cut { padding: 1.5rem 1.25rem; }
-  .narrow > .stage { width: 300px; left: 40%; top: -40px; opacity: 0.6; }
+  .narrow { display: flex; flex-direction: column; }
+  .narrow > .stage { position: static; order: 9; align-self: center; width: 260px; }
   .check-row { grid-template-columns: 1fr; gap: 6px; }
   .check-facts { grid-template-columns: 1fr; }
   .topbar::before, .topbar::after { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), 44% calc(100% - 12px), 40% 100%, 0 100%); }
