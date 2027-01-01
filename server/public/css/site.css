@@ -243,6 +243,14 @@ input[aria-invalid=true] { border-color: var(--verteron-err); }
 .download h2 { margin: 0 0 0.5rem; }
 .download p { color: var(--verteron-text-muted); max-width: 70ch; }
 .download .alert { color: #fde68a; }
+.versions { list-style: none; margin: 1.25rem 0; padding: 0; }
+.versions li { display: grid; grid-template-columns: minmax(190px, auto) 1fr auto; align-items: center; gap: 0.5rem 1.5rem; padding: 0.9rem 0 0.9rem 1.4rem; position: relative; }
+.versions li::before { content: ""; position: absolute; left: 0; top: 50%; width: 9px; height: 24px; margin-top: -12px; background: var(--verteron-particle);
+  clip-path: polygon(calc(100% - 3px) 0, 100% 0, 3px 100%, 0 100%); }
+.versions li:first-child::before { background: var(--verteron-beam); }
+.versions h3, .versions .actions { margin: 0; }
+.versions .notes { font-size: 13px; }
+.tag-stable { --edge: rgba(52, 211, 153, 0.6); --fill: rgba(52, 211, 153, 0.12); color: #6ee7b7; }
 
 /* ---- Documentation: calm on purpose; the text lies on a plate so that no star shines through it. ---- */
 .docs { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 2.5rem; max-width: 1080px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
@@ -348,6 +356,8 @@ input[aria-invalid=true] { border-color: var(--verteron-err); }
 .foot button.link { font-size: 12px; text-decoration: underline; }
 
 @media (max-width: 760px) {
+  .versions li { grid-template-columns: minmax(0, 1fr); }
+  .versions li::before { top: 1.6rem; }
   .topbar nav { margin-left: -14px; }
   .hero, .split, .feature, .feature.flip { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .feature.flip > :first-child { order: 0; }

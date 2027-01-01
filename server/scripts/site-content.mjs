@@ -1,4 +1,4 @@
-// Renders the user guide (docs/guide/*.md, which also reads well on GitHub) and the SDK version into one
+// Renders the user guide (docs/guide/*.md, which also reads well on GitHub) and the lists of releases into one
 // JSON file for the website, so that the service needs no Markdown library at run time. Links are made
 // relative to /docs/<slug>, so they work under any BASE_PATH. The Markdown is the project's own and trusted.
 
@@ -60,8 +60,10 @@ export async function buildSiteContent(repo, outFile) {
         guide.push({ slug, title: plain(title.tokens), summary: firstSentence(plain(summary.tokens).replace(/\s+/g, " ")), html });
     }
 
-    const version = (await readFile(path.join(repo, "sdk", "VERSION"), "utf8")).trim();
-    const stableTags = (await readFile(path.join(repo, "deploy", "stable-releases.txt"), "utf8")).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+    const list = async (name) => (await readFile(path.join(repo, "deploy", name), "utf8")).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+    const sdkVersions = await list("sdk-releases.txt");
+    if (sdkVersions.length === 0) throw new Error("deploy/sdk-releases.txt lists no version");
+    const stableTags = await list("stable-releases.txt");
     await mkdir(path.dirname(outFile), { recursive: true });
-    await writeFile(outFile, JSON.stringify({ repository: REPOSITORY, sdkVersion: version, stableTags, guide }));
+    await writeFile(outFile, JSON.stringify({ repository: REPOSITORY, sdkVersions, stableTags, guide }));
 }

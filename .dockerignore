@@ -13,6 +13,7 @@
 !docs/design/logos
 !docs/guide
 !deploy/stable-releases.txt
+!deploy/sdk-releases.txt
 !editor/assets/fonts
 !build/web-release/editor/index.html
 !build/web-release/editor/index.js
@@ -22,7 +23,6 @@
 !build/web-release/runtime/index.js
 !build/web-release/runtime/index.wasm
 !build/web-release/runtime/brand
-!sdk/VERSION
 !sdk/include
 !sdk/module-imports.txt
 !sdk/module-flags.json

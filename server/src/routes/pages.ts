@@ -54,7 +54,7 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
     });
 
     app.get("/download", async (request, reply) => {
-        return reply.view("download.ejs", page(request, { title: "Download", sdk: site.sdk, repository: site.repository }));
+        return reply.view("download.ejs", page(request, { title: "Download", sdks: site.sdkDownloads, repository: site.repository }));
     });
 
     app.get("/docs", async (request, reply) => {

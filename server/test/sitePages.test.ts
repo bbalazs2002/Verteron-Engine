@@ -2,11 +2,11 @@
 // experimental until 1.0.0.
 
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { isExperimental, loadSiteContent, sdkRelease } from "../src/services/siteContent.js";
+import { isExperimental, loadSiteContent, sdkDownloads, sdkRelease } from "../src/services/siteContent.js";
 import { createTestApp, type TestApp } from "./helpers.js";
 
 const PAGES = ["/", "/features", "/download", "/docs", "/browser-check", "/login", "/register"];
@@ -87,6 +87,20 @@ describe("SDK release", () => {
         for (const v of ["v0.8.1", "v1.0.0", "sdk-v1.0.0"]) assert.equal(isExperimental(v, []), true, v);
         assert.equal(isExperimental("v1.0.0", ["v1.0.0"]), false);
         assert.equal(isExperimental("sdk-v1.0.0", ["v1.0.0"]), true);
+    });
+
+    test("the download page offers the latest stable version and the two before it, or the three newest", () => {
+        const offered = (versions: string[], stable: string[]) =>
+            sdkDownloads(versions.map((v) => sdkRelease("https://example.test/repo", v, stable.map((s) => `sdk-v${s}`)))).map((r) => r.version);
+        assert.deepEqual(offered(["0.8.1", "0.8.0", "0.7.0", "0.6.0"], []), ["0.8.1", "0.8.0", "0.7.0"]);
+        assert.deepEqual(offered(["1.0.0", "0.9.0", "0.8.1", "0.8.0"], ["1.0.0"]), ["1.0.0", "0.9.0", "0.8.1"]);
+        assert.deepEqual(offered(["1.2.0", "1.1.0", "1.0.0", "0.9.0"], ["1.1.0", "1.0.0"]), ["1.1.0", "1.0.0", "0.9.0"]);
+    });
+
+    test("deploy/sdk-releases.txt starts with sdk/VERSION", async () => {
+        const version = readFileSync(new URL("../../../sdk/VERSION", import.meta.url), "utf8").trim();
+        const listed = (await loadSiteContent(fileURLToPath(new URL("../..", import.meta.url)))).sdk.version;
+        assert.equal(listed, version, "a new SDK version goes on top of deploy/sdk-releases.txt");
     });
 
     test("links to the release's files", () => {

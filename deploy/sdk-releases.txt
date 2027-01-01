@@ -1,0 +1,11 @@
+# Every published SDK version, newest first. The website's download page reads it, so a new SDK release adds
+# its version on top, together with sdk/VERSION. Which ones are stable: stable-releases.txt.
+0.8.1
+0.8.0
+0.7.0
+0.6.0
+0.5.0
+0.4.0
+0.3.0
+0.2.0
+0.1.0

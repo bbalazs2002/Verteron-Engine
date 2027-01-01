@@ -42,7 +42,7 @@ Node.js, TypeScript, Fastify, server-rendered EJS, one stylesheet, no UI framewo
 | `/` | `landing.ejs` | hero, screenshot, short blocks that link to the subpages; signed-in users go to `/projects` |
 | `/features` | `features.ejs` | what the engine can do, and what is missing |
 | `/docs`, `/docs/<page>` | `docs-index.ejs`, `docs-page.ejs` | the user guide, rendered from `docs/guide/*.md` at build time (`scripts/site-content.mjs`) |
-| `/download` | `download.ejs` | SDK (version from `sdk/VERSION`), own server, source code |
+| `/download` | `download.ejs` | three SDK versions (`deploy/sdk-releases.txt`: the latest stable and the two before it, or the three newest), own server, source code |
 | `/browser-check` | `browser-check.ejs` | client-side check of WebGPU, WASM threads and browser features, copyable report |
 | `/login`, `/register` | `login.ejs`, `register.ejs` | email and password; registration can be closed |
 | `/projects` | `projects.ejs` | create, import zip, rename, delete, engine version dialog, storage use |
@@ -76,6 +76,7 @@ Rules to keep:
 
 - [x] The animated logo opens the landing page (user, 2027-01-01).
 - [x] Top menu: slashes between the entries, the current page highlighted (user, 2027-01-01).
+- [x] Download page: three SDK versions and a link to all of them on GitHub (user, 2027-01-01).
 
 ### Next
 

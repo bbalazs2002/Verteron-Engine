@@ -9,17 +9,22 @@
     <div class="stage" data-body="courier" aria-hidden="true"></div>
   </div>
   <section class="download" data-reveal id="sdk">
-    <h2>Verteron SDK <%= sdk.version %><% if (sdk.experimental) { %> <span class="tag-experimental">Experimental</span><% } %></h2>
+    <h2>Verteron SDK</h2>
     <p>Build, check and export game code on your own computer, with your own IDE. Needs Linux, macOS or WSL, and
-      Emscripten.</p>
-    <% if (sdk.experimental) { %><p class="alert warn">This SDK version is experimental: an update can require changes in your
-      code. The first stable version will be v1.0.0.</p><% } %>
-    <div class="actions">
-      <a class="btn-beam" href="<%= sdk.zip %>">Download .zip</a>
-      <a class="btn-ghost" href="<%= sdk.tarGz %>">Download .tar.gz</a>
-      <a class="btn-ghost" href="<%= base %>/docs/sdk">How to use the SDK</a>
-    </div>
-    <p class="hint">Checksums are on the <a href="<%= sdk.page %>">release page</a>.</p>
+      Emscripten. <a href="<%= base %>/docs/sdk">How to use the SDK</a></p>
+    <% if (sdks[0].experimental) { %><p class="alert warn">There is no stable SDK version yet: an update can require changes in
+      your code. The first stable version will be v1.0.0.</p><% } %>
+    <ul class="versions">
+      <% sdks.forEach((sdk, i) => { %><li>
+        <h3><%= sdk.version %> <% if (sdk.experimental) { %><span class="tag-experimental">Experimental</span><% } else { %><span class="tag-experimental tag-stable">Stable</span><% } %></h3>
+        <a class="notes" href="<%= sdk.page %>" aria-label="Notes and checksums of SDK <%= sdk.version %>">Notes and checksums</a>
+        <div class="actions">
+          <a class="<%= i === 0 ? 'btn-beam' : 'btn-ghost' %>" href="<%= sdk.zip %>" aria-label="Download SDK <%= sdk.version %> as .zip">Download .zip</a>
+          <a class="btn-ghost" href="<%= sdk.tarGz %>" aria-label="Download SDK <%= sdk.version %> as .tar.gz">Download .tar.gz</a>
+        </div>
+      </li><% }) %>
+    </ul>
+    <p><a href="<%= repository %>/releases">All versions on GitHub</a></p>
   </section>
   <section class="download" data-reveal id="server">
     <h2>Your own Verteron server<% if (experimental) { %> <span class="tag-experimental">Experimental</span><% } %></h2>
