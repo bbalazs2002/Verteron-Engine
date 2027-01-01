@@ -66,17 +66,11 @@ Rules to keep:
       `docs/guide/` and the README; font URLs under `BASE_PATH`, with a test that crawls the public pages; CI
       screenshots (artifact `verteron-site`).
 
-### In review (pull request from `web`)
-
-- [x] The engine and the editor are marked experimental too (site, README, guide), not only the SDK. The site's labels
-      come from `deploy/stable-releases.txt`, not from the version number.
-
-### In review (branch `web-redesign`, on top of `web`)
-
-- [x] **Futuristic look** (user, 2027-01-01): half hull, half wireframe 3D bodies, star field with a warp start, lightning
-      and slanted dividers, cut panels, arrival animations. Rules: VisualDesign.md section 4; code: `client/space/`,
-      `site.css`. The landing page no longer promises 2D games (2D mode is M10).
-- [x] The user asked for the merge into `main` when CI is green, so that the next release has it.
+- [x] 2027-01-01 (pull request 2, merged): the engine and the editor are marked experimental too. The labels come from
+      `deploy/stable-releases.txt`, which the release workflows read as well.
+- [x] 2027-01-01 (pull request 3, merged): the futuristic look (user): half hull, half wireframe 3D bodies, star field with
+      a warp start, lightning and slanted dividers, cut panels, arrival animations. Rules: VisualDesign.md section 4; code:
+      `client/space/`, `site.css`. The landing page no longer promises 2D games (2D mode is M10).
 
 ### Next
 
