@@ -2,6 +2,7 @@
 # WebP intro and loop (tools/logo/render_loader_webp.mjs), by default 1.5x of 360 px, 25 fps, quality 55, with
 # an alpha channel (chosen by the user on a comparison page of the variants). The result is an artifact: check
 # it, then commit the two files to docs/design/logos/ (the build copies them into the editor's brand/ folder).
+# Manual only (Actions > Loader logo > Run workflow): it never runs on push.
 name: Loader logo
 
 on:
@@ -12,12 +13,6 @@ on:
       scale: { description: "Pixels per CSS pixel (the logo is 360 CSS px wide)", default: "1.5" }
       background: { description: "transparent or the loading screen's CSS colour", default: "transparent" }
       encoder: { description: "img2webp mode options (replace -lossy)", default: "-lossy" }
-  push:
-    branches: [main]
-    paths:
-      - docs/design/logos/verteron-logo-dark-animated.svg
-      - tools/logo/render_loader_webp.mjs
-      - .github/workflows/loader-logo.yml
 
 permissions:
   contents: read
