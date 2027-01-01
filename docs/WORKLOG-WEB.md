@@ -72,7 +72,7 @@ Rules to keep:
       a warp start, lightning and slanted dividers, cut panels, arrival animations. Rules: VisualDesign.md section 4; code:
       `client/space/`, `site.css`. The landing page no longer promises 2D games (2D mode is M10).
 
-### In review (pull request from `web`)
+### Merged for the release after 0.8.3 (pull request 4)
 
 - [x] The animated logo opens the landing page (user, 2027-01-01).
 - [x] Top menu: slashes between the entries, the current page highlighted (user, 2027-01-01).
