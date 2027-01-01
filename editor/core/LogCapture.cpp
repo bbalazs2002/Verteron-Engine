@@ -50,6 +50,21 @@ usize LogBuffer::Count(LogLevel level) const {
     return m_counts[static_cast<usize>(level)];
 }
 
+std::string LogLinesText(const std::vector<LogBuffer::Line>& lines) {
+    std::string text;
+    for (const LogBuffer::Line& line : lines) {
+        switch (line.level) {
+        case LogLevel::Warning: text += "warning: "; break;
+        case LogLevel::Error: text += "error: "; break;
+        case LogLevel::Fatal: text += "fatal: "; break;
+        default: break;
+        }
+        text += line.text;
+        text += '\n';
+    }
+    return text;
+}
+
 void InstallLogCapture(std::shared_ptr<LogBuffer> buffer) {
     Log::SetSink(std::make_unique<CaptureSink>(std::move(buffer)));
 }

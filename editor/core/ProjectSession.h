@@ -9,7 +9,8 @@
 // Requests: save {kind, label, replace?}, list_saves, restore {id}, delete_save {id}, export_zip, export_game,
 // import_files, workspace_open, workspace_reconnect, workspace_disconnect, workspace_resolve {use},
 // open_code {path}, files_written {paths}, dirty {value}, leave, build.
-// Events: saved, save_failed, saves, restored, upload, files_changed, workspace, autosave_now, message,
+// Events: saved, save_failed, saves, restored, upload, import {state: running|done|failed, text}, files_changed,
+// workspace, autosave_now, message,
 // build {state, message, log, diagnostics: [{file, line, column, severity, message}]}.
 
 #include <optional>
@@ -136,6 +137,9 @@ public:
     // The oldest manual save (the one "overwrite oldest" replaces), if any.
     const SaveEntry* OldestManual() const;
     const std::vector<UploadEntry>& Uploads() const { return m_uploads; }
+    // A project import runs (from the chosen zip to the saved result); the text says which step.
+    bool Importing() const { return m_importing; }
+    const std::string& ImportText() const { return m_importText; }
     void ClearFinishedUploads();
     WorkspaceState Workspace() const { return m_workspace; }
     const std::string& WorkspaceName() const { return m_workspaceName; }
@@ -165,6 +169,8 @@ private:
     std::vector<SaveEntry> m_saves;
     bool m_savesLoaded = false;
     std::vector<UploadEntry> m_uploads;
+    bool m_importing = false;
+    std::string m_importText;
     WorkspaceState m_workspace = WorkspaceState::None;
     std::string m_workspaceName;
     std::vector<std::string> m_conflicts;

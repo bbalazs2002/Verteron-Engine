@@ -69,13 +69,13 @@ describe("user guide", () => {
 
 describe("SDK release", () => {
     test("a version is experimental unless it was declared stable", () => {
-        for (const v of ["0.8.1", "1.0.0", "1.2.3"]) assert.equal(isExperimental(v, []), true, v);
-        assert.equal(isExperimental("1.0.0", ["1.0.0"]), false);
-        assert.equal(isExperimental("1.0.1", ["1.0.0"]), true);
+        for (const v of ["v0.8.1", "v1.0.0", "sdk-v1.0.0"]) assert.equal(isExperimental(v, []), true, v);
+        assert.equal(isExperimental("v1.0.0", ["v1.0.0"]), false);
+        assert.equal(isExperimental("sdk-v1.0.0", ["v1.0.0"]), true);
     });
 
     test("links to the release's files", () => {
-        const sdk = sdkRelease("https://example.test/repo", "0.8.1");
+        const sdk = sdkRelease("https://example.test/repo", "0.8.1", []);
         assert.equal(sdk.zip, "https://example.test/repo/releases/download/sdk-v0.8.1/verteron-sdk-0.8.1.zip");
     });
 });

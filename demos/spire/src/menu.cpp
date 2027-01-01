@@ -120,7 +120,10 @@ void MenuSystem(vt::SystemContext& ctx) {
         break;
     case ButtonAction::Settings: openSettings = true; break;
     case ButtonAction::Back: closeSettings = true; break;
-    case ButtonAction::Resume: SetPhase(ctx, *game, Phase::Playing); break;
+    case ButtonAction::Resume:
+        vt::Log("Spire: resumed (Resume button)");
+        SetPhase(ctx, *game, Phase::Playing);
+        break;
     case ButtonAction::Respawn:
         Respawn(ctx, First<Player>(ctx));
         SetPhase(ctx, *game, Phase::Playing);
@@ -137,16 +140,20 @@ void MenuSystem(vt::SystemContext& ctx) {
     default: break;
     }
 
-    // The menu action (Escape, P): pause and resume. Losing the pointer lock (the browser's Escape) pauses too. The
-    // browser may report that Escape a frame after the lock loss: for a moment after pausing it does not resume.
+    // Pause: the menu action (Escape, P), or the lost pointer lock: while the pointer is locked the browser keeps
+    // Escape for itself, releases the pointer and may pass the key on only afterwards. So Escape never resumes
+    // (it would close the menu it has just opened): the Resume action (P) and the Resume button do. In the
+    // settings the menu action goes back to the pause menu.
     const bool locked = vt::PointerLocked();
     game->menuBlock = vt::Max(0.0f, game->menuBlock - ctx.UnscaledDeltaTime());
     if (phase == Phase::Playing && (Input().menu.Pressed() || (game->wasLocked && !locked))) {
+        vt::Log("Spire: paused (%)", Input().menu.Pressed() ? "menu key" : "the browser released the pointer");
         SetPhase(ctx, *game, Phase::Paused);
-    } else if (phase == Phase::Paused && Input().menu.Pressed() && game->menuBlock <= 0.0f) {
-        if (g_settingsOpen) {
+    } else if (phase == Phase::Paused && game->menuBlock <= 0.0f) {
+        if (g_settingsOpen && Input().menu.Pressed()) {
             closeSettings = true;
-        } else {
+        } else if (!g_settingsOpen && Input().resume.Pressed()) {
+            vt::Log("Spire: resumed (Resume key)");
             SetPhase(ctx, *game, Phase::Playing);
         }
     }

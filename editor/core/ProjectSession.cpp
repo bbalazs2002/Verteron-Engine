@@ -220,6 +220,13 @@ ProjectEffects ProjectSession::Apply(const JsonValue& event) {
         effects.reloadProject = true;
         const JsonValue* save = event.Find("save");
         VT_LOG_INFO("project: restored the save from {}", save != nullptr ? Str(*save, "createdAt") : std::string("?"));
+    } else if (type == "import") {
+        const std::string& state = Str(event, "state");
+        m_importing = state == "running";
+        m_importText = Str(event, "text");
+        if (state == "failed") {
+            VT_LOG_ERROR("import project: {}", m_importText);
+        }
     } else if (type == "upload") {
         const std::string& name = Str(event, "name");
         auto it = std::find_if(m_uploads.begin(), m_uploads.end(), [&](const UploadEntry& u) { return u.name == name; });

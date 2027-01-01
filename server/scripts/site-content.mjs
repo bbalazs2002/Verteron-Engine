@@ -44,7 +44,7 @@ export async function buildSiteContent(repo, outFile) {
         const marked = new Marked({
             renderer: {
                 heading({ tokens, depth }) {
-                    return `<h${depth} id="${anchor(plain(tokens))}"${depth === 1 ? ' class="display-title"' : ""}>${this.parser.parseInline(tokens)}</h${depth}>\n`;
+                    return `<h${depth} id="${anchor(plain(tokens))}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
                 },
             },
             walkTokens(token) {
@@ -61,6 +61,7 @@ export async function buildSiteContent(repo, outFile) {
     }
 
     const version = (await readFile(path.join(repo, "sdk", "VERSION"), "utf8")).trim();
+    const stableTags = (await readFile(path.join(repo, "deploy", "stable-releases.txt"), "utf8")).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
     await mkdir(path.dirname(outFile), { recursive: true });
-    await writeFile(outFile, JSON.stringify({ repository: REPOSITORY, sdkVersion: version, guide }));
+    await writeFile(outFile, JSON.stringify({ repository: REPOSITORY, sdkVersion: version, stableTags, guide }));
 }

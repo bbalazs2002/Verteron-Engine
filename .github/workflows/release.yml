@@ -87,11 +87,13 @@ jobs:
         run: |
           flags=""
           if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then flags="--prerelease"; fi
-          # Every release before v1.0.0 is experimental: a title suffix and a notice, not GitHub's pre-release
-          # flag (the Installer's update check and default install only see releases without that flag).
+          # Every release is experimental unless the user asked for it to be stable (listed in
+          # deploy/stable-releases.txt): a title suffix and a notice, not GitHub's pre-release flag (the
+          # Installer's update check and default install only see releases without that flag).
           title="Verteron $GITHUB_REF_NAME"; cp deploy/release-notes.md notes.md
-          case "$GITHUB_REF_NAME" in v0.*)
-            title="$title (experimental)"; { cat deploy/experimental-notice.md; echo; cat deploy/release-notes.md; } > notes.md;; esac
+          if ! grep -qx "$GITHUB_REF_NAME" deploy/stable-releases.txt; then
+            title="$title (experimental)"; { cat deploy/experimental-notice.md; echo; cat deploy/release-notes.md; } > notes.md
+          fi
           gh release create "$GITHUB_REF_NAME" $flags --verify-tag --title "$title" \
             --notes-file notes.md \
             dist/deploy.json dist/docker-compose.deploy.yml dist/image.tar.gz dist/image-compiler.tar.gz \

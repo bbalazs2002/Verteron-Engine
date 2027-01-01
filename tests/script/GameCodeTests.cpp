@@ -203,7 +203,8 @@ TEST_F(GameCodeTest, SpireRunsFromTheMenuToARestart) {
         "Jump": {"kind": "button", "bindings": [{"input": "Space"}]},
         "Sprint": {"kind": "button", "bindings": [{"input": "Shift"}]},
         "Fire": {"kind": "button", "bindings": [{"input": "Mouse Left"}]},
-        "Menu": {"kind": "button", "bindings": [{"input": "P"}, {"input": "Escape"}]}}})",
+        "Menu": {"kind": "button", "bindings": [{"input": "P"}, {"input": "Escape"}]},
+        "Resume": {"kind": "button", "bindings": [{"input": "P"}]}}})",
                           json, error));
     ASSERT_TRUE(LoadInputMap(json, map, error, &warnings)) << error;
     game.Host().SetInputMap(&map);
@@ -291,13 +292,23 @@ TEST_F(GameCodeTest, SpireRunsFromTheMenuToARestart) {
     step(30);
     EXPECT_EQ(count(transientId), 0); // both gone again
 
-    // Escape pauses; the same Escape reported once more right after does not resume; a later one does.
+    // Escape pauses and never resumes (the browser may pass it on after releasing the pointer); P resumes.
     press(27);
     EXPECT_EQ(phase(), 2);
     press(27);
     EXPECT_EQ(phase(), 2);
     step(30);
     press(27);
+    EXPECT_EQ(phase(), 2);
+    press(80);
+    EXPECT_EQ(phase(), 1);
+    // The browser releasing the pointer (its own Escape) pauses too; the Resume button resumes.
+    step(2);
+    game.Host().SetPointerLocked(false);
+    step(2);
+    EXPECT_EQ(phase(), 2);
+    click(2); // Resume
+    step(2);
     EXPECT_EQ(phase(), 1);
 
     // The beacon's trigger at the top finishes the run and shows the finish page.

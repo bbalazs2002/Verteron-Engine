@@ -67,6 +67,7 @@ VT_GAME_MODULE(game) {
     g_actions.sprint = game.Action("Sprint");
     g_actions.fire = game.Action("Fire");
     g_actions.menu = game.Action("Menu");
+    g_actions.resume = game.Action("Resume");
 
     game.System("Start", vt::Phase::Start, StartGame);
     game.System("Menu", vt::Phase::Update, MenuSystem);

@@ -126,7 +126,7 @@ bool& PlayAfterReset();
 
 // Input actions (the project's input map, settings/input.vtinput).
 struct Actions {
-    vt::Action moveX, moveZ, jump, sprint, fire, menu;
+    vt::Action moveX, moveZ, jump, sprint, fire, menu, resume;
 };
 const Actions& Input();
 

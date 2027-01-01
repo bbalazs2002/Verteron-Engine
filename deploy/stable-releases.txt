@@ -1,0 +1,2 @@
+# Releases the user asked to publish as stable, one tag per line (for example v1.0.0 or sdk-v1.0.0).
+# Every other release gets "(experimental)" in its title and deploy/experimental-notice.md in its notes.

@@ -10,6 +10,7 @@
 #include "core/EditorTheme.h"
 #include "core/IconsVerteron.h"
 #include "physics/PhysicsComponents.h"
+#include "platform/PlatformServices.h"
 #include "scene/SceneComponents.h"
 
 namespace vt::editor {
@@ -101,7 +102,7 @@ void ViewportPanel::OnGui(EditorContext& context) {
     if (playing && !mouse.focused && hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
         mouse.focused = true;
         m_focusClick = true;
-        context.SetStatus("The game has the mouse and keyboard: Ctrl+Shift+Esc or Shift+F1 gives them back");
+        context.SetStatus("The game has the mouse and keyboard: Shift+Esc gives them back");
     }
     if (m_focusClick && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         m_focusClick = false;
@@ -116,6 +117,13 @@ void ViewportPanel::OnGui(EditorContext& context) {
         draw->AddRectFilled(ImVec2(at.x - 12.0f * s, at.y - 6.0f * s), ImVec2(at.x + size.x + 12.0f * s, at.y + size.y + 6.0f * s),
                            Palette::Rgb(0x0b0d12, 220), 6.0f * s);
         draw->AddText(at, Palette::Text, hint);
+    } else if (playing && !platform::IsPointerLocked()) {
+        // The game has the input but not the pointer (e.g. its menu after Escape): say how the editor gets it back.
+        const char* hint = "Shift+Esc: mouse and keyboard to the editor";
+        const ImVec2 size = ImGui::CalcTextSize(hint);
+        const f32 s = EditorTheme::Scale();
+        const ImVec2 at(m_origin.x + m_size.x - size.x - 10.0f * s, m_origin.y + m_size.y - size.y - 8.0f * s);
+        ImGui::GetWindowDrawList()->AddText(at, Palette::Rgb(0x9aa3b2, 170), hint);
     }
     // The game UI's pointer, in the viewport image's pixels (the image is drawn 1:1).
     UiPointer pointer;
