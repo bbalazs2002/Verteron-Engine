@@ -2,6 +2,21 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.8.6: Clicks that do not stick, input independent of the frame
+
+A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
+
+- Fix: a game UI button that hides its own page when clicked (such as Spire's Play) reported the click in every
+  later frame. In Spire this restarted the run every frame: shots stalled, and the pause menu closed at once.
+  Every button and slider now starts each frame cleared.
+- The game's mouse in the editor comes straight from the input events, no longer from the editor's UI frame:
+  the release of a press always reaches the game, and a click whose press and release fall between two frames
+  still counts, whatever the frame rate (the exported player too).
+- Spire's log lines show their values.
+- Website: signed-in users see the landing page too.
+
+- No new settings, volumes or migrations: updating from 0.8.5 needs no input (Installer 0.6.1 or newer).
+
 ## New in 0.8.5: Spire menu on P, GPU diagnostics
 
 A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
