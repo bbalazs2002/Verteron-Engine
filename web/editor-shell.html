@@ -7,7 +7,8 @@
   <link rel="icon" type="image/svg+xml" href="brand/verteron-icon.svg">
   <!-- The loading animation first (animated WebP: it keeps playing while the engine's start-up keeps the main
        thread busy, an SVG animation would stop), then its idle loop. -->
-  <link rel="preload" href="brand/verteron-logo-dark-intro.webp" as="image" type="image/webp" fetchpriority="high">
+  <!-- The intro is fetched whole before it is shown (see the script): as="fetch" matches that request. -->
+  <link rel="preload" id="loader-intro-url" href="brand/verteron-logo-dark-intro.webp" as="fetch" crossorigin="anonymous" fetchpriority="high">
   <link rel="preload" href="brand/verteron-logo-dark-loop.webp" as="image" type="image/webp">
   <style>
     /* Verteron design tokens (docs/design/VisualDesign.md). Fonts fall back to system fonts here:
@@ -42,7 +43,7 @@
                 radial-gradient(ellipse 55% 45% at 50% 40%, rgba(245, 158, 11, 0.08), transparent 70%),
                 var(--verteron-bg); transition: opacity 0.25s ease; }
     #loader .logo { position: relative; width: min(360px, 60vw); }
-    #loader .logo img { display: block; width: 100%; height: auto; }
+    #loader .logo img { display: block; width: 100%; height: auto; aspect-ratio: 540 / 182; }
     /* The loop lies on the intro and shows once decoded; until then the intro's last frame shows through. */
     #loader .logo #loader-loop { position: absolute; inset: 0; visibility: hidden; }
     #loader .logo.looping #loader-loop { visibility: visible; }
@@ -73,7 +74,7 @@
 <body>
   <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
   <div id="loader"><div class="logo" id="loader-logo-box">
-    <img id="loader-logo" src="brand/verteron-logo-dark-intro.webp" alt="Verteron Engine" fetchpriority="high">
+    <img id="loader-logo" alt="Verteron Engine">
     <img id="loader-loop" alt="" aria-hidden="true">
     <img id="loader-still" src="brand/verteron-logo-dark.svg" alt="" aria-hidden="true"></div>
     <div class="hint" id="loader-hint">Starting the editor…</div></div>
@@ -151,15 +152,32 @@
         traceMark('logo loop started');
         document.getElementById('loader-logo-box').classList.add('looping');
       });
-      loop.src = logo.src.replace(/-intro\.webp$/, '-loop.webp'); // the server moves brand/ under its base path
+      loop.src = introUrl.replace(/-intro\.webp$/, '-loop.webp');
     }
     function onLogoLoaded() {
       loaderStart = performance.now();
       traceMark('logo loaded');
       setTimeout(startLoop, LOGO_INTRO_FILE_MS);
     }
-    if (logo.complete && logo.naturalWidth > 0) onLogoLoaded();
-    else logo.addEventListener('load', onLogoLoaded);
+    // The intro gets to the <img> only once all of it has arrived: Chrome starts an animated image while it is
+    // still downloading, and a download slower than the animation restarted the intro before the V was drawn.
+    // The URL comes from the preload link, whose href the server moves under its base path.
+    var introUrl = document.getElementById('loader-intro-url').href;
+    var introBlobUrl = null;
+    function showIntro(src) {
+      logo.addEventListener('load', onLogoLoaded, { once: true });
+      logo.src = src;
+    }
+    fetch(introUrl).then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response.blob();
+    }).then(function (blob) {
+      introBlobUrl = URL.createObjectURL(blob);
+      showIntro(introBlobUrl);
+    }).catch(function (e) {
+      console.warn('loader: intro fetch failed, loading it directly', e);
+      showIntro(introUrl);
+    });
     // Called from C++ once the first editor frame with a viewport image was presented.
     window.verteronEditorReady = function () {
       traceMark('first editor frame');
@@ -168,6 +186,7 @@
         traceMark('loader hidden');
         if (window.verteronTraceReport) setTimeout(window.verteronTraceReport, 0);
         document.getElementById('loader').classList.add('done');
+        if (introBlobUrl) URL.revokeObjectURL(introBlobUrl);
         document.getElementById('canvas').focus();
       }, wait);
     };

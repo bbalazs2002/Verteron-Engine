@@ -1061,7 +1061,9 @@ erDiagram
   alapján választva). A motor
   `main()`-je kb. fél másodpercig blokkolja a főszálat; az SVG-animáció ilyenkor megáll (mérés: 0.8.1, egy
   480 ms-os long task), az animált kép tovább játszik, ezért a `main()` azonnal indul. Csak az intróról a
-  ciklusra váltás főszálas időzítő; ha késik, az intró utolsó képe áll addig. `prefers-reduced-motion` mellett
+  ciklusra váltás főszálas időzítő; ha késik, az intró utolsó képe áll addig. Az intró csak teljes letöltés
+  után kerül az `<img>`-be (`fetch` → blob URL, az előtöltés `as="fetch"`): a Chrome a félig letöltött animált
+  képet is lejátssza, és lassú letöltésnél az intró a V kirajzolása előtt újraindult. `prefers-reduced-motion` mellett
   az álló logó látszik. Mérés: a szerkesztő URL-je `?trace=loader`-rel a
   konzolba írja az indulás idővonalát (letöltések, `preRun`, WASM kész, projektfájlok, első képkocka), a
   főszál long taskjait és a képkocka-kimaradásokat (ahol az animáció megállt).

@@ -64,7 +64,8 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       an animated WebP intro + seamless loop (Loader logo workflow), and main() starts at once again.
 - [ ] **Next release (user, 2027-01-01, no release of its own):** the re-rendered loader intro (3c3d5b8), in
       which the grid stays flat until the particle lands; v0.8.2 shows it bent from the start (the renderer
-      did not seek the SVG's SMIL clock). Mention it in the next release's notes.
+      did not seek the SVG's SMIL clock), and the intro shown only once fully downloaded (user: it restarted
+      before the V was drawn; Chrome plays a half-downloaded animated image). Mention both in the notes.
 - [ ] Shorter editor start-up: the 480 ms main() task (createRenderPipelineAsync / compute pipelines in
       the background, lazy panel resources) would let the editor appear sooner.
 - [ ] **Next round (user, 2026-12-31):** in the editor's Play mode the mouse and keyboard are released with
