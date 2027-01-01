@@ -25,8 +25,7 @@ conventions also apply here. Visual rules: [design/VisualDesign.md](design/Visua
 
 ## Scope
 
-The split below is this session's proposal from the user's request ("the web interface" here; engine, SDK and
-editor in the original session); not confirmed in detail yet.
+Confirmed by the user (2027-01-01).
 
 | Area | Files |
 |---|---|
@@ -60,19 +59,21 @@ Rules to keep:
 
 - [x] 2027-01-01: reviewed the repository; created the `web` branch, its worktree and this log.
 
-### In progress
+### In progress (user, 2027-01-01)
 
-Nothing.
-
-### Next
-
-To be chosen with the user.
+- [ ] **Landing page and subpages:** the landing page is made of short blocks only, each linking to a subpage with
+      the details (features, screenshots, documentation, SDK download, GitHub link).
+- [ ] **Paths:** the font URLs must respect `BASE_PATH`; check every other path of the site too.
+- [ ] **User documentation:** write and update it, the README above all.
+- [ ] **SDK versions are marked experimental** wherever the site and the documentation show them; the first
+      stable version will be v1.0.0.
 
 ### Noticed in the review (from reading the code, nothing changed or decided)
 
 - The font URLs in `site.css` are fixed to `/static/…`, so they miss `BASE_PATH` (no effect on the current
   deployment at the root path).
-- There is no password reset, email change or account deletion, in the pages or the routes.
+- There is no password reset, email change or account deletion, in the pages or the routes. Stays as it is: see
+  Decisions.
 - The landing page is a single hero: no features, screenshots, documentation, SDK download or GitHub link.
 - VisualDesign.md section 5 says the top bar uses the `.woff2` of Verteron Display; the pages load the TTF.
 - The README's status still says that M4 is next.
@@ -82,3 +83,6 @@ To be chosen with the user.
 | Date | Decision |
 |---|---|
 | 2027-01-01 | The website is developed in its own session and on its own branch; this file is its log (user). |
+| 2027-01-01 | Authentication will move to a central Installer module, so the current sign-in, registration and account features stay as they are (user). |
+| 2027-01-01 | The site may be split into subpages; the landing page holds only short blocks that point to them (user). |
+| 2027-01-01 | Every SDK version before v1.0.0 is experimental; v1.0.0 will be the first stable one (user). |
