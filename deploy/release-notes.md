@@ -2,9 +2,23 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
-## New in 0.8.3: Editor fixes from the 0.8.2 check
+## New in 0.8.3: New website, editor fixes from the 0.8.2 check
 
-A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
+The engine and the SDK (0.8.1, module ABI 8) are unchanged.
+
+Website:
+
+- New look: half hull, half wireframe 3D bodies, a star field, lightning dividers and cut panels, arrival
+  animations; on phones the 3D bodies stand below the text.
+- The landing page is made of short blocks that lead to new pages: *Features*, *Docs* (the user guide:
+  getting started, the editor, game code, building a game, the SDK, export and hosting, self-hosting) and
+  *Download* (SDK, GitHub). The README is rewritten for users.
+- The engine, the editor and the SDK are marked experimental wherever the site shows a version; the labels
+  come from the list of stable releases (`deploy/stable-releases.txt`). The landing page no longer promises
+  2D games (2D mode is planned for M10).
+- Font and other URLs follow `BASE_PATH`; a test follows every link of the public pages.
+
+Editor and engine:
 
 - Editor Play: Shift+Esc alone gives the mouse and keyboard back to the editor (also when the browser
   releases the pointer lock while Shift is held). Ctrl+Shift+Esc and Shift+F1 are removed. While the game
