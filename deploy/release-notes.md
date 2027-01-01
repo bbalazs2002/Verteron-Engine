@@ -2,6 +2,20 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.8.5: Spire menu on P, GPU diagnostics
+
+A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
+
+- Spire: the in-game menu is on **P** (P closes it again); the HUD always shows the key in its lower right
+  corner. While the game holds the mouse pointer the browser keeps Escape for itself (it only releases the
+  pointer, which still pauses the game), so no game menu can rely on it; the user guide says so.
+- Lost GPU device: the message also says how many frames before the loss the drawn meshes, lights and
+  particle emitters last changed. For diagnosis, `?gpu=noparticles`, `nolights` (point and spot lights),
+  `noshadows` or `noocclusion` in the editor's URL turns that part of the rendering off.
+- Spire logs its button clicks (Output Log), to explain a menu that closes by itself.
+
+- No new settings, volumes or migrations: updating from 0.8.4 needs no input (Installer 0.6.1 or newer).
+
 ## New in 0.8.4: Projects open again
 
 A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
