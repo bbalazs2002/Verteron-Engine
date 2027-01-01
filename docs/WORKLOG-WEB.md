@@ -39,7 +39,7 @@ Node.js, TypeScript, Fastify, server-rendered EJS, one stylesheet, no UI framewo
 
 | Page | View | Content |
 |---|---|---|
-| `/` | `landing.ejs` | hero, screenshot, short blocks that link to the subpages; signed-in users go to `/projects` |
+| `/` | `landing.ejs` | hero, screenshot, short blocks that link to the subpages; signed-in users see it too |
 | `/features` | `features.ejs` | what the engine can do, and what is missing |
 | `/docs`, `/docs/<page>` | `docs-index.ejs`, `docs-page.ejs` | the user guide, rendered from `docs/guide/*.md` at build time (`scripts/site-content.mjs`) |
 | `/download` | `download.ejs` | three SDK versions (`deploy/sdk-releases.txt`: the latest stable and the two before it, or the three newest), own server, source code |
@@ -71,6 +71,11 @@ Rules to keep:
 - [x] 2027-01-01 (pull request 3, merged): the futuristic look (user): half hull, half wireframe 3D bodies, star field with
       a warp start, lightning and slanted dividers, cut panels, arrival animations. Rules: VisualDesign.md section 4; code:
       `client/space/`, `site.css`. The landing page no longer promises 2D games (2D mode is M10).
+
+### In review (pull request from `web`)
+
+- [x] Signed-in users see the landing page too (user, 2027-01-01): no redirect to *Projects*, the top bar's logo leads
+      there, and the hero offers *Open your projects*. Signing in still leads to *Projects*.
 
 ### Merged for the release after 0.8.3 (pull request 4)
 

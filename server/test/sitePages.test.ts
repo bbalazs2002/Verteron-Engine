@@ -7,7 +7,7 @@ import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { isExperimental, loadSiteContent, sdkDownloads, sdkRelease } from "../src/services/siteContent.js";
-import { createTestApp, type TestApp } from "./helpers.js";
+import { Client, createTestApp, type TestApp } from "./helpers.js";
 
 const PAGES = ["/", "/features", "/download", "/docs", "/browser-check", "/login", "/register"];
 
@@ -65,6 +65,15 @@ for (const base of ["", "/verteron"]) {
             assert.deepEqual(await current("/docs/sdk"), [`${base}/docs`]);
             assert.deepEqual(await current("/login?next=x"), [`${base}/login`]);
             assert.deepEqual(await current("/"), []);
+        });
+
+        test("signed-in users see the landing page, with the way to their projects", async () => {
+            const user = await Client.register(t.app);
+            const response = await user.request("GET", "/");
+            assert.equal(response.statusCode, 200);
+            assert.match(response.body, /Open your projects/);
+            assert.doesNotMatch(response.body, /Create an account|\/login"/);
+            assert.match(response.body, new RegExp(`class="brand" href="${base}/"`));
         });
 
         test("an unknown documentation page is a 404", async () => {

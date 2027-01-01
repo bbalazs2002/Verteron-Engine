@@ -12,7 +12,7 @@
 <canvas id="space" aria-hidden="true"<% if (locals.warp) { %> data-warp<% } %>></canvas>
 <% const here = (name) => locals.section === name ? ' aria-current="page"' : ''; %>
 <header class="topbar">
-  <a class="brand" href="<%= base %><%= user ? '/projects' : '/' %>"><img src="<%= base %>/static/brand/verteron-mark.svg" alt="" width="22" height="22"><span>VERTERON</span></a>
+  <a class="brand" href="<%= base %>/"><img src="<%= base %>/static/brand/verteron-mark.svg" alt="" width="22" height="22"><span>VERTERON</span></a>
   <nav aria-label="Main">
     <a href="<%= base %>/features"<%- here('features') %>>Features</a>
     <a href="<%= base %>/docs"<%- here('docs') %>>Docs</a>
