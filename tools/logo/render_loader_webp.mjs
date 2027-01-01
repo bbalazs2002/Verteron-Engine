@@ -97,13 +97,17 @@ async function evaluate(expression) {
   return result.value;
 }
 const box = await evaluate(`(() => { const r = document.getElementById('box').getBoundingClientRect();
-  return { x: r.x, y: r.y, width: r.width, height: r.height, animations: document.getAnimations().length }; })()`);
+  return { x: r.x, y: r.y, width: r.width, height: r.height, animations: document.getAnimations().length,
+    smil: document.querySelectorAll('#box animate, #box animateTransform, #box animateMotion, #box set').length }; })()`);
 if (box.animations === 0) fail('the SVG has no CSS animations');
-console.log(`render_loader_webp: ${box.animations} animations, ${Math.round(box.width * scale)}x${Math.round(box.height * scale)} px, ` +
+console.log(`render_loader_webp: ${box.animations} CSS + ${box.smil} SMIL animations, ${Math.round(box.width * scale)}x${Math.round(box.height * scale)} px, ` +
   `${introFrames} intro + ${loopFrames} loop frames at ${fps} fps`);
 
 async function capture(ms) {
+  // CSS animations follow document.getAnimations(); the SMIL <animate> elements (the grid bending under the
+  // falling particle) run on the SVG's own clock, which has to be paused and set as well.
   await evaluate(`new Promise((resolve) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = ${ms}; }
+    const svg = document.querySelector('#box > svg'); svg.pauseAnimations(); svg.setCurrentTime(${ms} / 1000);
     requestAnimationFrame(() => requestAnimationFrame(resolve)); })`);
   const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { ...box, scale: 1 }, fromSurface: true }, sessionId);
   return Buffer.from(data, 'base64');
