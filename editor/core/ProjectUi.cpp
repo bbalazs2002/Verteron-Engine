@@ -45,6 +45,9 @@ void ProjectUi::OpenSaves() {
 }
 
 void ProjectUi::HandleShortcuts() {
+    if (m_context.Blocked()) {
+        return;
+    }
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, ImGuiInputFlags_RouteGlobal)) {
         m_actions.save(SaveKind::Manual, {}, {});
     }
@@ -416,6 +419,26 @@ void ProjectUi::DrawConfirmPopups() {
         }
         ImGui::SameLine();
         if (ImGui::Button("Cancel")) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    // While an import runs a window says so and blocks the rest of the editor (no close button: it closes itself
+    // when the bridge reports the end, success or failure).
+    m_context.SetBlocked(m_session.Importing());
+    if (m_session.Importing() && !ImGui::IsPopupOpen("Importing project##busy")) {
+        ImGui::OpenPopup("Importing project##busy");
+    }
+    CenterNextModal(420.0f);
+    if (ImGui::BeginPopupModal("Importing project##busy", nullptr,
+                               ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::TextWrapped("Importing the project. The editor is blocked until it is done.");
+        ImGui::Spacing();
+        ImGui::ProgressBar(-1.0f * static_cast<f32>(ImGui::GetTime()), ImVec2(-1.0f, 0.0f), "");
+        if (!m_session.ImportText().empty()) {
+            ImGui::TextDisabled("%s", m_session.ImportText().c_str());
+        }
+        if (!m_session.Importing()) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();

@@ -58,7 +58,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
         throw new Error("VERTERON_REGISTRATION must be 'open' or 'closed'");
     }
     const config: Config = {
-        version: env("VERTERON_VERSION", "0.8.2"),
+        version: env("VERTERON_VERSION", "0.8.3"),
         host: env("HOST", "0.0.0.0"),
         port: intEnv("PORT", 2580),
         databaseUrl: process.env["DATABASE_URL"] ? String(process.env["DATABASE_URL"]) : null,

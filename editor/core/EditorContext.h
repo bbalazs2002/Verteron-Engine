@@ -159,8 +159,8 @@ public:
         bool buttons[3] = {false, false, false}; // left, right, middle
         glm::vec2 delta{0.0f};
         f32 wheel = 0.0f;
-        // The game has the keyboard and the mouse (Play). Play starts focused; Ctrl+Shift+Esc or Shift+F1 gives
-        // them back to the editor, a click on the viewport returns them to the game (that click is not the game's).
+        // The game has the keyboard and the mouse (Play). Play starts focused; Shift+Esc gives them back to the
+        // editor, a click on the viewport returns them to the game (that click is not the game's).
         bool focused = false;
     };
     GameMouse& GetGameMouse() { return m_gameMouse; }
@@ -228,6 +228,10 @@ public:
     void FilesChanged(const FileChangeSet& changes);
     void SetFileChangeHandler(std::function<void(const FileChangeSet&)> handler) { m_fileChangeHandler = std::move(handler); }
 
+    // A modal task runs (the project import): the editor takes no shortcuts and the game no input meanwhile.
+    bool Blocked() const { return m_blocked; }
+    void SetBlocked(bool blocked) { m_blocked = blocked; }
+
     // A status message shown in the status bar for a few seconds.
     void SetStatus(std::string message) { m_status = std::move(message); m_statusAge = 0.0f; }
     const std::string& Status() const { return m_status; }
@@ -281,6 +285,7 @@ private:
     std::unique_ptr<ProjectFiles> m_files;
     std::function<void(const FileChangeSet&)> m_fileChangeHandler;
     std::string m_status;
+    bool m_blocked = false;
     f32 m_statusAge = 0.0f;
 };
 

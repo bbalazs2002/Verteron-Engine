@@ -969,6 +969,32 @@ TEST(GameCodeController, WritesStarterCodeOnlyIntoProjectsWithoutSources) {
     fs::remove_all(root);
 }
 
+// The project import: "running" events block the editor (the UI shows a window) until "done" or "failed".
+TEST(ProjectSession, ImportEventsTrackTheRunningImport) {
+    RecordingHost host;
+    ProjectSession session(host, "Demo", 5);
+    EXPECT_FALSE(session.Importing());
+    session.Apply(ParseOrDie(R"({"type": "import", "state": "running", "text": "Reading game-project.zip"})"));
+    EXPECT_TRUE(session.Importing());
+    EXPECT_EQ(session.ImportText(), "Reading game-project.zip");
+    session.Apply(ParseOrDie(R"({"type": "import", "state": "running", "text": "Saving the imported project"})"));
+    EXPECT_TRUE(session.Importing());
+    session.Apply(ParseOrDie(R"({"type": "import", "state": "done", "text": ""})"));
+    EXPECT_FALSE(session.Importing());
+    session.Apply(ParseOrDie(R"({"type": "import", "state": "running", "text": "Reading broken.zip"})"));
+    session.Apply(ParseOrDie(R"({"type": "import", "state": "failed", "text": "not a zip"})"));
+    EXPECT_FALSE(session.Importing());
+}
+
+// Copying the Output Log: one line per message, warnings and errors keep their level.
+TEST(OutputLog, LinesAsClipboardText) {
+    const std::vector<LogBuffer::Line> lines = {{LogLevel::Info, "project: saved", 1},
+                                                {LogLevel::Warning, "shader: slow path", 2},
+                                                {LogLevel::Error, "game: stopped", 3}};
+    EXPECT_EQ(LogLinesText(lines), "project: saved\nwarning: shader: slow path\nerror: game: stopped\n");
+    EXPECT_EQ(LogLinesText({}), "");
+}
+
 TEST(ProjectSession, BuildRequestsAndResults) {
     RecordingHost host;
     ProjectSession session(host, "P", 5);

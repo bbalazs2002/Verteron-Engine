@@ -238,7 +238,7 @@ def slab(scene, name, center_top, size, material=MAT_LEDGE, rotation=(0, 0, 0, 1
 
 def build_level(scene):
     # Ambient: the inside of the tower gets little direct light; this keeps the unlit sides readable.
-    scene.add("Ambient", transform((0, 20, 0)), light(3, (0.62, 0.68, 0.85), 0.22))
+    scene.add("Ambient", transform((0, 20, 0)), light(3, (0.62, 0.68, 0.85), 0.1))  # about 0.06: the user found 0.22 too bright
     scene.add("Sun", transform((0, 60, 0), quat_mul(yaw(math.radians(35)), axis_angle((1, 0, 0), math.radians(-58)))),
               light(0, (1.0, 0.94, 0.86), 2.6, shadows=True))
     scene.add("Ground", transform((0, -0.5, 0)), mesh(MESH_GROUND, MAT_PAVING),
@@ -605,11 +605,10 @@ def build_bricks():
 
 def build_curves():
     # Above the outer part of the stepping stones (radius 6.0 +- 1.2), 1 m over their tops, from the first stone to
-    # landing 1. A cubic B-spline of points on a circle runs inside it by (2 + cos step) / 3: the control points
+    # the last one (it ends before landing 1). A cubic B-spline of points on a circle runs inside it by (2 + cos step) / 3: the control points
     # sit that much further out, so the rail follows the stones' radius.
     radius = 6.85 * 3.0 / (2.0 + math.cos(math.radians(30)))
     handrail = [polar(radius, 120 + 30 * i, 0.9 * (i + 1) + 1.0) for i in range(13)]
-    handrail.append(polar(radius, 120 + 30 * 13, 12.6 + 1.0))  # over landing 1 (its top is 12.6)
     write(CURVE_HANDRAIL, curve_file(handrail, False, 256))
     rail = [polar(4.2 + (0.8 if i % 2 else 0.0), 45 * i, 19.0 + (1.2 if i % 4 == 1 else 0.0)) for i in range(8)]
     write(CURVE_RAIL, curve_file(rail, True, 192))

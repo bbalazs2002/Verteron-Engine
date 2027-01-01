@@ -29,8 +29,13 @@
     },
     "Menu": {
       "kind": "button",
-      "description": "Pause and resume (the browser's Escape also pauses: it releases the pointer)",
+      "description": "Pause (while the pointer is locked the browser keeps Escape for itself: the lost lock pauses)",
       "bindings": [{"input": "P"}, {"input": "Escape"}]
+    },
+    "Resume": {
+      "kind": "button",
+      "description": "Resume from the pause menu (Escape only pauses, it never closes the menu it opened)",
+      "bindings": [{"input": "P"}]
     }
   }
 }

@@ -231,6 +231,14 @@ void GameCodeController::Tick(f32 deltaSeconds) {
     // The mouse over the viewport (written by the Viewport panel during the previous UI frame).
     InputState& input = host.Input();
     const bool locked = platform::IsPointerLocked();
+    // While the pointer is locked the browser keeps Escape for itself and only the lost lock arrives: with Shift
+    // held (Shift+Esc) that is the editor's key, not the game's.
+    const bool lockLost = m_wasLocked && !locked;
+    m_wasLocked = locked;
+    if (lockLost && mouse.focused && input.KeyDown(16)) {
+        ReleaseInput();
+        return;
+    }
     host.SetPointerLocked(locked);
     input.SetMousePosition(mouse.position, mouse.inside || locked);
     for (u32 b = 0; b < kInputMouseButtons; ++b) {

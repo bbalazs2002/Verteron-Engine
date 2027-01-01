@@ -33,9 +33,10 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
 - Resources: the server froze once from memory exhaustion. Batch changes into few build and verify cycles;
   never a build and a browser together; local Chrome only to debug visuals.
 - Releases: after the user's go-ahead, a background agent does the version bump, CI, tag and release.
-- Every release before v1.0.0 is experimental (user, 2027-01-01): the workflows add "(experimental)" to the
-  title and `deploy/experimental-notice.md` to the notes (not GitHub's pre-release flag: the Installer would
-  no longer offer the release). All existing releases were marked the same way by hand.
+- Every release is experimental unless the user asks for that release to be stable, after v1.0.0 too (user,
+  2027-01-01): the workflows add "(experimental)" to the title and `deploy/experimental-notice.md` to the
+  notes unless the tag is listed in `deploy/stable-releases.txt` (not GitHub's pre-release flag: the Installer
+  would no longer offer the release). All existing releases were marked the same way by hand.
 - The production domain never appears in the public repo (`<subdomain>`).
 
 ## Status
@@ -61,17 +62,26 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       process crashed); the demo scene is fine. Not reproduced yet; waiting for the console line
       "WebGPU device lost (...)" / the page's reason and `chrome://gpu` Log Messages. Suspects: what Spire
       Play adds over the demo (game UI pages, the game camera with near plane 0.05, the game module).
+      Second report (v0.8.2, 2027-01-01, Intel Iris Xe, D3D12, driver 32.0.101.7026): `DXGI_ERROR_DEVICE_HUNG`
+      (a GPU timeout, TDR) once after the game's Play button and once on a shot; the adapter came back without a
+      browser restart. Both moments ask for the pointer lock, and v0.8.0 (the first report) started asking for
+      raw movement (`unadjustedMovement`); the engine's GPU code barely changed since v0.7.1 (no report there).
+      Not proven. Diagnostics added: the lost message and the console name the mode, the scene size and how long
+      before the loss the pointer lock was asked for; `?rawpointer=0` asks for the plain lock, to compare.
 - [x] **Loading animation stutter:** `?trace=loader` (v0.8.1, user) showed one 480 ms long task right after
       "runtime initialized" (main(): device, shaders, pipelines, scene) at 1.3 s into the intro. A test page
       showed animated WebP/GIF keep playing while the main thread is blocked, SVG does not; the loader is now
       an animated WebP intro + seamless loop (Loader logo workflow), and main() starts at once again.
-- [ ] **Next release (user, 2027-01-01, no release of its own):** the re-rendered loader intro (3c3d5b8), in
+- [x] **Next release (user, 2027-01-01, no release of its own), released in v0.8.3:** the re-rendered loader intro (3c3d5b8), in
       which the grid stays flat until the particle lands; v0.8.2 shows it bent from the start (the renderer
       did not seek the SVG's SMIL clock), and the intro shown only once fully downloaded (user: it restarted
       before the V was drawn; Chrome plays a half-downloaded animated image). Mention both in the notes.
+      Also in it (user feedback on v0.8.2): Shift+Esc only; the import's blocking window; the Output Log's wrapping,
+      selection, Copy / Copy all; the lost-device diagnostics; Spire fixes (Escape only pauses, P resumes, weaker
+      ambient light, the handrail ends at the last stone, the hint about the blue target and the lift).
 - [ ] Shorter editor start-up: the 480 ms main() task (createRenderPipelineAsync / compute pipelines in
       the background, lazy panel resources) would let the editor appear sooner.
-- [ ] **Next round (user, 2026-12-31):** in the editor's Play mode the mouse and keyboard are released with
+- [x] **Next round (user, 2026-12-31), done 2027-01-01:** in the editor's Play mode the mouse and keyboard are released with
       **Shift+Esc** only; remove Ctrl+Shift+Esc and Shift+F1 (`EditorApp.cpp` KeyEvent, the viewport overlay
       and status texts, Architecture's Editor Play input paragraph, Spire.md, the tests). Mind that the plain
       Esc opens the game menu and the browser's Esc ends the pointer lock.
@@ -137,9 +147,16 @@ Still to do; each line is a short test, pass when the expected result happens:
 - [ ] **Import project into the open editor** (v0.8.1): File > Import project (.zip) → the warning appears,
       "Save and choose the zip..." saves first ("Before import" in the saves), the zip's files replace the
       project, the scene reloads, the import is an autosave; an exported game zip is refused.
-- [ ] **Spire after the improvements** (v0.8.0): the pillar blocks, no teleport into walls, ambient light,
-      menus and HUD, muzzle flash and tracer, handrail to landing 1, the finish trigger on the crown and
-      the victory menu, Escape opens the menu.
+- [ ] **Spire after the improvements** (v0.8.0; user 2027-01-01 on v0.8.2: the pillar blocks, menus and HUD are
+      right; ambient too strong, shooting did not work, the handrail should end one platform earlier, the gap at
+      the blue target could not be crossed, Escape gave the mouse to the editor and the menu closed at once).
+      After the next release check: weaker ambient, shooting (the Output Log shows "Spire: ..." lines for the
+      pointer requests, pauses and hits), the handrail ends at the last stone, the blue (key) target raises the
+      lift over that gap (the crates checkpoint now says so), Escape opens the menu and it stays, P or Resume
+      continues, Shift+Esc gives the input to the editor, the finish trigger on the crown and the victory menu.
+- [ ] **Output Log** (next release): long lines wrap; click / Shift+click / Ctrl+click select lines, Ctrl+C
+      and the context menu copy them, Copy all copies the whole log.
+- [ ] **Import window** (next release): File > Import project shows a blocking window until the import ends.
 - [ ] **Loading screen** (v0.8.2): the logo plays without stalling on desktop Chrome; after the next release
       also: the grid stays flat until the particle lands, the intro does not restart before the V is drawn.
 
@@ -341,3 +358,4 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
 | v0.8.0 | 2026-12-31 | Spire improvements, editor Play input focus (Ctrl+Shift+Esc / Shift+F1 release), Import project on /projects, File > Upload files, -project/-game zip names, the server survives a lost database connection; SDK 0.8.1 (module ABI 8: `RigidBody::lockRotation`, `LightType::Ambient`) |
 | v0.8.1 | 2026-12-31 | editor File > Import project (.zip) replaces the open project after a warning and a "Before import" save, Verteron Display wordmark on the site pages (TTF shipped), `?trace=loader` start-up timeline, lost GPU device reason and advice; SDK 0.8.1 unchanged |
 | v0.8.2 | 2026-12-31 | editor loading screen: animated WebP logo (7.2 s intro + seamless 6.4 s loop, 1.5x, 25 fps, quality 55, alpha) that keeps playing while start-up blocks the main thread, main() starts at once, one 6.4 s idle loop period in the logo SVGs, Loader logo workflow; SDK 0.8.1 unchanged |
+| v0.8.3 | 2027-01-01 | editor fixes from the v0.8.2 check: Play releases the input with Shift+Esc only (viewport hint while unlocked), blocking window during Import project, Output Log wrapping, line selection, Copy / Copy all, lost GPU device diagnostics (mode, scene size, pointer lock timing, `?rawpointer=0`), loader intro re-rendered (grid flat until the particle lands) and shown only once downloaded, Spire fixes (Escape only pauses, weaker ambient, handrail, blue target hint), releases experimental unless stable; SDK 0.8.1 unchanged |
