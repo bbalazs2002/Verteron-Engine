@@ -847,7 +847,13 @@ jelenetben megmaradnak (`PendingComponent`), és a típus regisztrálásakor vis
   `vt::LockPointer` (a böngésző Pointer Lock API-ja; a kérést a futtató a képkocka végén teljesíti, az Esc
   mindig felold, a Stop is). A lekérdezések párhuzamos query-ből is hívhatók (csak olvasnak).
 - **Szerkesztőben** Play módban a viewport egere és (szövegmező fókusza nélkül) a billentyűzet a játéké;
-  Pause alatt az elmozdulás nem gyűlik. A játék a Play indításakor kapja meg a bemenetet. Egyedül a **Shift+Esc**
+  Pause alatt az elmozdulás nem gyűlik. A játék bemenete a renderelőtől és a UI-képkockától független: a
+  billentyű-, egérgomb-, mozgás- és görgőesemények közvetlenül a `GameCodeController`-be mennek, az
+  `InputState` a két képkocka közötti éleket gyűjti, a játék UI-ja pedig a `UiPointer` `pressed`/`released`
+  éleit kapja, így a két képkocka közé eső teljes kattintás is számít, és egy lenyomott gomb felengedése
+  mindig eljut a játékhoz. A viewport panel csak a kép helyét és takartságát adja. Az `UpdateUiInput` minden
+  képkocka elején a világ összes gombját és csúszkáját nullázza (a rejtetteket is): egy saját oldalát
+  elrejtő gomb nem maradhat „clicked”. A játék a Play indításakor kapja meg a bemenetet. Egyedül a **Shift+Esc**
   adja vissza a szerkesztőnek: a pointer lock feloldódik, és a játék nem kap billentyűt, egeret, UI-kattintást,
   és a pointert sem foghatja el. A bemenet csak a viewportra kattintva tér vissza a játékhoz, és ez a kattintás
   nem a játéké; addig a viewport tetején egy felirat jelzi. Pointer lock alatt a böngésző az Esc-et magának

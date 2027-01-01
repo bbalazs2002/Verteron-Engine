@@ -54,7 +54,6 @@ private:
     enum class RightDrag : u8 { None, Look, Pan };
     RightDrag m_rightDrag = RightDrag::None;
     bool m_middlePan = false;
-    bool m_focusClick = false; // the click that gave the game its input: held, not passed to the game
     bool m_cameraMoving = false;
     bool m_gizmoHot = false; // the gizmo is hovered or dragged (no click selection then)
     bool m_gizmoWasUsing = false;

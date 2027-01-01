@@ -377,11 +377,7 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
         // UI input before the game code, which reads the buttons' `clicked` and the sliders' `changed`.
         const glm::vec2 screen(static_cast<f32>(m_gpu.Width()), static_cast<f32>(m_gpu.Height()));
         UpdateUiInput(*m_world, LayoutUi(*m_world, screen, VisibilityView::Game), m_uiPointer, m_uiInput);
-        m_uiPressUnseen = false;
-        if (m_uiReleasePending) {
-            m_uiPointer.down = false;
-            m_uiReleasePending = false;
-        }
+        m_uiPointer.ClearEdges();
         UpdateSpin(*m_world, delta);
         UpdatePathFollowers(*m_world, m_geometry, delta);
     }
@@ -529,14 +525,9 @@ void PlayerApp::OnEvent(const Event& event) {
                 if (e.button == MouseButton::Left) {
                     m_uiPointer.position = {e.x, e.y};
                     m_uiPointer.inside = true;
-                    if (e.pressed) {
-                        m_uiPointer.down = true;
-                        m_uiPressUnseen = true;
-                    } else if (m_uiPressUnseen) {
-                        m_uiReleasePending = true; // press and release within one frame: the UI sees both
-                    } else {
-                        m_uiPointer.down = false;
-                    }
+                    // The edges count even when press and release fall between two frames (UiPointer).
+                    m_uiPointer.down = e.pressed;
+                    (e.pressed ? m_uiPointer.pressed : m_uiPointer.released) = true;
                 }
             } else if constexpr (std::is_same_v<T, FocusEvent>) {
                 if (!e.focused) {

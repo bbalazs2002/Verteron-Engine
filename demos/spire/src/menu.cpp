@@ -114,7 +114,7 @@ void MenuSystem(vt::SystemContext& ctx) {
         }
     });
     if (pressed >= 0) {
-        vt::Log("Spire: button % clicked", pressed);
+        vt::Log("Spire: button %d clicked", pressed);
     }
     switch (static_cast<ButtonAction>(pressed)) {
     case ButtonAction::Play:
@@ -149,7 +149,7 @@ void MenuSystem(vt::SystemContext& ctx) {
     const bool locked = vt::PointerLocked();
     game->menuBlock = vt::Max(0.0f, game->menuBlock - ctx.UnscaledDeltaTime());
     if (phase == Phase::Playing && (Input().menu.Pressed() || (game->wasLocked && !locked))) {
-        vt::Log("Spire: paused (%)", Input().menu.Pressed() ? "menu key" : "the browser released the pointer");
+        vt::Log("Spire: paused (%s)", Input().menu.Pressed() ? "menu key" : "the browser released the pointer");
         SetPhase(ctx, *game, Phase::Paused);
     } else if (phase == Phase::Paused && game->menuBlock <= 0.0f) {
         if (g_settingsOpen && Input().menu.Pressed()) {

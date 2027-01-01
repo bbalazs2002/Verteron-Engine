@@ -97,6 +97,14 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       reading found no unbounded loop. Diagnostics added: the lost message says how many frames before it the
       drawn meshes, lights and emitters last changed; `?gpu=noparticles,nolights,noshadows,noocclusion` turns
       those parts off, to bisect.
+- [x] **Stuck click and frame-bound input (user, v0.8.5, 2027-01-01):** a shot "stuck", and the log showed
+      "button 0 clicked" (Play) in every frame: the main menu's Play hid its page, and UpdateUiInput only
+      updated laid-out (visible) buttons, so `clicked` stayed true; Spire re-entered Playing every frame
+      (pointer requests, page and camera switches every frame). That also explains the menu that flashed and
+      vanished after Escape. Fixed: every button and slider is cleared first. The game's mouse no longer comes
+      from the ImGui frame: button, move and wheel events go straight to GameCodeController, a delivered press
+      always gets its release, and UiPointer carries press/release edges (a click between two frames counts;
+      the runtime uses them too). Spire's log calls used `%` instead of `%d`/`%s`.
 - [x] **Spire menu not on Escape (user, 2027-01-01):** Escape kept failing (the browser keeps it while the
       pointer is locked). The menu is on P (P resumes too), the HUD shows "P  Menu" in the lower right corner,
       the guide and Spire.md say why; button clicks are logged.

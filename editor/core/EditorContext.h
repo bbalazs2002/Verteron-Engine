@@ -153,12 +153,18 @@ public:
     void SetInputUsage(InputUsage usage) { m_inputUsage = std::move(usage); }
     // The game's mouse over the viewport while playing (the Viewport panel writes it every frame; the wheel and the
     // movement add up until the game code takes them).
+    // The game's mouse. The input events fill it directly (EditorApp -> GameCodeController), independent of the
+    // UI and of the frame rate; the Viewport panel only reports where the image is and whether another window
+    // covers it.
     struct GameMouse {
-        glm::vec2 position{0.0f};
-        bool inside = false;
-        bool buttons[3] = {false, false, false}; // left, right, middle
+        glm::vec2 position{0.0f}; // viewport image pixels
+        bool inside = false;      // over the image, nothing covering it, and the game has the input
+        bool held[3] = {false, false, false}; // left, right, middle: pressed for the game and not released yet
         glm::vec2 delta{0.0f};
         f32 wheel = 0.0f;
+        glm::vec2 imageOrigin{0.0f}; // the viewport image in canvas pixels (the Viewport panel, every UI frame)
+        glm::vec2 imageSize{0.0f};
+        bool imageHovered = false;   // the image is the topmost thing under the pointer (last UI frame)
         // The game has the keyboard and the mouse (Play). Play starts focused; Shift+Esc gives them back to the
         // editor, a click on the viewport returns them to the game (that click is not the game's).
         bool focused = false;
@@ -200,10 +206,10 @@ public:
     // The game UI in the viewport (View > Game UI); Play mode always shows it in the game view.
     bool ShowGameUi() const { return m_showGameUi; }
     void SetShowGameUi(bool show) { m_showGameUi = show; }
-    // The pointer over the viewport image in its pixels (the Viewport panel sets it every frame); the game UI
-    // runs from it in Play mode.
+    // The game UI's pointer in the viewport image's pixels, with the primary button's edges since the last UI
+    // update (filled from the input events by GameCodeController); the game UI runs from it in Play mode.
+    UiPointer& GameUiPointer() { return m_uiPointer; }
     const UiPointer& GameUiPointer() const { return m_uiPointer; }
-    void SetGameUiPointer(const UiPointer& pointer) { m_uiPointer = pointer; }
 
     // ---- Services from the application (may be null in tests) ----
     IViewportRenderer* Viewport() { return m_viewport; }

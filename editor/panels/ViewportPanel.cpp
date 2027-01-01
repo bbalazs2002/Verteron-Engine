@@ -99,15 +99,12 @@ void ViewportPanel::OnGui(EditorContext& context) {
     // The game's input: while playing only when the game has the focus. A click on the image returns it.
     EditorContext::GameMouse& mouse = context.GetGameMouse();
     const bool playing = context.Mode() == EditorMode::Play;
-    if (playing && !mouse.focused && hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-        mouse.focused = true;
-        m_focusClick = true;
-        context.SetStatus("The game has the mouse and keyboard: Shift+Esc gives them back");
-    }
-    if (m_focusClick && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-        m_focusClick = false;
-    }
-    const bool gameInput = !playing || (mouse.focused && !m_focusClick);
+    // Where the image is and whether anything covers it: the game's mouse itself comes from the input events
+    // (GameCodeController::OnMouseButton), so a click never depends on this UI frame. The first click on the
+    // image while the editor has the input gives it back to the game there.
+    mouse.imageOrigin = glm::vec2(m_origin.x, m_origin.y);
+    mouse.imageSize = glm::vec2(m_size.x, m_size.y);
+    mouse.imageHovered = hovered;
     if (playing && !mouse.focused) {
         const char* hint = "Click to return to the game";
         const ImVec2 size = ImGui::CalcTextSize(hint);
@@ -124,23 +121,6 @@ void ViewportPanel::OnGui(EditorContext& context) {
         const f32 s = EditorTheme::Scale();
         const ImVec2 at(m_origin.x + m_size.x - size.x - 10.0f * s, m_origin.y + m_size.y - size.y - 8.0f * s);
         ImGui::GetWindowDrawList()->AddText(at, Palette::Rgb(0x9aa3b2, 170), hint);
-    }
-    // The game UI's pointer, in the viewport image's pixels (the image is drawn 1:1).
-    UiPointer pointer;
-    pointer.position = glm::vec2(ImGui::GetIO().MousePos.x - m_origin.x, ImGui::GetIO().MousePos.y - m_origin.y);
-    pointer.inside = hovered && gameInput;
-    pointer.down = gameInput && ImGui::IsMouseDown(ImGuiMouseButton_Left) && (hovered || context.GameUiPointer().down);
-    context.SetGameUiPointer(pointer);
-    // The game's mouse (read by the game code in the next frame): a button stays held while it is held after a
-    // press over the image; the wheel counts over the image (ImGui: positive up; the game: positive down).
-    mouse.position = pointer.position;
-    mouse.inside = hovered && gameInput;
-    const ImGuiMouseButton buttons[3] = {ImGuiMouseButton_Left, ImGuiMouseButton_Right, ImGuiMouseButton_Middle};
-    for (int b = 0; b < 3; ++b) {
-        mouse.buttons[b] = gameInput && ImGui::IsMouseDown(buttons[b]) && (hovered || mouse.buttons[b]);
-    }
-    if (hovered && gameInput) {
-        mouse.wheel -= ImGui::GetIO().MouseWheel;
     }
     // Content Browser drops land at the orbit pivot (in front of the camera).
     context.AcceptAssetDrop(kNullEntity, context.Camera().Pivot());

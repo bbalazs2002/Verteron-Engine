@@ -207,6 +207,7 @@ void GameCodeController::Tick(f32 deltaSeconds) {
     if (mode == EditorMode::Edit) {
         mouse.focused = false;
         if (m_playing) {
+            ReleaseMouseButtons();
             m_playing = false;
             host.ClearKeys();
             host.EndInputFrame();
@@ -241,9 +242,7 @@ void GameCodeController::Tick(f32 deltaSeconds) {
     }
     host.SetPointerLocked(locked);
     input.SetMousePosition(mouse.position, mouse.inside || locked);
-    for (u32 b = 0; b < kInputMouseButtons; ++b) {
-        input.SetMouseButton(static_cast<InputMouseButton>(b), mouse.buttons[b]);
-    }
+    // The buttons went in with their events (OnMouseButton).
     input.AddMouseDelta(mouse.delta);
     input.AddWheel(glm::vec2(0.0f, mouse.wheel));
     mouse.delta = glm::vec2(0.0f);
@@ -262,10 +261,93 @@ void GameCodeController::Tick(f32 deltaSeconds) {
     }
 }
 
+namespace {
+
+bool OverImage(const EditorContext::GameMouse& mouse, glm::vec2 canvas) {
+    const glm::vec2 local = canvas - mouse.imageOrigin;
+    return local.x >= 0.0f && local.y >= 0.0f && local.x < mouse.imageSize.x && local.y < mouse.imageSize.y;
+}
+
+} // namespace
+
+void GameCodeController::OnMouseMove(glm::vec2 canvas) {
+    EditorContext::GameMouse& mouse = m_context.GetGameMouse();
+    mouse.position = canvas - mouse.imageOrigin;
+    const bool playing = m_playing && m_context.Mode() == EditorMode::Play;
+    mouse.inside = playing && mouse.focused && !m_context.Blocked() && mouse.imageHovered && OverImage(mouse, canvas);
+    UiPointer& pointer = m_context.GameUiPointer();
+    pointer.position = mouse.position;
+    pointer.inside = mouse.inside;
+}
+
+void GameCodeController::OnMouseButton(u32 button, bool down, glm::vec2 canvas) {
+    if (button >= kInputMouseButtons) {
+        return;
+    }
+    OnMouseMove(canvas);
+    EditorContext::GameMouse& mouse = m_context.GetGameMouse();
+    UiPointer& pointer = m_context.GameUiPointer();
+    const auto which = static_cast<InputMouseButton>(button);
+    if (!down) {
+        if (mouse.held[button]) { // the release of a press the game got, wherever the pointer is now
+            mouse.held[button] = false;
+            m_game->Host().Input().SetMouseButton(which, false);
+            if (button == 0) {
+                pointer.down = false;
+                pointer.released = true;
+            }
+        }
+        return;
+    }
+    if (!m_playing || m_context.Mode() != EditorMode::Play || m_context.Blocked()) {
+        return;
+    }
+    const bool over = platform::IsPointerLocked() || (mouse.imageHovered && OverImage(mouse, canvas));
+    if (!over) {
+        return;
+    }
+    if (!mouse.focused) {
+        if (button == 0) { // this click only gives the input back to the game
+            mouse.focused = true;
+            mouse.inside = true;
+            pointer.inside = true;
+            m_context.SetStatus("The game has the mouse and keyboard: Shift+Esc gives them back");
+        }
+        return;
+    }
+    mouse.held[button] = true;
+    m_game->Host().Input().SetMouseButton(which, true);
+    if (button == 0) {
+        pointer.down = true;
+        pointer.pressed = true;
+    }
+}
+
+void GameCodeController::OnMouseWheel(f32 notches) {
+    const EditorContext::GameMouse& mouse = m_context.GetGameMouse();
+    if (m_playing && mouse.focused && (mouse.inside || platform::IsPointerLocked())) {
+        m_context.GetGameMouse().wheel += notches;
+    }
+}
+
 void GameCodeController::OnKey(u32 keyCode, bool down) {
     if (m_playing && (m_context.GetGameMouse().focused || !down)) {
         m_game->Host().SetKeyDown(keyCode, down);
     }
+}
+
+void GameCodeController::ReleaseMouseButtons() {
+    EditorContext::GameMouse& mouse = m_context.GetGameMouse();
+    for (u32 b = 0; b < kInputMouseButtons; ++b) {
+        if (mouse.held[b]) {
+            mouse.held[b] = false;
+            m_game->Host().Input().SetMouseButton(static_cast<InputMouseButton>(b), false);
+        }
+    }
+    UiPointer& pointer = m_context.GameUiPointer();
+    pointer.down = false;
+    pointer.inside = false;
+    pointer.ClearEdges();
 }
 
 bool GameCodeController::ReleaseInput() {
@@ -277,9 +359,7 @@ bool GameCodeController::ReleaseInput() {
     mouse.inside = false;
     mouse.delta = glm::vec2(0.0f);
     mouse.wheel = 0.0f;
-    for (bool& button : mouse.buttons) {
-        button = false;
-    }
+    ReleaseMouseButtons();
     m_game->Host().ClearKeys();
     if (platform::IsPointerLocked()) {
         platform::SetPointerLock(false);

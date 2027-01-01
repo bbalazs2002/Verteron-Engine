@@ -37,10 +37,19 @@ struct UiElement {
 // order). Entities hidden for `view` (Visibility) are left out with their subtrees.
 std::vector<UiElement> LayoutUi(const World& world, glm::vec2 screen, VisibilityView view);
 
+// The pointer as the input events left it. `pressed` and `released` are the primary button's edges since the
+// last UpdateUiInput (set them from the events and clear them after the update), so a click whose press and
+// release both fall between two frames still counts, whatever the frame rate.
 struct UiPointer {
     glm::vec2 position{0.0f}; // render-target pixels
     bool down = false;        // primary button
     bool inside = false;      // over the render target
+    bool pressed = false;     // a press since the last update
+    bool released = false;    // a release since the last update
+    void ClearEdges() {
+        pressed = false;
+        released = false;
+    }
 };
 
 // What the UI remembers between frames.
@@ -51,8 +60,10 @@ struct UiInputState {
 };
 
 // Updates UiButton and UiSlider state from the pointer (elements from LayoutUi). Text-only elements do not catch
-// the pointer; any panel, button or slider does (the topmost one under the pointer wins). Returns true if the
-// pointer is over the UI (game code may ignore such clicks).
+// the pointer; any panel, button or slider does (the topmost one under the pointer wins). Every button and
+// slider of the world starts the frame cleared (`clicked`, `changed`...), the hidden ones too: a button hidden
+// by its own click must not stay clicked. Returns true if the pointer is over the UI (game code may ignore such
+// clicks).
 bool UpdateUiInput(World& world, const std::vector<UiElement>& elements, const UiPointer& pointer, UiInputState& state);
 
 // One screen-space quad: a rounded rectangle (kind Solid) or a glyph of the font atlas (kind Glyph).

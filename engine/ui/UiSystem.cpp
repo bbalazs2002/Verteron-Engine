@@ -153,9 +153,22 @@ bool UpdateUiInput(World& world, const std::vector<UiElement>& elements, const U
         }
     }
     const Entity hover = top != nullptr ? top->entity : kNullEntity;
-    const bool pressEdge = pointer.down && !state.wasDown;
-    const bool releaseEdge = !pointer.down && state.wasDown;
+    // Edges from the events (a whole click between two frames counts), or from the level if a caller gives none.
+    const bool pressEdge = pointer.pressed || (pointer.down && !state.wasDown);
+    const bool releaseEdge = pointer.released || (!pointer.down && state.wasDown);
     state.wasDown = pointer.down;
+
+    // Per-frame state of every button and slider, also of those not laid out (hidden): a button that hid its own
+    // page when clicked would otherwise report the click in every later frame.
+    world.Select<UiButton>().Each([](UiButton& button) {
+        button.hovered = false;
+        button.pressed = false;
+        button.clicked = false;
+    });
+    world.Select<UiSlider>().Each([](UiSlider& slider) {
+        slider.changed = false;
+        slider.dragging = false;
+    });
 
     if (pressEdge && !hover.IsNull()) {
         if (const UiButton* button = world.GetConst<UiButton>(hover); button != nullptr && button->interactable) {

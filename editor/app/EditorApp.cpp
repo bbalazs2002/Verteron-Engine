@@ -861,8 +861,10 @@ bool EditorApp::Frame(const FrameInfo& frame) {
         // The game UI from the pointer over the viewport, before the game code (it reads `clicked`, `changed`).
         const glm::vec2 screen(static_cast<f32>(m_viewport->Width()), static_cast<f32>(m_viewport->Height()));
         UpdateUiInput(*m_world, LayoutUi(*m_world, screen, VisibilityView::Game), m_context->GameUiPointer(), m_uiInput);
+        m_context->GameUiPointer().ClearEdges(); // the next frame sees only the events after this one
     } else if (m_context->Mode() == EditorMode::Edit) {
         m_uiInput = {};
+        m_context->GameUiPointer() = {};
     }
     m_gameCode->Tick(frame.deltaSeconds);
     if (m_gameCode->TakeSceneResetRequest() && m_context->Mode() != EditorMode::Edit) {
@@ -1082,10 +1084,23 @@ void EditorApp::OnEvent(const Event& event) {
                     m_gameCode->OnKey(e.keyCode, e.pressed); // used only while playing
                 }
             } else if constexpr (std::is_same_v<T, MouseMoveEvent>) {
-                // The game's mouse movement: over the viewport, or anywhere while the pointer is locked.
-                if (m_context && m_context->Mode() == EditorMode::Play && m_context->GetGameMouse().focused &&
-                    (m_context->GetGameMouse().inside || platform::IsPointerLocked())) {
-                    m_context->GetGameMouse().delta += glm::vec2(e.deltaX, e.deltaY);
+                // The game's mouse straight from the events (not from the UI frame): the position, and the
+                // movement over the viewport, or anywhere while the pointer is locked.
+                if (m_gameCode && m_context) {
+                    m_gameCode->OnMouseMove(glm::vec2(e.x, e.y));
+                    if (m_context->Mode() == EditorMode::Play && m_context->GetGameMouse().focused &&
+                        (m_context->GetGameMouse().inside || platform::IsPointerLocked())) {
+                        m_context->GetGameMouse().delta += glm::vec2(e.deltaX, e.deltaY);
+                    }
+                }
+            } else if constexpr (std::is_same_v<T, MouseButtonEvent>) {
+                if (m_gameCode && m_context && e.button != MouseButton::Other) {
+                    const u32 button = e.button == MouseButton::Left ? 0u : e.button == MouseButton::Right ? 1u : 2u;
+                    m_gameCode->OnMouseButton(button, e.pressed, glm::vec2(e.x, e.y));
+                }
+            } else if constexpr (std::is_same_v<T, MouseWheelEvent>) {
+                if (m_gameCode && m_context) {
+                    m_gameCode->OnMouseWheel(e.deltaY); // positive down, as the game reads it
                 }
             } else if constexpr (std::is_same_v<T, FocusEvent>) {
                 if (m_gameCode && !e.focused) {
