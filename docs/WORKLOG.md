@@ -134,6 +134,14 @@ Still to do; each line is a short test, pass when the expected result happens:
 - [x] **Leftovers from earlier checks:** dropzone upload, the engine version dialog, the `/browser-check`
       page, moving/resizing/full screen of the code editor window (verified 2026-12-31).
 - [ ] Hidden-tab autosave.
+- [ ] **Import project into the open editor** (v0.8.1): File > Import project (.zip) → the warning appears,
+      "Save and choose the zip..." saves first ("Before import" in the saves), the zip's files replace the
+      project, the scene reloads, the import is an autosave; an exported game zip is refused.
+- [ ] **Spire after the improvements** (v0.8.0): the pillar blocks, no teleport into walls, ambient light,
+      menus and HUD, muzzle flash and tracer, handrail to landing 1, the finish trigger on the crown and
+      the victory menu, Escape opens the menu.
+- [ ] **Loading screen** (v0.8.2): the logo plays without stalling on desktop Chrome; after the next release
+      also: the grid stays flat until the particle lands, the intro does not restart before the V is drawn.
 
 A sample game plan that also tests the developer path without engine changes: [games/Spire.md](games/Spire.md)
 (its gaps 1–4 are closed by SDK 0.8.0, 5–8 are in M10).
