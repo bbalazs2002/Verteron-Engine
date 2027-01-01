@@ -38,7 +38,6 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
     });
 
     app.get("/", async (request, reply) => {
-        if (request.auth) return reply.redirect(url("/projects"));
         return reply.view("landing.ejs", page(request, { title: "Verteron Engine", sdk: site.sdk }));
     });
 
