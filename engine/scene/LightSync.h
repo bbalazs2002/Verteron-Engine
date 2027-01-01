@@ -44,6 +44,10 @@ public:
     // Call after SceneSync::Sync(). Returns true if the light list changed.
     bool Sync(const SceneSync& scene);
 
+    // Diagnostics (the editor's ?gpu= URL options): only directional lights, or no shadows at all.
+    void SetDirectionalOnly(bool on) { m_directionalOnly = on; }
+    void SetShadowsEnabled(bool on) { m_shadows = on; }
+
     const std::vector<GpuLight>& Lights() const { return m_lights; }
     // For the shadow planner, which fills shadowView/shadowCount after a change.
     std::vector<GpuLight>& MutableLights() { return m_lights; }
@@ -53,6 +57,8 @@ private:
     std::vector<GpuLight> m_lights;
     std::vector<GpuLight> m_scratch;
     bool m_warnedOverflow = false;
+    bool m_directionalOnly = false;
+    bool m_shadows = true;
 };
 
 } // namespace vt

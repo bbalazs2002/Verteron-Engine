@@ -203,7 +203,7 @@ TEST_F(GameCodeTest, SpireRunsFromTheMenuToARestart) {
         "Jump": {"kind": "button", "bindings": [{"input": "Space"}]},
         "Sprint": {"kind": "button", "bindings": [{"input": "Shift"}]},
         "Fire": {"kind": "button", "bindings": [{"input": "Mouse Left"}]},
-        "Menu": {"kind": "button", "bindings": [{"input": "P"}, {"input": "Escape"}]},
+        "Menu": {"kind": "button", "bindings": [{"input": "P"}]},
         "Resume": {"kind": "button", "bindings": [{"input": "P"}]}}})",
                           json, error));
     ASSERT_TRUE(LoadInputMap(json, map, error, &warnings)) << error;
@@ -292,14 +292,12 @@ TEST_F(GameCodeTest, SpireRunsFromTheMenuToARestart) {
     step(30);
     EXPECT_EQ(count(transientId), 0); // both gone again
 
-    // Escape pauses and never resumes (the browser may pass it on after releasing the pointer); P resumes.
+    // P opens the menu and closes it again; Escape is not the game's (the browser keeps it).
     press(27);
-    EXPECT_EQ(phase(), 2);
-    press(27);
+    EXPECT_EQ(phase(), 1);
+    press(80);
     EXPECT_EQ(phase(), 2);
     step(30);
-    press(27);
-    EXPECT_EQ(phase(), 2);
     press(80);
     EXPECT_EQ(phase(), 1);
     // The browser releasing the pointer (its own Escape) pauses too; the Resume button resumes.

@@ -9833,7 +9833,7 @@
      "type": "vt::Name",
      "version": 1,
      "fields": {
-      "value": "Mouse aim - Left click shoot - Esc menu"
+      "value": "Mouse aim - Left click shoot - P menu"
      }
     },
     {
@@ -9892,7 +9892,7 @@
      "type": "vt::UiText",
      "version": 1,
      "fields": {
-      "text": "Mouse aim - Left click shoot - Esc menu",
+      "text": "Mouse aim - Left click shoot - P menu",
       "color": [
        0.62,
        0.66,
@@ -11777,6 +11777,92 @@
      "type": "vt::Name",
      "version": 1,
      "fields": {
+      "value": "Menu Hint"
+     }
+    },
+    {
+     "type": "vt::Parent",
+     "version": 1,
+     "fields": {
+      "entity": 168
+     }
+    },
+    {
+     "type": "vt::LocalTransform",
+     "version": 1,
+     "fields": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "rotation": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "type": "vt::UiRect",
+     "version": 1,
+     "fields": {
+      "anchor": [
+       1.0,
+       1.0
+      ],
+      "pivot": [
+       1.0,
+       1.0
+      ],
+      "offset": [
+       -28,
+       -20
+      ],
+      "size": [
+       300,
+       36
+      ],
+      "layer": 0
+     }
+    },
+    {
+     "type": "vt::UiText",
+     "version": 1,
+     "fields": {
+      "text": "P  Menu",
+      "color": [
+       0.62,
+       0.66,
+       0.74,
+       1.0
+      ],
+      "size": 24,
+      "align": 2
+     }
+    },
+    {
+     "type": "spire::MenuPage",
+     "version": 1,
+     "fields": {
+      "page": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": 174,
+   "components": [
+    {
+     "type": "vt::Name",
+     "version": 1,
+     "fields": {
       "value": "Finish Menu"
      }
     },
@@ -11855,7 +11941,7 @@
    ]
   },
   {
-   "id": 174,
+   "id": 175,
    "components": [
     {
      "type": "vt::Name",
@@ -11868,7 +11954,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 173
+      "entity": 174
      }
     },
     {
@@ -11934,7 +12020,7 @@
    ]
   },
   {
-   "id": 175,
+   "id": 176,
    "components": [
     {
      "type": "vt::Name",
@@ -11947,7 +12033,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 173
+      "entity": 174
      }
     },
     {
@@ -12020,7 +12106,7 @@
    ]
   },
   {
-   "id": 176,
+   "id": 177,
    "components": [
     {
      "type": "vt::Name",
@@ -12033,7 +12119,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 173
+      "entity": 174
      }
     },
     {
@@ -12132,7 +12218,7 @@
    ]
   },
   {
-   "id": 177,
+   "id": 178,
    "components": [
     {
      "type": "vt::Name",
@@ -12145,7 +12231,7 @@
      "type": "vt::Parent",
      "version": 1,
      "fields": {
-      "entity": 173
+      "entity": 174
      }
     },
     {

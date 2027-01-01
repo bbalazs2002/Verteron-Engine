@@ -75,6 +75,16 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       raw movement (`unadjustedMovement`); the engine's GPU code barely changed since v0.7.1 (no report there).
       Not proven. Diagnostics added: the lost message and the console name the mode, the scene size and how long
       before the loss the pointer lock was asked for; `?rawpointer=0` asks for the plain lock, to compare.
+      Third report (v0.8.4, 2027-01-01): lost on a shot twice, also with `?rawpointer=0` (1.7 s and 4.4 s after
+      the lock request): the pointer lock is ruled out. The tracer showed, the muzzle flash probably not. A shot
+      adds a cloned mesh (tracer), a point light and a particle emitter (the particle buffer is re-created when
+      the emitter set changes); Play starts the particles too (Edit mode draws only selected emitters). Code
+      reading found no unbounded loop. Diagnostics added: the lost message says how many frames before it the
+      drawn meshes, lights and emitters last changed; `?gpu=noparticles,nolights,noshadows,noocclusion` turns
+      those parts off, to bisect.
+- [x] **Spire menu not on Escape (user, 2027-01-01):** Escape kept failing (the browser keeps it while the
+      pointer is locked). The menu is on P (P resumes too), the HUD shows "P  Menu" in the lower right corner,
+      the guide and Spire.md say why; button clicks are logged.
 - [x] **Loading animation stutter:** `?trace=loader` (v0.8.1, user) showed one 480 ms long task right after
       "runtime initialized" (main(): device, shaders, pipelines, scene) at 1.3 s into the intro. A test page
       showed animated WebP/GIF keep playing while the main thread is blocked, SVG does not; the loader is now

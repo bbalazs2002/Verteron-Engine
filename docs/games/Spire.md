@@ -40,7 +40,7 @@ shows one menu at a time with `vt::Visibility::hiddenInGame` on the menu roots.
 
 - **Main menu** (the first screen; the camera slowly circles the tower behind it): title, Play,
   Settings, a one-line control hint.
-- **In-game menu** (Escape, which also releases the pointer lock; P resumes): Resume, Restart from checkpoint,
+- **In-game menu** (P, shown in the HUD's lower right corner; P again resumes): Resume, Restart from checkpoint,
   Settings, Main menu. While it is open the world is paused with `vt::SetTimeScale(0)`; the menu itself
   animates with `UnscaledDeltaTime()`. Restart and Main menu use `vt::ResetScene()`.
 - **Settings** (shared by both menus): mouse sensitivity (slider), field of view (slider, 60–110°),
@@ -85,10 +85,10 @@ Small, one responsibility per file; components are plain data, systems do the wo
   `OrbitCamera`), the settings (module globals) and shared helpers.
 - `game.cpp`: registration of components, input actions and systems in order (Start, Update, LateUpdate).
 - `menu.cpp`: start of a run, phase switching (`SetTimeScale`, pointer lock), button handling, sliders,
-  showing and hiding pages (`Visibility`), restart (`ResetScene`), the orbiting menu camera. Escape (or P)
-  opens the in-game menu, and so does the lost pointer lock (the browser keeps Escape while the pointer is
-  locked). Escape never closes the menu (the browser may pass it on after releasing the pointer): the Resume
-  action (P) and the Resume button do. Phase changes, pointer requests and hits go to the log. The menu pages are children of a "Menus" group and the HUD of a "HUD" group (one eye hides
+  showing and hiding pages (`Visibility`), restart (`ResetScene`), the orbiting menu camera. P opens the
+  in-game menu and P or the Resume button closes it; the lost pointer lock opens it too. The menu is not on
+  Escape: while the pointer is locked the browser keeps Escape for itself, only releases the pointer, and the
+  game never sees the key. Phase changes, button clicks, pointer requests and hits go to the log. The menu pages are children of a "Menus" group and the HUD of a "HUD" group (one eye hides
   them in the editor).
 - `player.cpp`: look (mouse while locked, pitch clamp), movement (velocity set on the body from the input
   actions, sprint, air control, standing on moving platforms), ground check (five rays below the capsule),

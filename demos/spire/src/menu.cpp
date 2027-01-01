@@ -113,6 +113,9 @@ void MenuSystem(vt::SystemContext& ctx) {
             pressed = button.action;
         }
     });
+    if (pressed >= 0) {
+        vt::Log("Spire: button % clicked", pressed);
+    }
     switch (static_cast<ButtonAction>(pressed)) {
     case ButtonAction::Play:
         SetPhase(ctx, *game, Phase::Playing);
@@ -140,10 +143,9 @@ void MenuSystem(vt::SystemContext& ctx) {
     default: break;
     }
 
-    // Pause: the menu action (Escape, P), or the lost pointer lock: while the pointer is locked the browser keeps
-    // Escape for itself, releases the pointer and may pass the key on only afterwards. So Escape never resumes
-    // (it would close the menu it has just opened): the Resume action (P) and the Resume button do. In the
-    // settings the menu action goes back to the pause menu.
+    // Pause: the menu action (P), or the lost pointer lock. The menu is not on Escape: while the pointer is locked
+    // the browser keeps Escape for itself and only releases the pointer (which pauses here too). The Resume action
+    // (P) and the Resume button play on; in the settings the menu action goes back to the pause menu.
     const bool locked = vt::PointerLocked();
     game->menuBlock = vt::Max(0.0f, game->menuBlock - ctx.UnscaledDeltaTime());
     if (phase == Phase::Playing && (Input().menu.Pressed() || (game->wasLocked && !locked))) {

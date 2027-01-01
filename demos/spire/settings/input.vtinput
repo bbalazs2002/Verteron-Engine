@@ -29,12 +29,12 @@
     },
     "Menu": {
       "kind": "button",
-      "description": "Pause (while the pointer is locked the browser keeps Escape for itself: the lost lock pauses)",
-      "bindings": [{"input": "P"}, {"input": "Escape"}]
+      "description": "Open the in-game menu (not Escape: while the pointer is locked the browser keeps it and only releases the pointer, which also pauses)",
+      "bindings": [{"input": "P"}]
     },
     "Resume": {
       "kind": "button",
-      "description": "Resume from the pause menu (Escape only pauses, it never closes the menu it opened)",
+      "description": "Close the in-game menu and play on",
       "bindings": [{"input": "P"}]
     }
   }

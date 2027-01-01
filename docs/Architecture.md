@@ -852,12 +852,16 @@ jelenetben megmaradnak (`PendingComponent`), és a típus regisztrálásakor vis
   és a pointert sem foghatja el. A bemenet csak a viewportra kattintva tér vissza a játékhoz, és ez a kattintás
   nem a játéké; addig a viewport tetején egy felirat jelzi. Pointer lock alatt a böngésző az Esc-et magának
   tartja (feloldja a zárat, a billentyűt legfeljebb utána adja tovább), ezért a zár elvesztése lenyomott
-  Shifttel is Shift+Esc-nek számít. Az Esc a játéké (például a játékbeli menühöz): a zár nélkül is a játéknál
-  marad a bemenet, a viewport sarkában egy felirat mondja, hogy a Shift+Esc adja vissza. A zárolt pointer nyers
+  Shifttel is Shift+Esc-nek számít. Az Esc-et zárolt pointer mellett a játék nem kapja meg (ablakos módban a
+  böngészőtől nem vehető el; a Keyboard Lock API csak teljes képernyőn működik), ezért egy játék menüje ne az
+  Esc-en legyen (a Spire-é a P); a zár elvesztését a játék `vt::PointerLocked()`-ból látja. A zár nélkül is a
+  játéknál marad a bemenet, a viewport sarkában egy felirat mondja, hogy a Shift+Esc adja vissza. A zárolt pointer nyers
   egérmozgást kér (`unadjustedMovement`, ahol támogatott; `?rawpointer=0` az URL-ben kikapcsolja), mert a
   Chromium igazított mozgása néha egy eseményben nagyot ugrik. A GPU-eszköz elvesztésekor a hibaoldal és a
-  napló a szerkesztő állapotát (mód, entitások, fények, emitterek) és az utolsó pointer lock kérés idejét is
-  kiírja.
+  napló a szerkesztő állapotát (mód, entitások, fények, emitterek), az utolsó pointer lock kérés idejét és azt is
+  kiírja, hány képkockával előtte változtak utoljára a rajzolt mesh-ek, a fények és a részecske-emitterek.
+  Diagnosztikához a `?gpu=` URL-paraméter (vesszővel: `noparticles`, `nolights` – pont- és spotfények,
+  `noshadows`, `noocclusion`) kikapcsolja a renderelés adott részét.
 
 ---
 
