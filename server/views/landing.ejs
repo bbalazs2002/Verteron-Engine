@@ -2,7 +2,7 @@
 <section class="hero">
   <div class="hero-inner">
     <div>
-      <span class="badge"><span class="dot"></span>WebGPU game engine</span>
+      <span class="badge"><span class="dot"></span>WebGPU game engine</span><% if (experimental) { %> <span class="tag-experimental">Experimental</span><% } %>
       <h1><img class="hero-logo" src="<%= base %>/static/brand/verteron-logo-dark.svg" alt="Verteron Engine"></h1>
       <p class="lead">Build 2D and 3D games in the browser: a GPU-driven renderer, an editor with a scene outliner,
         gizmos and undo, and your own C++ game code and WGSL shaders.</p>

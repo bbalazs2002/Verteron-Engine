@@ -47,6 +47,11 @@ for (const base of ["", "/verteron"]) {
             for (const a of anchors) assert.ok(bodies.get(a.path)!.includes(`id="${a.id}"`), `${a.from} links to a missing ${a.path}#${a.id}`);
         });
 
+        test("the engine is marked experimental", async () => {
+            assert.match((await get(`${base}/`)).body, /tag-experimental/);
+            assert.match((await get(`${base}/login`)).body, /\(experimental\)/);
+        });
+
         test("an unknown documentation page is a 404", async () => {
             assert.equal((await get(`${base}/docs/nope`)).statusCode, 404);
         });
@@ -63,9 +68,10 @@ describe("user guide", () => {
 });
 
 describe("SDK release", () => {
-    test("versions before 1.0.0 and pre-releases are experimental", () => {
-        for (const v of ["0.8.1", "0.99.0", "1.0.0-rc.1"]) assert.equal(isExperimental(v), true, v);
-        for (const v of ["1.0.0", "1.2.3", "10.0.0"]) assert.equal(isExperimental(v), false, v);
+    test("a version is experimental unless it was declared stable", () => {
+        for (const v of ["0.8.1", "1.0.0", "1.2.3"]) assert.equal(isExperimental(v, []), true, v);
+        assert.equal(isExperimental("1.0.0", ["1.0.0"]), false);
+        assert.equal(isExperimental("1.0.1", ["1.0.0"]), true);
     });
 
     test("links to the release's files", () => {

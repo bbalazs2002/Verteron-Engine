@@ -15,6 +15,7 @@ import { HttpError } from "../services/errors.js";
 import { apiRoutes } from "../routes/api.js";
 import { editorRoutes } from "../routes/editor.js";
 import { pageRoutes } from "../routes/pages.js";
+import { isExperimental, STABLE_RELEASES } from "../services/siteContent.js";
 import { type AppContext, SESSION_COOKIE } from "./context.js";
 import { isCrossOrigin, isSafeMethod, setSecurityHeaders } from "./security.js";
 
@@ -36,7 +37,11 @@ export async function buildApp(ctx: AppContext, options: BuildOptions = {}): Pro
     await app.register(view, {
         engine: { ejs },
         root: path.join(ctx.config.rootDir, "views"),
-        defaultContext: { version: ctx.config.version, base: ctx.config.base },
+        defaultContext: {
+            version: ctx.config.version,
+            base: ctx.config.base,
+            experimental: isExperimental(ctx.config.version, STABLE_RELEASES.app),
+        },
     });
     await app.register(fastifyStatic, {
         root: path.join(ctx.config.rootDir, "public"),

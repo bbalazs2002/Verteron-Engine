@@ -4,6 +4,8 @@ The Verteron app is a web service in a Docker image: accounts, projects, saves a
 compiler service, builds game code. This page is for running the whole editor; to publish a finished game you
 only need [a web server](export-and-hosting.md).
 
+> Verteron is **experimental**. Make a backup before every update.
+
 ## What you need
 
 - A Linux server with Docker and Docker Compose.

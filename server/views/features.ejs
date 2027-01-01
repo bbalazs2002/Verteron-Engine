@@ -1,6 +1,8 @@
 <%- include('partials/head') %>
 <section class="page">
   <h1 class="display-title">Features</h1>
+  <% if (experimental) { %><p class="alert warn">Verteron is experimental: project files and the game API can still change between
+    versions. Keep an exported copy of your projects.</p><% } %>
   <p class="lead">What you can build with Verteron <%= version %> today, and what is still missing.</p>
 
   <section class="feature" id="editor">
@@ -78,7 +80,7 @@
   <section class="feature text-only" id="missing">
     <div>
       <h2>Not there yet</h2>
-      <p>Verteron is in early development. Audio, saved game data, skeletal animation, touch and gamepad input, and a
+      <p>Audio, saved game data, skeletal animation, touch and gamepad input, and a
         dedicated 2D mode are missing. Models are imported from OBJ files only.</p>
     </div>
   </section>

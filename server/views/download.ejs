@@ -7,8 +7,8 @@
     <h2>Verteron SDK <%= sdk.version %><% if (sdk.experimental) { %> <span class="tag-experimental">Experimental</span><% } %></h2>
     <p>Build, check and export game code on your own computer, with your own IDE. Needs Linux, macOS or WSL, and
       Emscripten.</p>
-    <% if (sdk.experimental) { %><p class="alert warn">SDK versions before 1.0.0 are experimental: an update can require changes
-      in your code. The first stable version will be v1.0.0.</p><% } %>
+    <% if (sdk.experimental) { %><p class="alert warn">This SDK version is experimental: an update can require changes in your
+      code. The first stable version will be v1.0.0.</p><% } %>
     <div class="actions">
       <a class="btn-beam" href="<%= sdk.zip %>">Download .zip</a>
       <a class="btn-ghost" href="<%= sdk.tarGz %>">Download .tar.gz</a>
@@ -17,7 +17,7 @@
     <p class="hint">Checksums are on the <a href="<%= sdk.page %>">release page</a>.</p>
   </section>
   <section class="download" id="server">
-    <h2>Your own Verteron server</h2>
+    <h2>Your own Verteron server<% if (experimental) { %> <span class="tag-experimental">Experimental</span><% } %></h2>
     <p>Run the editor, the accounts and the game code compiler on your own machine with Docker.</p>
     <div class="actions">
       <a class="btn-ghost" href="<%= base %>/docs/self-hosting">How to install it</a>

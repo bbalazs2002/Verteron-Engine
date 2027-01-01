@@ -25,16 +25,19 @@ export interface SiteContent {
     guide: GuidePage[];
 }
 
-// Every SDK before 1.0.0 is experimental, and so are later pre-releases (1.1.0-rc.1).
-export function isExperimental(version: string): boolean {
-    return version.startsWith("0.") || version.includes("-");
+// The releases the project owner declared stable. Every other one is experimental, 1.0.0 and later included:
+// a version is added here only when the owner asks for that release to be stable, before it is built.
+export const STABLE_RELEASES: { app: readonly string[]; sdk: readonly string[] } = { app: [], sdk: [] };
+
+export function isExperimental(version: string, stable: readonly string[]): boolean {
+    return !stable.includes(version);
 }
 
 export function sdkRelease(repository: string, version: string): SdkRelease {
     const files = `${repository}/releases/download/sdk-v${version}/verteron-sdk-${version}`;
     return {
         version,
-        experimental: isExperimental(version),
+        experimental: isExperimental(version, STABLE_RELEASES.sdk),
         page: `${repository}/releases/tag/sdk-v${version}`,
         zip: `${files}.zip`,
         tarGz: `${files}.tar.gz`,
