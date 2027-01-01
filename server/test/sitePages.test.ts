@@ -52,6 +52,13 @@ for (const base of ["", "/verteron"]) {
             assert.match((await get(`${base}/login`)).body, /\(experimental\)/);
         });
 
+        test("the animated logo may style itself but not run scripts", async () => {
+            const logo = await get(`${base}/static/brand/verteron-logo-dark-animated.svg`);
+            assert.equal(logo.statusCode, 200);
+            assert.match(String(logo.headers["content-security-policy"]), /default-src 'none'; style-src 'unsafe-inline'/);
+            assert.doesNotMatch(String((await get(`${base}/`)).headers["content-security-policy"]), /unsafe-inline/);
+        });
+
         test("an unknown documentation page is a 404", async () => {
             assert.equal((await get(`${base}/docs/nope`)).statusCode, 404);
         });

@@ -121,6 +121,12 @@ export function startSpace(): void {
     const setMoving = (moving: boolean): void => {
         document.documentElement.dataset["motion"] = moving ? "on" : "off";
         backdrop?.setMoving(moving);
+        // An animated image cannot be paused: it changes places with its still version.
+        for (const image of document.querySelectorAll<HTMLImageElement>("img[data-still]")) {
+            image.dataset["animated"] ??= image.src;
+            const source = moving ? image.dataset["animated"] : image.dataset["still"]!;
+            if (image.src !== new URL(source, location.href).href) image.src = source;
+        }
         if (button) {
             button.hidden = false;
             button.textContent = moving ? "Stop animations" : "Play animations";
