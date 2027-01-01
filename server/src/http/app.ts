@@ -17,7 +17,7 @@ import { editorRoutes } from "../routes/editor.js";
 import { pageRoutes } from "../routes/pages.js";
 import { isExperimental, loadSiteContent } from "../services/siteContent.js";
 import { type AppContext, SESSION_COOKIE } from "./context.js";
-import { isCrossOrigin, isSafeMethod, setSecurityHeaders } from "./security.js";
+import { isCrossOrigin, isSafeMethod, setImagePolicy, setSecurityHeaders } from "./security.js";
 
 export interface BuildOptions {
     logger?: boolean;
@@ -79,6 +79,7 @@ export async function buildApp(ctx: AppContext, options: BuildOptions = {}): Pro
     app.addHook("onRequest", async (request, reply) => {
         const isEditor = request.url.startsWith("/editor/");
         setSecurityHeaders(reply, !isEditor && !request.url.startsWith("/editor-app/"));
+        if (request.url.startsWith("/static/brand/")) setImagePolicy(reply);
         request.auth = await ctx.sessions.resolve(request.cookies[SESSION_COOKIE]);
         if (!isSafeMethod(request.method) && isCrossOrigin(request)) {
             throw new HttpError(403, "Cross-site request refused.", "cross_origin");

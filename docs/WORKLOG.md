@@ -345,7 +345,8 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
   `server/src/config.ts`, add a section to `deploy/release-notes.md`, push the tag; `.github/workflows/
   release.yml` builds, tests, health-checks the image version and publishes the Installer assets. A `-pre`
   suffix makes a pre-release.
-- `sdk-vX.Y.Z` (= `sdk/VERSION` = the `VT_SDK_VERSION_*` macros): `.github/workflows/sdk-release.yml`.
+- `sdk-vX.Y.Z` (= `sdk/VERSION` = the `VT_SDK_VERSION_*` macros = the first line of `deploy/sdk-releases.txt`,
+  which the website's download page reads): `.github/workflows/sdk-release.yml`.
 
 | Version | Date | Content |
 |---|---|---|

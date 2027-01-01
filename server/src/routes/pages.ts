@@ -33,6 +33,7 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
         user: request.auth?.user ?? null,
         csrf: request.auth?.csrfToken ?? "",
         registrationOpen: ctx.config.registration === "open",
+        section: request.url.split(/[/?]/)[1] ?? "", // the top menu entry of the page: /docs/sdk -> docs
         ...extra,
     });
 
@@ -53,7 +54,7 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
     });
 
     app.get("/download", async (request, reply) => {
-        return reply.view("download.ejs", page(request, { title: "Download", sdk: site.sdk, repository: site.repository }));
+        return reply.view("download.ejs", page(request, { title: "Download", sdks: site.sdkDownloads, repository: site.repository }));
     });
 
     app.get("/docs", async (request, reply) => {

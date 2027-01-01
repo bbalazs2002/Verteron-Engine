@@ -19,6 +19,12 @@ export function setSecurityHeaders(reply: FastifyReply, strictCsp: boolean): voi
     }
 }
 
+// The project's own SVG files style and animate themselves with an inline <style>, which the pages' policy would
+// stop in browsers that apply a response's policy to images. Scripts stay forbidden.
+export function setImagePolicy(reply: FastifyReply): void {
+    reply.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox");
+}
+
 // A cross-site request carries a foreign Origin; browsers send Origin on every POST/PUT/DELETE.
 export function isCrossOrigin(request: FastifyRequest): boolean {
     const origin = request.headers.origin;

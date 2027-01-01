@@ -52,7 +52,7 @@ await build({
 });
 
 await mkdir(path.join(out, "brand"), { recursive: true });
-for (const name of ["verteron-icon.svg", "verteron-logo-dark.svg", "verteron-mark.svg"]) {
+for (const name of ["verteron-icon.svg", "verteron-logo-dark.svg", "verteron-logo-dark-animated.svg", "verteron-mark.svg"]) {
     await cp(path.join(repo, "docs", "design", "logos", name), path.join(out, "brand", name));
 }
 await mkdir(path.join(out, "fonts"), { recursive: true });

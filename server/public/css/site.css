@@ -103,6 +103,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-even
 }
 @media (prefers-reduced-motion: no-preference) {
   .enter > * { animation: enter 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .enter > h1:has([data-still]) { animation: none; } /* the logo has its own opening */
   .enter > :nth-child(2) { animation-delay: 120ms; }
   .enter > :nth-child(3) { animation-delay: 240ms; }
   .enter > :nth-child(4) { animation-delay: 360ms; }
@@ -121,7 +122,17 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-even
 .topbar::after { bottom: 1.5px; background: var(--verteron-surface); }
 .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--verteron-beam-hover);
   font-family: var(--font-display); font-weight: 400; font-size: 16px; }
-.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; font-size: 13px; }
+.topbar nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; font-size: 13px; isolation: isolate; }
+/* Entries are parted by slashes; the current page stands on a lit slanted plate. */
+.topbar nav > :not(.btn-beam) { position: relative; padding: 5px 14px; }
+.topbar nav > :not(.btn-beam):not(:last-child)::after { content: ""; position: absolute; right: -4px; top: 50%; width: 8px; height: 18px; margin-top: -9px;
+  background: linear-gradient(var(--verteron-beam), var(--verteron-particle)); clip-path: polygon(calc(100% - 1.5px) 0, 100% 0, 1.5px 100%, 0 100%); }
+.topbar nav > .btn-beam { margin-left: 12px; }
+.topbar nav a[aria-current]:not(.btn-beam) { color: var(--verteron-beam-hover); }
+.topbar nav a[aria-current]:not(.btn-beam)::before { content: ""; position: absolute; inset: 0 2px; z-index: -1;
+  background: linear-gradient(var(--verteron-beam), var(--verteron-beam)) 0 100% / 100% 2px no-repeat, rgba(245, 158, 11, 0.2);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.topbar nav a.btn-beam[aria-current] { filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.7)); }
 .topbar nav a { color: var(--verteron-text-muted); text-decoration: none; }
 .topbar nav a:hover { color: var(--verteron-text); }
 .topbar nav a.btn-beam { color: var(--verteron-bg); }
@@ -232,6 +243,14 @@ input[aria-invalid=true] { border-color: var(--verteron-err); }
 .download h2 { margin: 0 0 0.5rem; }
 .download p { color: var(--verteron-text-muted); max-width: 70ch; }
 .download .alert { color: #fde68a; }
+.versions { list-style: none; margin: 1.25rem 0; padding: 0; }
+.versions li { display: grid; grid-template-columns: minmax(190px, auto) 1fr auto; align-items: center; gap: 0.5rem 1.5rem; padding: 0.9rem 0 0.9rem 1.4rem; position: relative; }
+.versions li::before { content: ""; position: absolute; left: 0; top: 50%; width: 9px; height: 24px; margin-top: -12px; background: var(--verteron-particle);
+  clip-path: polygon(calc(100% - 3px) 0, 100% 0, 3px 100%, 0 100%); }
+.versions li:first-child::before { background: var(--verteron-beam); }
+.versions h3, .versions .actions { margin: 0; }
+.versions .notes { font-size: 13px; }
+.tag-stable { --edge: rgba(52, 211, 153, 0.6); --fill: rgba(52, 211, 153, 0.12); color: #6ee7b7; }
 
 /* ---- Documentation: calm on purpose; the text lies on a plate so that no star shines through it. ---- */
 .docs { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 2.5rem; max-width: 1080px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
@@ -337,6 +356,9 @@ input[aria-invalid=true] { border-color: var(--verteron-err); }
 .foot button.link { font-size: 12px; text-decoration: underline; }
 
 @media (max-width: 760px) {
+  .versions li { grid-template-columns: minmax(0, 1fr); }
+  .versions li::before { top: 1.6rem; }
+  .topbar nav { margin-left: -14px; }
   .hero, .split, .feature, .feature.flip { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .feature.flip > :first-child { order: 0; }
   .hero { padding: 1.5rem 1.25rem 2rem; }

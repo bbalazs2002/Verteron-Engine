@@ -161,10 +161,11 @@ jobs:
           # The website's public pages, wide and phone-sized (a console error, such as a CSP violation, fails).
           for page in "" features docs docs/editor docs/game-code download login browser-check; do
             name=$(echo "${page:-landing}" | tr / -)
+            settle=3000; [ -n "$page" ] || settle=6000 # the landing page's logo draws itself first
             node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8082/$page" \
-              --screenshot "site-$name.png" --settle 3000 --size 1280x2000
+              --screenshot "site-$name.png" --settle "$settle" --size 1280x2000
             node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8082/$page" \
-              --screenshot "site-$name-phone.png" --settle 3000 --size 390x2000
+              --screenshot "site-$name-phone.png" --settle "$settle" --size 390x2000
           done
       - name: Game code compiler with the real toolchain (source policy, em++, cache, import check)
         run: |
