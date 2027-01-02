@@ -107,7 +107,7 @@ website's checks did not follow the way from *Projects* into the editor.
 ### Next
 
 - [ ] Central sign-in with the Installer's `auth` module (user, 2027-01-02). Plan:
-      [design/CentralAuth.md](design/CentralAuth.md), waits for the user's approval and for D1-D3 in its section 11.
+      [design/CentralAuth.md](design/CentralAuth.md), D1-D3 are decided (section 11), waits for the user's go-ahead.
       Requests to the module: [Installer_FeatureRequest.md](Installer_FeatureRequest.md).
 
 - [ ] An automatic check that opens a project from the *Projects* page, so that website changes cannot break it unseen.
@@ -131,3 +131,5 @@ website's checks did not follow the way from *Projects* into the editor.
 | 2027-01-01 | Every SDK version before v1.0.0 is experimental; v1.0.0 will be the first stable one (user). |
 | 2027-01-01 | Marking the published `sdk-v0.*` GitHub releases as experimental is done by the engine session, not here (user). |
 | 2027-01-01 | Every release of the engine, editor and SDK is experimental unless the user explicitly asks for it to be stable, also after v1.0.0 (user, in the engine session). |
+| 2027-01-02 | Verteron is not an open service yet: accounts by invitation only, and a central account needs a separate invitation to Verteron (`access: "listed"`) (user). |
+| 2027-01-02 | *Sign out* uses the auth module's default: it ends the central sign-in on that device, not only Verteron's (user). |

@@ -1,9 +1,10 @@
 # Központi bejelentkezés: átállási terv
 
-> Állapot: **terv, jóváhagyásra vár** (2027-01-02). Kód még nem változott.
-> Alap: Installer 1.2.0 és `auth` modul 1.2.0 (`docs/release-contract.md`, `modules/auth/docs/client-contract.md`,
+> Állapot: **terv, a döntések megvannak (11. fejezet), a megvalósítás indítására vár** (2027-01-02). Kód még nem
+> változott.
+> Alap: Installer 1.2.1 és `auth` modul 1.2.1 (`docs/release-contract.md`, `modules/auth/docs/client-contract.md`,
 > `modules/auth/docs/theming.md`, valamint a modul forrása). Ami a modulból hiányzik:
-> [Installer_FeatureRequest.md](../Installer_FeatureRequest.md) (A1–A7).
+> [Installer_FeatureRequest.md](../Installer_FeatureRequest.md) (A1–A9).
 
 ## 1. Cél
 
@@ -13,10 +14,11 @@ hitelesítő alkalmazás kódja). A Verteronnál marad a saját munkamenet, a pr
 | | Ma | Utána |
 |---|---|---|
 | Jelszó, belépés | `user_identities.secret_hash`, `/login` | az auth szolgáltatás |
-| Regisztráció | `/register`, `VERTERON_REGISTRATION` | meghívó: `installer auth user add --app verteron` (lásd D1) |
+| Regisztráció | `/register`, `VERTERON_REGISTRATION` | nincs; csak meghívóval (2.1) |
+| Ki használhatja | bárki, aki regisztrál | csak akinek az üzemeltető hozzáférést adott a Verteronhoz (`access: "listed"`) |
 | Jelszócsere, eszközök | `/account` | az auth szolgáltatás `/profile` oldala, az `/account`-ról linkelve |
 | Munkamenet | `vt_session`, 30 nap | `vt_session`, percenként ellenőrizve a szolgáltatásnál |
-| Kijelentkezés | csak a Verteronból | az eszközről, minden alkalmazásból (lásd D2) |
+| Kijelentkezés | csak a Verteronból | az eszközről, minden alkalmazásból (az auth modul alapértelmezett módja) |
 | Kétlépcsős belépés | nincs | mindenkinek kötelező |
 
 ## 2. Folyamat
@@ -44,9 +46,28 @@ sequenceDiagram
   élő, HMAC-cel aláírt, `HttpOnly`, `SameSite=Lax` sütibe kerül; a süti neve a `state`-ből származik, így két lap
   egyszerre is beléphet.
 - **`GET /auth/callback`**: `state`-ellenőrzés, kódcsere, a felhasználó megkeresése vagy létrehozása, új munkamenet.
-  Hiba esetén hibaoldal *Try again* gombbal; automatikus újrapróbálás nincs (nem alakulhat ki átirányítási kör).
+  `error=access_denied` esetén (A3) külön oldal: a Verteronhoz meghívó kell.
+  Más hibánál hibaoldal *Try again* gombbal; automatikus újrapróbálás nincs (nem alakulhat ki átirányítási kör).
 - **`POST /logout`**: törli a saját munkamenetet, majd az auth szolgáltatás `/logout` címére küld (`state`-tel).
-- **`/register`**: átirányít a `/login`-ra, a régi linkek miatt.
+- **`/register`**: átirányít a `/login`-ra, a régi linkek miatt. A *Create account* gombok eltűnnek; a kezdőlap és az
+  útmutató kiírja, hogy a Verteron egyelőre csak meghívóval használható.
+
+### 2.1. Meghívás
+
+Egy központi fiók önmagában nem elég: a Verteronhoz külön hozzáférés kell. A modul 1.2.1-es változatával:
+
+| Kit hívunk meg | Parancsok |
+|---|---|
+| Új személy | `installer auth user add --email … --name … --app verteron`, majd `installer auth access grant verteron <e-mail>`; a kiírt linket az üzemeltető küldi el |
+| Meglévő központi fiók | `installer auth access grant verteron <e-mail>`; meghívólink nincs, a Verteron címét kell elküldeni |
+| Visszavonás | `installer auth access revoke verteron <e-mail>`; a Verteron a következő ellenőrzéskor (legfeljebb egy perc) kilépteti, a projektjei megmaradnak |
+
+- Az `--app` csak a regisztrációs oldal kinézetét adja, **hozzáférést nem**. Ha a második parancs kimarad, a
+  meghívott elkészíti a fiókját, majd „No access” oldalt kap. Az A1 ezt egyetlen meghívóvá vonja össze.
+- Az auth szolgáltatás adminisztrátora sem kivétel, neki is kell hozzáférés.
+- **Fordított irány:** a Verteronhoz meghívott új személy központi fiókot kap, amellyel minden `access: "all"`
+  beállítású alkalmazást is megnyithat. Az A4 elkészültéig a többi alkalmazás beállítását ellenőrizni kell, mielőtt
+  külső embert hívunk meg.
 
 ## 3. Szerveroldali felépítés
 
@@ -119,7 +140,7 @@ Ha minden fiók átkerült, egy későbbi kiadás (`0003`) törli a jelszó-hash
     "description": "Verteron Engine",
     "callbackPath": "/auth/callback",
     "logoutPath": "/",
-    "access": "all",
+    "access": "listed",
     "branding": {
       "theme": "auth-theme.tar.gz", "logo": "logo.svg", "base": "none",
       "tagline": { "en": "Web game engine", "hu": "Webes játékmotor" }
@@ -131,9 +152,10 @@ Ha minden fiók átkerült, egy későbbi kiadás (`0003`) törli a jelszó-hash
   kódot fordít. A compose-ban `AUTH_CLIENT_SECRET: ""` és `DATABASE_URL: ""` írja felül őket, a
   `compiler/main.ts` szűrője pedig az `AUTH_` nevekre is kiterjed.
 - `release.yml`: `auth-theme.tar.gz` csomagolása, a `SHA256SUMS`-ba és a kiadásba.
-- Frissítés a szerveren, ebben a sorrendben: mentés → `installer self-update` (≥ 1.2.0) → `installer modules update
-  auth` (≥ 1.2.0; a régebbi a `theme` mezőt elutasítja) → Verteron frissítése `--auth-public-url https://<subdomain>`
-  → meghívók kiküldése → régi fiókok átvétele.
+- Frissítés a szerveren, ebben a sorrendben: mentés → `installer self-update` (≥ 1.2.1) → `installer modules update
+  auth` (≥ 1.2.1; az 1.2.0 előtti a `theme` mezőt elutasítja) → Verteron frissítése `--auth-public-url https://<subdomain>`
+  → hozzáférés az üzemeltetőnek, majd a többi meghívó (2.1) → régi fiókok átvétele. Meghívni csak a Verteron
+  frissítése után lehet, mert az hozza létre a klienst; addig senki nem tud belépni.
 
 ## 7. A belépőoldalak kinézete
 
@@ -147,10 +169,10 @@ stílusokat is tiltó szabállyal adja, ami az SVG belső animációját leáll�
 - `server/scripts/dev-auth.mjs`: kis helyettesítő szolgáltatás ugyanazzal a HTTP-felülettel (`/authorize`,
   `/logout`, `token`, `check`, `end`). Ezt használja a helyi futtatás, a tesztek `Client.register`-e és a CI
   `e2e-session.mjs`-e. Csak külön indítható, a kiadott képbe nem kerül, így az éles kódban nincs kiskapu.
-- Tesztek: hibás vagy újrahasznált `state` és `code`; minden `reason`; kiesés a türelmi időn belül és túl; 401 utáni
+- Tesztek: hozzáférés nélküli fiók, visszavonás nyitott munkamenet alatt (`access_revoked`), `error=access_denied`; hibás vagy újrahasznált `state` és `code`; minden `reason`; kiesés a türelmi időn belül és túl; 401 utáni
   szünet; `next` más oldalra; fiókátvétel jó és rossz jelszóval, azonos e-maillel; CSP a kijelentkezésnél;
   `BASE_PATH`; migráció meglévő adatokon.
-- Egy kézi próba a valódi `auth` 1.2.0 képpel, hogy a helyettesítő és az igazi ne térjen el.
+- Egy kézi próba a valódi `auth` 1.2.1 képpel, hogy a helyettesítő és az igazi ne térjen el.
 
 ## 9. A szerkesztőt érintő hiba
 
@@ -175,10 +197,10 @@ ugyanaz, egyszer újrapróbálja. A kliensoldali rész a motor sessionjéé.
 
 Az 1–5. lépés egy pull request, mert részben kiadva a belépés nem működne.
 
-## 11. Eldöntendő
+## 11. Döntések (felhasználó, 2027-01-02)
 
-| # | Kérdés | Javaslat |
+| # | Kérdés | Döntés |
 |---|---|---|
-| D1 | Ki kaphat fiókot? A modulban nincs önálló regisztráció, ma a Verteronban nyitott. | Most meghívásos; a *Create account* gomb eltűnik. Nyilvános regisztráció az A1 elkészülte után, a Verteron átírása nélkül. |
-| D2 | Mit tegyen a *Sign out*? | Kijelentkezés az eszközről, minden alkalmazásból. Ha csak a Verteronból léptetne ki, a *Sign in* jelszó nélkül azonnal visszaengedne. |
-| D3 | `access`: minden központi fiók, vagy csak a felsoroltak? | `all`; később egy szóval szűkíthető. |
+| D1 | Ki kaphat fiókot? | Csak meghívott. A Verteron még nem nyílt szolgáltatás; az önálló regisztráció (A9) későbbi lehetőség. |
+| D2 | Mit tegyen a *Sign out*? | Az auth modul alapértelmezett módja: az adott eszközön a központi fiókból léptet ki, nem csak a Verteronból. |
+| D3 | Ki használhatja a Verteront? | Nem minden központi fiók: a Verteronhoz külön meghívó kell (`access: "listed"`). |
