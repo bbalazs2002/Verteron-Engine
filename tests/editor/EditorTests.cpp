@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -969,6 +970,34 @@ TEST(GameCodeController, WritesStarterCodeOnlyIntoProjectsWithoutSources) {
     for (const auto& [name, places] : usage.requested) {
         EXPECT_NE(map.Find(name), nullptr) << name << " (asked for by the starter code)";
     }
+    fs::remove_all(root);
+}
+
+// A stored module runs only on the engine it was built for; one without a stamp or with another engine's is
+// built again, unless the project has no sources to build it from.
+TEST(GameCodeController, RebuildsAModuleBuiltForAnotherEngine) {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / ("vt_stamp_" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()));
+    fs::remove_all(root);
+    fs::create_directories(root / "build");
+    const auto write = [&](const char* path, const char* text) {
+        std::FILE* file = std::fopen((root / path).string().c_str(), "wb");
+        ASSERT_NE(file, nullptr);
+        std::fputs(text, file);
+        std::fclose(file);
+    };
+    const std::string r = root.string();
+    EXPECT_EQ(GameCodeController::OutdatedModule(r, "0.8.9"), ""); // no module
+    write("build/game.wasm", "\0asm");
+    EXPECT_EQ(GameCodeController::OutdatedModule(r, "0.8.9"), ""); // no sources: an SDK-built module stays
+    fs::create_directories(root / "src");
+    write("src/game.cpp", "// game");
+    EXPECT_EQ(GameCodeController::OutdatedModule(r, "0.8.9"), "none");
+    write("build/game.engine", "0.8.8\n");
+    EXPECT_EQ(GameCodeController::OutdatedModule(r, "0.8.9"), "0.8.8");
+    write("build/game.engine", "0.8.9\n");
+    EXPECT_EQ(GameCodeController::OutdatedModule(r, "0.8.9"), "");
+    EXPECT_EQ(GameCodeController::OutdatedModule(r, ""), ""); // not in a project page
     fs::remove_all(root);
 }
 

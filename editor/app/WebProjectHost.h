@@ -16,6 +16,7 @@ struct BridgeInfo {
     std::string projectName;
     u32 manualLimit = 5;
     u32 autosaveSeconds = 120;
+    std::string engineVersion; // the engine the editor page runs (a module built for another is rebuilt)
 };
 
 class WebProjectHost final : public IProjectHost {

@@ -12,16 +12,18 @@ type BuildBody = { id: string; state: string; message: string; log: string; diag
 
 class FakeCompiler implements GameCompilerClient {
     calls: BuildSource[][] = [];
+    noCache: boolean[] = [];
     busy = 0;
     private release: (() => void) | null = null;
     hold = false;
 
-    async compile(files: BuildSource[]): Promise<CompileOutcome> {
+    async compile(files: BuildSource[], options: { noCache?: boolean } = {}): Promise<CompileOutcome> {
         if (this.busy > 0) {
             this.busy--;
             throw new CompilerBusyError();
         }
         this.calls.push(files);
+        this.noCache.push(options.noCache === true);
         if (this.hold) await new Promise<void>((resolve) => (this.release = resolve));
         const broken = files.some((f) => f.content.includes("broken"));
         return broken
@@ -90,6 +92,25 @@ describe("game code builds", () => {
         await until(user, third.body.id, "succeeded");
         assert.equal(compiler.calls.length - before, 2);
         assert.equal(compiler.calls.at(-1)?.[0]?.content, "3");
+    });
+
+    test("a forced build compiles without the cache, also when it joins a waiting build", async () => {
+        const user = await Client.register(t.app);
+        const { body: project } = await user.json<{ id: string }>("POST", "/api/projects", { name: "Force" });
+        const files = [{ path: "src/a.cpp", content: "f" }];
+        const plain = await user.json<BuildBody>("POST", `/api/projects/${project.id}/builds`, { files });
+        await until(user, plain.body.id, "succeeded");
+        assert.equal(compiler.noCache.at(-1), false);
+
+        compiler.hold = true;
+        const running = await user.json<BuildBody>("POST", `/api/projects/${project.id}/builds`, { files });
+        await until(user, running.body.id, "running");
+        const forced = await user.json<BuildBody>("POST", `/api/projects/${project.id}/builds`, { files, force: true });
+        const joined = await user.json<BuildBody>("POST", `/api/projects/${project.id}/builds`, { files });
+        assert.equal(forced.body.id, joined.body.id); // a later plain request keeps the waiting build forced
+        compiler.finish();
+        await until(user, joined.body.id, "succeeded");
+        assert.deepEqual(compiler.noCache.slice(-2), [false, true]);
     });
 
     test("a busy compiler is retried", async () => {

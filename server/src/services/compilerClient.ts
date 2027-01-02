@@ -9,11 +9,11 @@ export class HttpCompilerClient implements GameCompilerClient {
         private readonly timeoutMs = 10 * 60_000,
     ) {}
 
-    async compile(files: BuildSource[]): Promise<CompileOutcome> {
+    async compile(files: BuildSource[], options: { noCache?: boolean } = {}): Promise<CompileOutcome> {
         const response = await fetch(new URL("/compile", this.baseUrl), {
             method: "POST",
             headers: { "content-type": "application/json", authorization: `Bearer ${this.secret}` },
-            body: JSON.stringify({ files }),
+            body: JSON.stringify(options.noCache === true ? { files, noCache: true } : { files }),
             signal: AbortSignal.timeout(this.timeoutMs),
         });
         if (response.status === 503) throw new CompilerBusyError();

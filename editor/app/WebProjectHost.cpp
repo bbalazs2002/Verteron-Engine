@@ -74,6 +74,9 @@ std::optional<BridgeInfo> WebProjectHost::Query() {
     if (const JsonValue* seconds = json.Find("autosaveSeconds")) {
         info.autosaveSeconds = static_cast<u32>(seconds->AsNumber(120.0));
     }
+    if (const JsonValue* engine = json.Find("engineVersion")) {
+        info.engineVersion = engine->AsString();
+    }
     return info;
 #else
     return std::nullopt;

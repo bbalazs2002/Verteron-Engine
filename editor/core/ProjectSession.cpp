@@ -141,10 +141,14 @@ void ProjectSession::LeaveToProjects() {
     Send(Request("leave"));
 }
 
-void ProjectSession::Build() {
+void ProjectSession::Build(bool force) {
     m_buildState = BuildState::Queued;
-    m_buildMessage = "Build requested";
-    Send(Request("build"));
+    m_buildMessage = force ? "Full rebuild requested" : "Build requested";
+    JsonValue request = Request("build");
+    if (force) {
+        request.Set("force", JsonValue(true));
+    }
+    Send(request);
 }
 
 SaveEntry ProjectSession::ParseSave(const JsonValue& json) {

@@ -75,14 +75,18 @@ u32 SingleCodepoint(const char* text) {
 }
 
 // True while an HTML text field outside the canvas has the focus (the code editor overlay, dialogs of the
-// page): its keys and pastes belong to the browser, not to the application.
+// page): its keys and pastes belong to the browser, not to the application. Monaco takes text through the
+// EditContext API where the browser has it: its focused element is then a plain div with an editContext,
+// and a prevented keydown would stop the characters (Backspace and Ctrl+Z, handled by Monaco's own keydown
+// listener, would still work). Anything inside the code editor overlay (#vt-code) counts as well.
 EM_JS(int, vt_html_text_focus, (), {
     const element = document.activeElement;
     if (!element || element === document.body || element.tagName === 'CANVAS') {
         return 0;
     }
-    return element.isContentEditable || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' ||
-           element.tagName === 'SELECT' ? 1 : 0;
+    return element.isContentEditable || element.editContext || element.tagName === 'INPUT' ||
+           element.tagName === 'TEXTAREA' || element.tagName === 'SELECT' ||
+           (element.closest && element.closest('#vt-code')) ? 1 : 0;
 });
 
 EM_BOOL OnKey(int type, const EmscriptenKeyboardEvent* e, void*) {

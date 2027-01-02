@@ -785,7 +785,15 @@ sequenceDiagram
   `#line`, `#pragma` (az `once` kivételével), `_Pragma`, `__has_include`; inline assembly; `EM_JS`/`EM_ASM`;
   egyedi import/export nevek; `thread_local`; tokenösszefűzés (`##`).
 - Fordítás: rögzített kapcsolók, `-nostdinc`, az em++ saját include-listája, minimális környezet, fájlonkénti
-  időkorlát, tartalom szerinti objektum-gyorsítótár (`compile_cache` kötet, LRU, 512 MB).
+  időkorlát, tartalom szerinti objektum-gyorsítótár (`compile_cache` kötet, LRU, 512 MB). A kulcs része a
+  motor kiadásának verziója is (`VERTERON_VERSION`), a fordító, az SDK-headerek tartalma és a kapcsolók
+  mellett, így két motorverzió sosem osztozik objektumon. *File > Force rebuild* (Ctrl+Shift+B) a
+  gyorsítótár nélkül fordít (`{force: true}` → `{noCache: true}`); a friss objektumok felülírják a régieket.
+- Modul-bélyeg: minden szerveres build a `build/game.wasm` mellé a `build/game.engine` fájlba írja a motor
+  verzióját. Projekt megnyitásakor a szerkesztő nem futtat olyan tárolt modult, amelynek a bélyege hiányzik
+  vagy más motort nevez, ha a projektben van forrás: újrafordítja, a jelenet játékkomponensei addig
+  várakoznak; ha a build nem ad modult (hiba, fordító nélküli szerver), a tárolt modul fut figyelmeztetéssel.
+  (v0.8.9 előtt a régebbi motorral fordított, a projektben mentett modul futott tovább.)
 
 ### 11.4 Saját modulbetöltő (szivárgásmentes hot reload)
 

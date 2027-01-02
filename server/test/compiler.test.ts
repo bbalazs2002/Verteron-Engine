@@ -178,6 +178,18 @@ describe("compiling with em++", { skip: haveEmsdk ? false : "EMSDK is not set" }
             assert.equal(second.ok, true);
             assert.equal(second.cachedUnits, 1);
             assert.equal(second.compiledUnits, 0);
+            const forced = await compiler.compile([{ path: "src/game.cpp", content: GAME }], { noCache: true });
+            assert.equal(forced.ok, true);
+            assert.equal(forced.cachedUnits, 0);
+            assert.equal(forced.compiledUnits, 1);
+            // Another engine release never takes this release's objects, even with the same headers.
+            const next = new GameCompiler({
+                emsdkDir: emsdk!, sdkDir, workRoot: path.join(work, "jobs"), cacheDir: path.join(work, "cache"),
+                compileTimeoutMs: 120_000, linkTimeoutMs: 120_000, maxModuleBytes: 8 * 1024 * 1024, engineVersion: "99.0.0",
+            });
+            await next.init();
+            assert.notEqual(next.id, compiler.id);
+            assert.equal((await next.compile([{ path: "src/game.cpp", content: GAME }])).compiledUnits, 1);
 
             const broken = await compiler.compile([{ path: "src/game.cpp", content: GAME.replace("speeds.push_back(m.speed);", "speeds.push_back(m.speed)") }]);
             assert.equal(broken.ok, false);

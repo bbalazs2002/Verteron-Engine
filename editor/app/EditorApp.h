@@ -185,6 +185,10 @@ private:
     f32 m_appliedScale = 1.0f; // device pixel ratio x interface size, as the theme was last applied
     f64 m_nextAutosave = 0.0;
     u32 m_autosaveSeconds = 120;
+    std::string m_engineVersion; // the engine this page runs (from the bridge)
+    // The project's stored module was built for another engine: it waits for the rebuild that the project
+    // load started, and is loaded as it is only if that build cannot produce a module.
+    bool m_moduleOutdated = false;
     // CI check of the save/load chain (?selftest=project-save, then ?selftest=project-load in a new page).
     // ?selftest=game-code on a new project: starter code -> server build -> module -> Play moves an entity.
     enum class ProjectCheck : u8 { None, Save, Saving, Load, GameCode, GameCodePlaying };
