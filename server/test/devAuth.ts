@@ -3,6 +3,9 @@
 //
 // On its own (after `npm run build`; the server gets the printed AUTH_* variables):
 //   node dist/test/devAuth.js [port] [application address]
+// The local Docker environment (local/compose.yml) sets DEV_AUTH_HOST (the address to listen on, e.g. 0.0.0.0),
+// DEV_AUTH_URL (where the browser and the app reach it) and DEV_AUTH_STABLE_IDS=1: an account's id then comes from
+// its email, so the same person keeps their projects across restarts of the stand-in.
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -36,6 +39,7 @@ export class DevAuth {
     readonly calls: string[] = [];          // every API call, in order
     mode: "up" | "down" | "refuse" = "up";  // down: 503; refuse: 401, as for a wrong client secret
     checkAfter = 60;
+    stableIds = false;                      // ids derived from the email (the local environment)
     config!: AuthConfig;
     private readonly codes = new Map<string, Code>();
     private readonly sessions = new Map<string, AppSession>();
@@ -44,10 +48,10 @@ export class DevAuth {
         this.handle(request, response).catch((error: unknown) => response.writeHead(500).end(String(error)));
     });
 
-    static async start(appUrl: string, port = 0): Promise<DevAuth> {
+    static async start(appUrl: string, port = 0, host = "127.0.0.1", publicUrl?: string): Promise<DevAuth> {
         const auth = new DevAuth();
-        await new Promise<void>((resolve) => auth.server.listen(port, "127.0.0.1", resolve));
-        const url = `http://127.0.0.1:${(auth.server.address() as AddressInfo).port}`;
+        await new Promise<void>((resolve) => auth.server.listen(port, host, resolve));
+        const url = publicUrl?.replace(/\/+$/, "") ?? `http://127.0.0.1:${(auth.server.address() as AddressInfo).port}`;
         auth.config = {
             publicUrl: url,
             apiUrl: url,
@@ -65,7 +69,8 @@ export class DevAuth {
     }
 
     addUser(values: Partial<DevUser> = {}): DevUser {
-        const user = { id: randomUUID(), email: `user${randomBytes(4).toString("hex")}@example.com`, name: "Test User", emailVerified: true, access: true, ...values };
+        const id = this.stableIds && values.email ? stableId(values.email) : randomUUID();
+        const user = { id, email: `user${randomBytes(4).toString("hex")}@example.com`, name: "Test User", emailVerified: true, access: true, ...values };
         this.users.set(user.id, user);
         return user;
     }
@@ -161,15 +166,24 @@ export class DevAuth {
         if (path === "/users/check") {
             const ids = body["ids"] as string[];
             if (ids.length > 100) return json(400, { error: "invalid_request" });
-            const status = (id: string) => (this.gone.has(id) ? "deleted" : !this.users.has(id) ? "unknown" : this.users.get(id)!.access ? "active" : "unlinked");
+            // With stable ids an account the stand-in has not seen since its restart is still someone's: active.
+            const status = (id: string) => (this.gone.has(id) ? "deleted" : !this.users.has(id) ? (this.stableIds ? "active" : "unknown") : this.users.get(id)!.access ? "active" : "unlinked");
             return json(200, { users: Object.fromEntries(ids.map((id) => [id, status(id)])) });
         }
         return json(404, { error: "not_found" });
     }
 }
 
+// A UUID-shaped id from the email (the same email, the same account).
+function stableId(email: string): string {
+    const hex = createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
-    const auth = await DevAuth.start(process.argv[3] ?? "http://127.0.0.1:2580", Number(process.argv[2] ?? 2590));
+    const env = process.env;
+    const auth = await DevAuth.start(process.argv[3] ?? "http://127.0.0.1:2580", Number(process.argv[2] ?? 2590), env["DEV_AUTH_HOST"] || "127.0.0.1", env["DEV_AUTH_URL"] || undefined);
+    auth.stableIds = env["DEV_AUTH_STABLE_IDS"] === "1";
     const { publicUrl, apiUrl, clientId, clientSecret, redirectUri } = auth.config;
     console.log(`AUTH_PUBLIC_URL=${publicUrl}\nAUTH_API_URL=${apiUrl}\nAUTH_CLIENT_ID=${clientId}\nAUTH_CLIENT_SECRET=${clientSecret}\nAUTH_REDIRECT_URI=${redirectUri}`);
 }

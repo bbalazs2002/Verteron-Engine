@@ -127,6 +127,14 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       build alone would have helped is not known. Fixed: the module stamp
       (`build/game.engine`, rebuilt on open when it differs from the running engine), the engine version in the
       compiler's cache key, *File > Force rebuild*. Whether the particle pool was also needed is open; it stays.
+- [x] **Local test environment (user, 2027-01-02):** GitHub releases take too long for every small change; the
+      user tests on their own Windows machine with Docker. `local/` (compose.yml, Dockerfile with its own
+      .dockerignore, start.ps1, README.md): the editor and player compiled from source in the pinned
+      Emscripten image (cache mount), the app, the sign-in stand-in (devAuth with DEV_AUTH_HOST/URL and stable
+      ids), PostgreSQL, the compiler as an option. The user asked that it never gets into a release and that
+      releases stay minimal: the release images' .dockerignore sends nothing from local/, release.yml checks
+      that the image has no dist/test and no local. CI input `local` (not in `all`): build, start, sign in.
+      The first real run is on the user's machine.
 - [x] **Outliner groups, dragging and context menu (user, 2027-01-02):** groups (*Create > Group*, Ctrl+G) and
       a context menu existed, but the row's drag source, drop target and context menu were attached to the eye
       button drawn after the tree node (ImGui uses the last item), so dragging onto a group and right-clicking

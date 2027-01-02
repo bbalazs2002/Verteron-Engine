@@ -41,7 +41,8 @@ app, `sdk-v…` is the SDK.
 The rest of this page is for working on Verteron itself. Design (Hungarian):
 [docs/Architecture.md](docs/Architecture.md). Progress: [docs/WORKLOG.md](docs/WORKLOG.md), for the website
 [docs/WORKLOG-WEB.md](docs/WORKLOG-WEB.md). Visual design: [docs/design/VisualDesign.md](docs/design/VisualDesign.md).
-The app service and the website: [server/README.md](server/README.md).
+The app service and the website: [server/README.md](server/README.md). To try the whole application on your own
+computer before a release (Docker): [local/README.md](local/README.md).
 
 ## Requirements
 
@@ -114,6 +115,7 @@ server/       the app service: website, accounts, projects, saves; the compiler 
 sdk/          the SDK: headers, CMake package, templates
 demos/        the Spire sample game
 deploy/       deployment files for the Installer
+local/        the local test environment (Docker Compose; never part of a release)
 docs/         user guide (guide/), design documents and work logs
 ```
 

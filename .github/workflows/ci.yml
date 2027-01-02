@@ -3,7 +3,7 @@
 #   gh workflow run ci.yml --ref <branch> -f server=true -f website=true
 # The results appear on the branch's pull request too. Before a release: all=true on main.
 name: CI
-run-name: "CI: ${{ inputs.all && 'all' || format('{0}{1}{2}{3}{4}{5}', inputs.native && 'native ' || '', inputs.sanitizers && 'sanitizers ' || '', inputs.server && 'server ' || '', inputs.website && 'website ' || '', inputs.web && 'web ' || '', inputs.compiler && 'compiler ' || '') }} (${{ github.ref_name }})"
+run-name: "CI: ${{ inputs.all && 'all' || format('{0}{1}{2}{3}{4}{5}{6}', inputs.native && 'native ' || '', inputs.sanitizers && 'sanitizers ' || '', inputs.server && 'server ' || '', inputs.website && 'website ' || '', inputs.web && 'web ' || '', inputs.compiler && 'compiler ' || '', inputs.local && 'local ' || '') }} (${{ github.ref_name }})"
 
 on:
   workflow_dispatch:
@@ -34,6 +34,10 @@ on:
         default: false
       compiler:
         description: "Compiler service image (1 min)"
+        type: boolean
+        default: false
+      local:
+        description: "Local test environment (local/compose.yml): build, start, sign in (not in 'all'; 20 min)"
         type: boolean
         default: false
 
@@ -335,3 +339,34 @@ jobs:
           docker image ls verteron-compiler:ci
       - name: Smoke test (compile the starter game through the HTTP API)
         run: deploy/compiler-smoke.sh verteron-compiler:ci
+
+  # The local test environment (local/): not part of any release, so not in `all`; run it when local/, the
+  # Dockerfiles, the build system or the sign-in stand-in (server/test/devAuth.ts) change.
+  local:
+    if: inputs.local
+    name: Local test environment (compose build, start, sign-in)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: server/.node-version
+      - name: Build and start
+        run: |
+          docker compose -f local/compose.yml up -d --build
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8080/healthz > /dev/null && break; sleep 2; done
+          curl -fs http://127.0.0.1:8080/healthz | tee /dev/stderr | grep -q '"status":"ok"'
+          curl -fs -o /dev/null http://127.0.0.1:8080/editor-app/index.wasm
+          curl -fs -o /dev/null http://127.0.0.1:8080/player-app/index.wasm
+      - name: Sign in through the stand-in, create a project, open the editor page
+        run: |
+          node server/scripts/e2e-session.mjs http://127.0.0.1:8080 > session.env
+          . ./session.env
+          curl -fs -o /dev/null -H "cookie: $COOKIE" "$EDITOR_URL"
+      - name: Logs
+        if: failure()
+        run: docker compose -f local/compose.yml logs --no-color --tail 200
+      - name: Stop
+        if: always()
+        run: docker compose -f local/compose.yml down -v

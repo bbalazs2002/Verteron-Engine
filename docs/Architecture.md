@@ -1122,6 +1122,17 @@ erDiagram
   főszál long taskjait és a képkocka-kimaradásokat (ahol az animáció megállt).
 - GPU-eszköz elvesztésekor a hibaoldal a böngésző okát is kiírja; ha utána nincs adapter, a böngésző
   GPU-folyamata összeomlott (újraindítás kell, a `chrome://gpu` *Log Messages* része mondja meg, miért).
+- Helyi tesztkörnyezet (`local/`, 2027-01-02): a teljes alkalmazás a fejlesztő gépén, forrásból, Docker
+  Compose-zal (`local/start.ps1` vagy `docker compose -f local/compose.yml up --build`, http://localhost:8080).
+  A `local/Dockerfile` a hivatalos Emscripten image-ben fordítja a szerkesztőt és a lejátszót (BuildKit
+  cache mount a build mappán, így kis változás után csak az érintett fájlok fordulnak), mellé a szerver,
+  a bejelentkezés helyettesítője (`server/test/devAuth.ts`: bármely e-mail belép, az azonosító az e-mailből
+  képzett, így újraindítás után is ugyanaz a fiók; a szerverrel közös hálózati névtérben, így a
+  `localhost:2590` a böngészőnek és a szervernek is ugyanaz), PostgreSQL, és opcionálisan (`--profile
+  compiler`) a kiadás saját fordító image-e. **Kiadásba nem kerül:** saját dockerignore-ja van
+  (`local/Dockerfile.dockerignore`), a kiadási image-ek gyökér `.dockerignore`-ja a `local/`-ból semmit
+  nem küld, a release workflow ellenőrzi, hogy az image-ben nincs `dist/test` és `local`. CI: `local=true`
+  (nem része az `all`-nak).
 - Telepítés: saját aldomain (`<subdomain>`), gyökérútvonal. Az opcionális `BASE_PATH` alútvonalas proxyhoz
   van, a telepítés nem használja.
 

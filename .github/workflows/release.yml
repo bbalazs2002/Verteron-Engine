@@ -69,6 +69,8 @@ jobs:
           curl -fs -o /dev/null http://127.0.0.1:8083/player-app/index.wasm
           docker exec verteron-release sh -c 'command -v tar' # the Installer backs up volumes with the image's tar
           docker exec verteron-release sh -c 'test -n "$(ls -A /data/blobs)"' # the CSRF key, written at start
+          # Nothing of the local test environment or the tests (the sign-in stand-in) in a release image.
+          docker exec verteron-release sh -c 'test ! -e /app/dist/test && test ! -e /app/local'
           docker rm -f verteron-release
       - name: Assets
         run: |

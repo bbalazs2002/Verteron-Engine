@@ -1,0 +1,22 @@
+# What local/Dockerfile gets from the repository root (BuildKit reads <Dockerfile>.dockerignore instead of the
+# root .dockerignore, which stays the release images' list). Sources only: no build output, no dependencies.
+**
+!CMakeLists.txt
+!CMakePresets.json
+!cmake
+!toolchain
+!engine
+!runtime
+!editor
+!web
+!sdk
+!demos
+!docs/design/logos
+!docs/guide
+!deploy/stable-releases.txt
+!deploy/sdk-releases.txt
+!server
+server/node_modules
+server/dist
+server/generated
+server/public/js

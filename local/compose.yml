@@ -1,0 +1,93 @@
+# The LOCAL test environment: Verteron from the checked-out sources on your own computer (Docker Desktop on
+# Windows, or Docker on Linux/macOS). Not part of any release. See local/README.md.
+#
+#   docker compose -f local/compose.yml up --build           then open http://localhost:8080
+#   docker compose -f local/compose.yml --profile compiler up --build   (with game code builds; set
+#                                                             COMPILER_URL, see README.md or use start.ps1)
+name: verteron-local
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: local/Dockerfile
+    image: verteron-local:dev
+    environment:
+      DATABASE_URL: postgresql://verteron:verteron@db:5432/verteron
+      # The sign-in stand-in shares this container's network (see auth): localhost:2590 is the same address
+      # for the browser (through the published port) and for the app.
+      AUTH_PUBLIC_URL: http://localhost:2590
+      AUTH_API_URL: http://localhost:2590
+      AUTH_CLIENT_ID: verteron
+      AUTH_CLIENT_SECRET: development-secret
+      AUTH_REDIRECT_URI: http://localhost:8080/auth/callback
+      # Game code builds: empty unless started with the compiler (start.ps1 -Compiler sets both).
+      COMPILER_URL: ${COMPILER_URL:-}
+      COMPILER_SECRET: ${COMPILER_SECRET:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:2590:2590"
+    volumes:
+      - blobs:/data/blobs
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [default, builder]
+    restart: unless-stopped
+
+  # Any email signs in (no password); an account's id comes from its email, so projects survive restarts.
+  auth:
+    image: verteron-local:dev
+    depends_on: [app]
+    network_mode: "service:app"
+    environment:
+      DEV_AUTH_HOST: 0.0.0.0
+      DEV_AUTH_URL: http://localhost:2590
+      DEV_AUTH_STABLE_IDS: "1"
+    command: ["node", "dist/test/devAuth.js", "2590", "http://localhost:8080"]
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: verteron
+      POSTGRES_PASSWORD: verteron
+      POSTGRES_DB: verteron
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U verteron -d verteron"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Game code builds (optional: a large image, built from the release's own Dockerfile).
+  compiler:
+    profiles: [compiler]
+    build:
+      context: ..
+      dockerfile: server/Dockerfile.compiler
+    image: verteron-local-compiler:dev
+    environment:
+      PORT: "2581"
+      COMPILER_SECRET: ${COMPILER_SECRET:-}
+    volumes:
+      - compile_cache:/cache
+    networks: [builder]
+    # As the release runs it (deploy/docker-compose.deploy.yml): it compiles code people wrote.
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1536m
+    restart: unless-stopped
+
+networks:
+  builder:
+    internal: true
+
+volumes:
+  blobs:
+  db:
+  compile_cache:
