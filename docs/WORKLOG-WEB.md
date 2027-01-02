@@ -133,3 +133,5 @@ website's checks did not follow the way from *Projects* into the editor.
 | 2027-01-01 | Every release of the engine, editor and SDK is experimental unless the user explicitly asks for it to be stable, also after v1.0.0 (user, in the engine session). |
 | 2027-01-02 | Verteron is not an open service yet: accounts by invitation only, and a central account needs a separate invitation to Verteron (`access: "listed"`) (user). |
 | 2027-01-02 | *Sign out* uses the auth module's default: it ends the central sign-in on that device, not only Verteron's (user). |
+| 2027-01-02 | Applications with `access: "all"` are open, so people invited to Verteron may use them too (user). |
+| 2027-01-02 | Inviting a new person and connecting an existing central user to an application should work nearly the same way, for the inviter and the invited alike; requested from the auth module as A1 (user). |

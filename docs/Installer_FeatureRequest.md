@@ -4,41 +4,77 @@ From: Verteron Engine. Date: 2027-01-02. Checked against: Installer 1.2.1, `auth
 Context: [design/CentralAuth.md](design/CentralAuth.md) (Hungarian).
 
 Verteron is not an open service: a person needs an invitation to Verteron itself, a central account is not enough. It
-will therefore use `access: "listed"`. Nothing here blocks the move to the module, but until A1 every invitation takes
-two commands, and until A4 a person invited to Verteron may also be able to open other applications.
+will therefore use `access: "listed"`. Nothing here blocks the move to the module, but until A1 inviting a new
+person takes two commands, and a person who already has an account cannot be sent an invitation.
+
+Applications with `access: "all"` are open ones, so a person invited to Verteron may use them too; no limit is needed.
 
 The sign-out needs nothing new: `/logout?client_id=...` already ends the central sign-in on the device.
 
 | # | Request | Priority |
 |---|---|---|
-| A1 | Invitation to an application | high |
+| A1 | One kind of invitation, for new and existing users | high |
 | A2 | Say whether the e-mail address is verified; verify changes | high |
 | A3 | A refusal returns to the application; *Use another account* | high |
-| A4 | An account invited to one application does not open the others | high |
-| A5 | Tell an application about deleted accounts | medium |
-| A6 | A way back to the application from the setup and the profile | medium |
-| A7 | Minimum module version in `deploy.json` | low |
-| A8 | Animated SVG logos | low |
-| A9 | Self-registration, per application | later |
+| A4 | Tell an application about deleted accounts | medium |
+| A5 | A way back to the application from the setup and the profile | medium |
+| A6 | Minimum module version in `deploy.json` | low |
+| A7 | Animated SVG logos | low |
+| A8 | Self-registration, per application | later |
 
-## A1. Invitation to an application
+## A1. One kind of invitation, for new and existing users
 
-**Today:** `user add --app <client>` only gives the setup page the look of the application. It does not grant access
-to a `listed` client; that takes a second command, `access grant`. Somebody who already has an account cannot be invited
-at all: `user add` answers "already exists", and `access grant` makes no link. The menu cannot grant access.
-**Problem:** if the second command is forgotten, the person finishes the setup and then meets "No access".
-**Request:** `installer auth invite <client> --email ADDRESS [--name NAME]`, also in the menu:
+**Today:** the two cases have nothing in common.
 
-- No account with this address: creates the account and the setup link as now, and grants the access in the same
-  transaction.
-- There is an account: makes a one-time link that expires like the setup link. The person signs in, sees which
-  application invites them, and accepts; only then is the access granted. The link works only for the invited
-  account; another account gets *Use another account* (A3).
-- Both end at the application (A6), with the link between account and application already made, so that the *connect*
-  question is not asked again.
-- `installer auth invite list <client>` shows the pending, accepted and expired invitations, `invite renew` makes a new
-  link and ends the old one, `invite revoke` ends a pending one. `access revoke` stays for accepted ones.
-- For a `listed` client, `user add --app` should grant the access too, or at least print that it did not.
+| | New person | Has a central account |
+|---|---|---|
+| Maintainer | `user add --app <client>`, then `access grant` (`--app` only sets the look of the page) | `access grant`; `user add` answers "already exists" |
+| Invited person | gets a setup link | gets nothing |
+
+If the second command is forgotten, a new person finishes the setup and then meets "No access". The menu cannot grant
+access at all.
+
+**Request:** an invitation belongs to an *application and an address*, and is the same thing in both cases. The
+maintainer does not need to know whether the person has an account.
+
+**The maintainer's side.** One command, also in the menu, with the same output (a link and its expiry):
+
+`installer auth invite add <client> --email ADDRESS [--name NAME]`
+
+- It creates only the invitation: no account and no access until the person accepts. `--name` is a suggestion for the
+  setup page, and is not used if there is an account.
+- `invite list [<client>]` shows pending, accepted and expired ones; `invite renew` makes a new link and ends the old
+  one; `invite revoke` ends a pending one. An accepted one is undone with `access revoke`.
+- It works for `listed` and `all` clients alike. For `all` it makes the link to the application, without a grant.
+- If the address already has access, the command says so and makes no link.
+
+**The invited person's side.** One address (`/invite/<token>`) and one page in the look of the application: "You are
+invited to Verteron Engine". Only the middle step differs:
+
+```mermaid
+flowchart TD
+    L[Open the link] --> P["You are invited to (application)"]
+    P --> Q{Does the address have an account?}
+    Q -- no --> N[Name, password, authenticator, recovery codes]
+    Q -- yes --> S[Sign in, skipped if already signed in]
+    N --> A[Accept]
+    S --> A
+    A --> G[Access and link are made together]
+    G --> T[The application, signed in]
+```
+
+- The question is decided when the link is opened, not when it is made: two invitations to different applications can
+  be pending for a new person; the first creates the account, the second only asks to sign in.
+- Accepting stands for the *connect* question, which is not asked again. It makes the access, the link and, for a new
+  person, the account usable in one transaction, and uses up the invitation.
+- Only the account with the invited address can accept. Somebody signed in with another one gets *Use another account*
+  (A3), and the invitation stays valid.
+- Both cases end signed in on the device, and continue to the sign-in address of the application (A5).
+- Opening the link changes nothing, so a mail program's link preview cannot use it up.
+- It expires like the setup link (`INVITE_VALID_HOURS`), and the same rule applies to its storage (only the hash).
+
+`user add` stays for a central account without an application. `user add --app` becomes unnecessary; until it is
+removed, it should grant the access to a `listed` client, or print that it did not.
 
 ## A2. Verified e-mail addresses
 
@@ -51,7 +87,7 @@ person sets their address to somebody else's. (Verteron does not link by e-mail 
 1. `user.emailVerified` (boolean) in the answers of `/token` and `/session/check`: false after an unconfirmed change.
    An address entered by the maintainer may count as verified, if the documentation says so.
 2. A sentence in the client contract: identify people by `id` only, never by `email`.
-3. With SMTP (A9): the change takes effect after a link sent to the new address is opened.
+3. With SMTP (A8): the change takes effect after a link sent to the new address is opened.
 
 ## A3. A refusal returns to the application; *Use another account*
 
@@ -66,20 +102,7 @@ A person with two accounts cannot switch on it, and each new *Sign in* leads to 
 2. The "No access" page wears the look of the application, names the signed-in account, and has a *Use another account*
    button: it signs out of the device and continues the same `/authorize` request at the sign-in page.
 
-## A4. An account invited to one application does not open the others
-
-**Today:** `access: "all"` means every account of the service. Somebody invited only to Verteron has an account, so
-they can also open every installed application with `all`. The mode comes from the release of each application; for an
-installed one, the maintainer has no command to change it.
-**Request:**
-
-1. An account made for an application (A1) is limited to the applications it was granted; `all` means every account
-   that is not limited. `user add` without `--app` makes an unlimited account, as now, and existing accounts stay
-   unlimited. `installer auth user limit|unlimit <email>` changes it.
-2. The maintainer can tighten the mode of an installed application (`installer auth client access <client> listed`),
-   and updates keep that choice. A release must not be able to loosen it from `listed` to `all` unnoticed.
-
-## A5. Deleted accounts
+## A4. Deleted accounts
 
 **Today:** an application learns of a deletion only from `/session/check`, so only if a session was open.
 **Problem:** the projects and files of a deleted account stay in Verteron for ever.
@@ -87,7 +110,7 @@ installed one, the maintainer has no command to change it.
 `unlinked` or `deleted` for each. An id that was never linked to the calling client is answered `unknown`, so that
 nothing about other applications leaks.
 
-## A6. A way back to the application
+## A5. A way back to the application
 
 **Today:** after the setup, *Sign in* leads to `/login` and then to the profile, unless `branding.homepage` is set. A
 release cannot set it: `deploy.json` is the same for every installation and does not know the public address.
@@ -97,19 +120,19 @@ release cannot set it: `deploy.json` is the same for every installation and does
    may be a path on it (`"/login"`).
 2. `/profile?client_id=<client>` shows a *Back to <application>* link to that address.
 
-## A7. Minimum module version
+## A6. Minimum module version
 
 **Today:** a release that uses `branding.theme` fails on `auth` 1.1.0 with "unknown field(s): theme".
 **Request:** an optional `minVersion` in a module's section of `deploy.json`, read by the core, with the answer
 "needs auth 1.2.0 or later: installer modules update auth". The same for the core itself would help too.
 
-## A8. Animated SVG logos
+## A7. Animated SVG logos
 
 **Today:** brand files are served with `default-src 'none'; sandbox`, which can stop the inline `<style>` of an SVG.
 **Request:** add `style-src 'unsafe-inline'` for `image/svg+xml` only. Scripts stay forbidden, and the files are
 already checked for them. Verteron serves its own logo with the same policy.
 
-## A9. Self-registration, per application
+## A8. Self-registration, per application
 
 **Today:** only a maintainer creates accounts (`installer auth user add`).
 **Not needed now:** Verteron stays invite only. This would be needed if it became an open service.
@@ -121,6 +144,4 @@ already checked for them. Verteron serves its own logo with the same policy.
   the service is no longer free of outgoing connections. Without SMTP it must be refused, not silently unverified.
 - The sign-in page of such an application shows a *Create account* link, and `/authorize` accepts `screen=register`
   to open it directly. The original `/authorize` request survives the registration.
-- An account made this way must not open the other applications with `access: "all"` unasked: it is limited as
-  in A4.
 - The page must not reveal whether an address has an account; requests are limited per IP address.

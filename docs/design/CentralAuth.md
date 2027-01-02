@@ -4,7 +4,7 @@
 > változott.
 > Alap: Installer 1.2.1 és `auth` modul 1.2.1 (`docs/release-contract.md`, `modules/auth/docs/client-contract.md`,
 > `modules/auth/docs/theming.md`, valamint a modul forrása). Ami a modulból hiányzik:
-> [Installer_FeatureRequest.md](../Installer_FeatureRequest.md) (A1–A9).
+> [Installer_FeatureRequest.md](../Installer_FeatureRequest.md) (A1–A8).
 
 ## 1. Cél
 
@@ -63,11 +63,15 @@ Egy központi fiók önmagában nem elég: a Verteronhoz külön hozzáférés k
 | Visszavonás | `installer auth access revoke verteron <e-mail>`; a Verteron a következő ellenőrzéskor (legfeljebb egy perc) kilépteti, a projektjei megmaradnak |
 
 - Az `--app` csak a regisztrációs oldal kinézetét adja, **hozzáférést nem**. Ha a második parancs kimarad, a
-  meghívott elkészíti a fiókját, majd „No access” oldalt kap. Az A1 ezt egyetlen meghívóvá vonja össze.
+  meghívott elkészíti a fiókját, majd „No access” oldalt kap. Az A1 ezt megszünteti.
 - Az auth szolgáltatás adminisztrátora sem kivétel, neki is kell hozzáférés.
-- **Fordított irány:** a Verteronhoz meghívott új személy központi fiókot kap, amellyel minden `access: "all"`
-  beállítású alkalmazást is megnyithat. Az A4 elkészültéig a többi alkalmazás beállítását ellenőrizni kell, mielőtt
-  külső embert hívunk meg.
+- Az `access: "all"` beállítású alkalmazások nyíltak, ezeket a Verteronhoz meghívott személy is használhatja a központi
+  fiókjával; külön korlátozás nem kell.
+
+**Cél az A1 után:** új és meglévő felhasználónál ugyanaz a parancs (`installer auth invite add verteron --email …`),
+ugyanaz a link és ugyanaz a „You are invited to Verteron Engine” oldal. Az új személy ott fiókot készít, a meglévő
+belép, majd mindkettő elfogadja a meghívót, és a Verteronban köt ki. A Verteron kódját ez nem érinti: a meghívó végén
+a szolgáltatás a `/login` címre küld, onnan a szokásos folyamat indul.
 
 ## 3. Szerveroldali felépítés
 
@@ -201,6 +205,6 @@ Az 1–5. lépés egy pull request, mert részben kiadva a belépés nem működ
 
 | # | Kérdés | Döntés |
 |---|---|---|
-| D1 | Ki kaphat fiókot? | Csak meghívott. A Verteron még nem nyílt szolgáltatás; az önálló regisztráció (A9) későbbi lehetőség. |
+| D1 | Ki kaphat fiókot? | Csak meghívott. A Verteron még nem nyílt szolgáltatás; az önálló regisztráció (A8) későbbi lehetőség. |
 | D2 | Mit tegyen a *Sign out*? | Az auth modul alapértelmezett módja: az adott eszközön a központi fiókból léptet ki, nem csak a Verteronból. |
 | D3 | Ki használhatja a Verteront? | Nem minden központi fiók: a Verteronhoz külön meghívó kell (`access: "listed"`). |
