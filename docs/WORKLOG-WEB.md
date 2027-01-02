@@ -106,6 +106,10 @@ website's checks did not follow the way from *Projects* into the editor.
 
 ### Next
 
+- [ ] Central sign-in with the Installer's `auth` module (user, 2027-01-02). Plan:
+      [design/CentralAuth.md](design/CentralAuth.md), waits for the user's approval and for D1-D3 in its section 11.
+      Requests to the module: [Installer_FeatureRequest.md](Installer_FeatureRequest.md).
+
 - [ ] An automatic check that opens a project from the *Projects* page, so that website changes cannot break it unseen.
 
 - [ ] When the user declares a release stable: its tag goes into `deploy/stable-releases.txt` before it is built
