@@ -8,9 +8,14 @@ export class ApiError extends Error {
 }
 
 export class Api {
-    constructor(private readonly base: string, private readonly csrf: string) {}
+    // `userId`: whose page this is, when the page can outlive its session (the editor).
+    constructor(private readonly base: string, private csrf: string, private readonly userId: string | null = null) {}
 
-    async json<T>(method: string, path: string, body?: unknown): Promise<T> {
+    json<T>(method: string, path: string, body?: unknown): Promise<T> {
+        return this.withSession(() => this.send<T>(method, path, body));
+    }
+
+    private async send<T>(method: string, path: string, body?: unknown): Promise<T> {
         let response: Response;
         try {
             response = await fetch(this.base + path, {
@@ -41,6 +46,10 @@ export class Api {
 
     // PUT of raw bytes with upload progress (XMLHttpRequest: fetch has no upload progress events).
     putBytes<T>(path: string, data: Uint8Array, onProgress?: (loaded: number) => void): Promise<T> {
+        return this.withSession(() => this.sendBytes<T>(path, data, onProgress));
+    }
+
+    private sendBytes<T>(path: string, data: Uint8Array, onProgress?: (loaded: number) => void): Promise<T> {
         return new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequest();
             xhr.open("PUT", this.base + path);
@@ -60,6 +69,20 @@ export class Api {
             };
             xhr.send(data as Uint8Array<ArrayBuffer>);
         });
+    }
+
+    // After a sign-in in another tab the session, and with it the CSRF token, is a new one: the request is sent once
+    // more with the new token, if it is still the same person.
+    private async withSession<T>(request: () => Promise<T>): Promise<T> {
+        try {
+            return await request();
+        } catch (error) {
+            if (!(error instanceof ApiError) || error.code !== "csrf" || this.userId === null) throw error;
+            const me = await this.send<{ id: string; csrfToken: string }>("GET", "/me");
+            if (me.id !== this.userId) throw new ApiError(403, "Another account is signed in now. Sign in with the account of this project, then retry.", "other_account");
+            this.csrf = me.csrfToken;
+            return request();
+        }
     }
 
     private async parse<T>(response: Response): Promise<T> {

@@ -5,24 +5,35 @@
   <% if (message) { %><p class="alert ok" role="status"><%= message %></p><% } %>
   <% if (error) { %><p class="alert err" role="alert"><%= error %></p><% } %>
   <dl class="facts">
+    <dt>Name</dt><dd><%= user.name %></dd>
     <dt>Email</dt><dd><%= user.email %></dd>
     <dt>Storage</dt><dd><%= mb(usage) %> of <%= mb(quota) %></dd>
-    <dt>Sign-in methods</dt><dd><%= providers.join(', ') %></dd>
   </dl>
-  <% if (providers.includes('password')) { %>
-  <h2>Change password</h2>
-  <form method="post" action="<%= base %>/account/password" class="stack">
+  <% if (profileUrl) { %>
+  <h2>Sign-in</h2>
+  <p class="muted">Your name, email, password, authenticator app and signed-in devices are kept by the central sign-in
+    service, for every application you use with it.</p>
+  <p><a class="btn-ghost" href="<%= profileUrl %>">Manage sign-in</a></p>
+  <% } %>
+  <% if (old.any) { %>
+  <h2 id="old-projects">Projects from an old account</h2>
+  <% if (old.own) { %>
+  <form method="post" action="<%= base %>/account/old-projects" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
-    <label>New password <input type="password" name="next" autocomplete="new-password" minlength="10" required></label>
-    <label>New password again <input type="password" name="next2" autocomplete="new-password" minlength="10" required></label>
-    <button class="btn-beam">Change password</button>
+    <input type="hidden" name="own" value="yes">
+    <p>An older Verteron account has your email address, with <%= old.own.projects %> <%= old.own.projects === 1 ? 'project' : 'projects' %>.</p>
+    <button class="btn-beam">Move its projects here</button>
+  </form>
+  <% } else { %>
+  <p class="muted">Did you use Verteron before the central sign-in? Enter your old email and password once, and the projects
+    move to this account. The old account is then deleted.</p>
+  <form method="post" action="<%= base %>/account/old-projects" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>Old email <input type="email" name="email" autocomplete="off" required></label>
+    <label>Old password <input type="password" name="password" autocomplete="off" required></label>
+    <button class="btn-ghost">Move the projects here</button>
   </form>
   <% } %>
-  <h2>Sessions</h2>
-  <form method="post" action="<%= base %>/account/sessions/revoke">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <button class="btn-ghost">Sign out every other session</button>
-  </form>
+  <% } %>
 </section>
 <%- include('partials/foot') %>

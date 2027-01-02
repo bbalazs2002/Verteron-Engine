@@ -70,8 +70,7 @@ A teljes projektre a **SOLID** érvényes:
 - **S:** egy osztály egy felelősség. Például a `SceneRenderer` homlokzat mögött külön osztályok vannak:
   `GpuScene`, `GpuDrawQueue`, `ForwardRenderer`, `ShadowRenderer`, `ToneMapper`.
 - **O:** bővítés regisztrációval. Ilyenek a panelek (`PanelRegistry`), a komponensek
-  (`ComponentRegistry`), az árnyalási modellek (`IShadingModel`) és a hitelesítési szolgáltatók
-  (`AuthProvider`).
+  (`ComponentRegistry`) és az árnyalási modellek (`IShadingModel`).
 - **L:** az interfész mögötti implementációk ugyanazokon a szerződésteszteken futnak. Például a szerver
   memória- és Postgres-tárolója közös tesztcsomagot használ.
 - **I:** kicsi, célzott interfészek, például `ICommandQueue`, `ISurfaceMeshes`, `IFileWriter`.
@@ -1018,13 +1017,23 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
 
 Node.js (pontosan rögzítve: `server/.node-version`, `package.json`, a Dockerfile-ok tagje és digestje; a CI
 ellenőrzi), TypeScript, Fastify 5, EJS, `pg`. React és Angular nélkül; a böngészőkód kis TypeScript-modulok
-(esbuild, `server/client/`). Oldalak: nyitóoldal, `/browser-check`, bejelentkezés, regisztráció, projektek,
-fiók, szerkesztő. Jelszó-hash: Node beépített `argon2id`-ja. Statikus fájlok COOP/COEP fejlécekkel.
+(esbuild, `server/client/`). Oldalak: nyitóoldal, `/browser-check`, projektek, fiók, szerkesztő. Statikus fájlok COOP/COEP fejlécekkel.
 
-### 13.2 Cserélhető hitelesítés
+### 13.2 Központi bejelentkezés
 
-`AuthProvider` interfész (ma: e-mail + jelszó), `SessionService`. Egy felhasználóhoz több azonosító
-(`user_identities`) tartozhat; egy új szolgáltató (GitHub, Google) egy új implementáció.
+A Verteron nem tárol jelszót: az Installer `auth` modulja léptet be (jelszó és hitelesítő alkalmazás), csak meghívóval.
+Terv és döntések: [design/CentralAuth.md](design/CentralAuth.md).
+
+- `SignInService` (interfész; `HttpSignInService`): engedélyezési kód PKCE-vel, a munkamenet ellenőrzése, fiókok állapota.
+  `SignInFlow`: a `/login` és az `/auth/callback` közötti aláírt, 10 perces süti (`state`, `code_verifier`, célcím).
+- `SessionService`: a saját munkamenet a szolgáltatáséhoz tartozik (`auth_sid`); ha az utolsó válasz egy percnél régebbi,
+  a következő kérés rákérdez. Kiesés alatt az utolsó jó válasz még 10 percig érvényes, utána 503 (`auth_unavailable`),
+  a munkamenet megmarad. Hiba után 5 másodpercig, visszautasított titok után egy percig nem kérdez.
+- `AccountService`: a személyt csak a központi azonosító jelöli (`user_identities`, `provider = installer`), az e-mail
+  csak megjelenített adat. A korábbi, jelszavas fiókok (`provider = password`) projektjeit a tulajdonos veszi át az
+  `/account` oldalon, vagy az üzemeltető (`src/admin.ts`).
+- Az `AUTH_*` változók nélkül a nyilvános oldalak működnek, belépni nem lehet. Helyettesítő szolgáltatás a tesztekhez
+  és a helyi futtatáshoz: `server/test/devAuth.ts` (a kiadott képben nincs benne).
 
 ### 13.3 Mentés
 
@@ -1048,10 +1057,10 @@ erDiagram
     BLOBS ||--o{ BLOB_GRANTS : "granted"
 ```
 
-- Táblák: `users` (e-mail, kvóta), `user_identities` (szolgáltató, alany, titok-hash), `sessions` (csak a
-  token SHA-256-ja), `projects` (név, motorverzió), `blobs` (hex SHA-256, méret), `project_saves`,
-  `save_blobs`, `blob_grants` (birtoklás igazolása, lejárattal), `upload_sessions`. Egy migráció:
-  `server/migrations/0001_initial.sql` (a `migrations.txt` az Installernek); induláskor alkalmazva (advisory
+- Táblák: `users` (e-mail, név, kvóta), `user_identities` (szolgáltató, alany, titok-hash), `sessions` (csak a
+  token SHA-256-ja, `auth_sid`, az utolsó ellenőrzés), `projects` (név, motorverzió), `blobs` (hex SHA-256, méret), `project_saves`,
+  `save_blobs`, `blob_grants` (birtoklás igazolása, lejárattal), `upload_sessions`. Migrációk:
+  `server/migrations/` (a `migrations.txt` az Installernek is); induláskor alkalmazva (advisory
   lock, fájlonként egy tranzakció).
 - Időbélyegek `timestamptz`-ben (UTC, mikroszekundum), az API-ban ISO 8601 UTC.
 - Blobok a kötetben (`objects/ab/cd/<sha256>`; ideiglenes fájl, hash írás közben, majd átnevezés). A
@@ -1061,9 +1070,10 @@ erDiagram
 
 | Metódus | Útvonal | Leírás |
 |---|---|---|
-| `GET` | `/`, `/browser-check`, `/login`, `/register`, `/projects`, `/account`, `/editor/{id}` | oldalak |
-| `POST` | `/login`, `/register`, `/logout`, `/account/password`, `/account/sessions/revoke`, `/projects`, `/projects/{id}/rename`, `/projects/{id}/delete`, `/projects/{id}/engine` | űrlapok (CSRF-tokennel) |
-| `GET` | `/api/me`, `/api/limits`, `/api/engine/versions` | felhasználó, korlátok, motorverziók |
+| `GET` | `/`, `/browser-check`, `/projects`, `/account`, `/editor/{id}` | oldalak |
+| `GET` | `/login`, `/auth/callback` | a bejelentkező szolgáltatáshoz és vissza ([13.2](#132-központi-bejelentkezés)) |
+| `POST` | `/logout`, `/account/old-projects`, `/projects`, `/projects/{id}/rename`, `/projects/{id}/delete`, `/projects/{id}/engine` | űrlapok (CSRF-tokennel) |
+| `GET` | `/api/me`, `/api/limits`, `/api/engine/versions` | felhasználó (a CSRF-tokennel: a szerkesztő újbóli belépés után ezzel folytatja), korlátok, motorverziók |
 | `GET`, `POST`, `DELETE` | `/api/projects[/{id}]` | projektek (más projektje: 404) |
 | `PUT` | `/api/projects/{id}/engine` | motorverzió-váltás `{version, confirm}` ([16](#16-verziókezelés-és-kompatibilitás)); 409: `engine_confirm`, `engine_downgrade`, `engine_unavailable`, `engine_same` |
 | `GET`, `POST` | `/api/projects/{id}/saves` | mentések listája; manuális mentés (409 `save_limit`, 409 `missing_blobs`) |
@@ -1126,11 +1136,13 @@ exportkvóta, és több (2) főverzió SDK-ja egy image-ben.
 |---|---|
 | Rosszindulatú C++ fordításkor | forrásszabályzat, rögzített kapcsolók (`-nostdinc`), homokozó konténer (nincs hálózat, csak olvasható fájlrendszer, `cap_drop: ALL`, `no-new-privileges`, memória-, CPU- és folyamatkorlát) |
 | Rosszindulatú WASM futáskor | importellenőrzés (csak a motor API-ja), a böngésző homokozója; egy projekt kódja csak a tulajdonosa szerkesztőjében fut |
-| API | munkamenet-süti (`HttpOnly`, `Secure`, `SameSite=Strict`, az adatbázisban csak a hash), CSRF-token, idegen `Origin` → 403, rate limiting a bejelentkezésen és a regisztráción, más projektje 404 |
+| API | munkamenet-süti (`HttpOnly`, `Secure`, `SameSite=Lax`, az adatbázisban csak a hash), CSRF-token, idegen `Origin` → 403, rate limiting a bejelentkezésen, más projektje 404 |
 | Blobok kitalálása | birtoklás igazolása (`blob_grants`, 24 óra), a `missing` a nem igazolt blobot hiányzónak mondja, letölteni csak a projekt mentéseiből lehet |
 | Feltöltések | méret- és kvótakorlát, hash-ellenőrzés írás közben |
 | Oldalak | COOP/COEP/CORP, szigorú CSP (a szerkesztő kivételével), `nosniff`, átirányítás csak saját útvonalra |
-| Belső fordító | csak a belső hálózaton, közös titokkal |
+| Belső fordító | csak a belső hálózaton, közös titokkal; az adatbázis címét és az auth titkát nem kapja meg |
+| Idegen fiók projektjei | személyazonosító csak a központi `id`; régi fiók átvétele csak az üzemeltető által megadott címmel vagy a régi jelszóval |
+| Belépés más nevében | a `state` a böngésző aláírt sütijéhez kötött, PKCE, egyszer használható kód |
 
 ---
 
@@ -1161,15 +1173,15 @@ exportkvóta, és több (2) főverzió SDK-ja egy image-ben.
 | Workflow | Tartalom |
 |---|---|
 | `ci.yml` (csak kézi indítás, részenként választható: `docs/WORKLOG.md`) | **Native (GCC, no GPU)**; **Native (ASan + UBSan, leak check)**; **Server** (típusellenőrzés, build, tesztek memória- és PostgreSQL-tárolóval, a Node- és Emscripten-rögzítés ellenőrzése); **Website** (a weboldal oldalai headless Chrome-ban, képek); **Web** (WASM build, tesztek Node alatt, valódi em++ fordítóteszt, headless Chrome: runtime-képek, szerkesztő-önteszt, projekt mentés/betöltés, játékkód végpontig, export); **Compiler image** (build + smoke teszt) |
-| `release.yml` (tag `vX.Y.Z`) | build, teszt, az image indítása és a `/healthz` verzió ellenőrzése, GitHub release a `deploy/release-notes.md`-ből: `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`, `image-compiler.tar.gz`, `migrations.txt`, `SHA256SUMS` |
+| `release.yml` (tag `vX.Y.Z`) | build, teszt, az image indítása és a `/healthz` verzió ellenőrzése, GitHub release a `deploy/release-notes.md`-ből: `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`, `image-compiler.tar.gz`, `auth-theme.tar.gz`, `migrations.txt`, `SHA256SUMS` |
 | `sdk-release.yml` (tag `sdk-vX.Y.Z`) | lejátszó build, SDK-csomag, smoke teszt, `verteron-sdk-X.Y.Z.tar.gz` / `.zip` |
 
-Telepítés: Installer ≥ 0.6.1, `deploy/deploy.json` (`schemaVersion: 2`; két image, opcionális `compiler`
-szolgáltatás, Postgres, port 2580, a verzió a `/healthz` válaszából). Az adatok bind mountokban vannak a
+Telepítés: Installer ≥ 1.3.0 és `auth` modul ≥ 1.3.0, `deploy/deploy.json` (`schemaVersion: 3`; két image, opcionális
+`compiler` szolgáltatás, `database` és `auth` modul, port 2580, a verzió a `/healthz` válaszából). Az adatok bind mountokban vannak a
 telepítési mappában (`kind: bind`, `${DATA_DIR}` = `<telepítés>/shared/data`): `blobs` és mentés nélküli
 `compile_cache`; névvel ellátott Docker-kötetet az Installer 0.6 nem enged. Mindkét szolgáltatás az
 Installer felhasználójaként fut (`user: "${APP_UID}:${APP_GID}"`), hogy írhassa ezeket; a 0.7.1 előtti
-telepítések kötetének tartalmát az Installer frissítéskor egyszer átmásolja. A `compiler` csak a belső hálózaton van, a `db` hálózathoz csak az `app` csatlakozik.
+telepítések kötetének tartalmát az Installer frissítéskor egyszer átmásolja. A `compiler` csak a belső hálózaton van, a `db` és az `auth` hálózathoz csak az `app` csatlakozik.
 
 ---
 

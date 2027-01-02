@@ -19,7 +19,7 @@ function env(name: string, fallback: string): string {
 // The stack's env file is shared with the app service; the compiler needs none of the app's settings, and
 // none of them must reach the toolchain (child processes get a minimal environment anyway).
 for (const name of Object.keys(process.env)) {
-    if (name === "DATABASE_URL" || name.startsWith("VERTERON_STORAGE") || name.startsWith("PG")) delete process.env[name];
+    if (name === "DATABASE_URL" || name.startsWith("AUTH_") || name.startsWith("VERTERON_STORAGE") || name.startsWith("PG")) delete process.env[name];
 }
 
 const version = env("VERTERON_VERSION", "0.0.0-dev");

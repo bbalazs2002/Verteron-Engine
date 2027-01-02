@@ -1,11 +1,13 @@
-// Server-rendered pages (EJS): landing, features, download, documentation, browser check, sign-in,
-// registration, projects, account.
+// Server-rendered pages (EJS): landing, features, download, documentation, browser check, projects, account; and the
+// way to the sign-in service and back.
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
+import { FLOW_SECONDS } from "../auth/signInFlow.js";
+import { SignInRejectedError, type SignInService, SignInUnavailableError } from "../auth/signInService.js";
 import { type AppContext, SESSION_COOKIE } from "../http/context.js";
 import { safeNext } from "../http/security.js";
-import { HttpError } from "../services/errors.js";
+import { HttpError, signInUnavailable } from "../services/errors.js";
 import type { SiteContent } from "../services/siteContent.js";
 
 type Form = Record<string, string | undefined>;
@@ -15,16 +17,11 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
     const base = ctx.config.base;
     const url = (path: string): string => `${base}${path}`;
     const cookiePath = base === "" ? "/" : `${base}/`;
-    const setSessionCookie = (reply: FastifyReply, token: string): void => {
-        reply.setCookie(SESSION_COOKIE, token, {
-            path: cookiePath,
-            httpOnly: true,
-            secure: ctx.config.cookieSecure,
-            sameSite: "strict",
-            maxAge: ctx.sessions.lifetimeSeconds(),
-        });
-    };
+    // Lax, not Strict: the first page after the sign-in is reached by redirects that start at the sign-in service.
+    // Requests that change something are covered by the Origin check and the CSRF token.
+    const cookieOptions = { httpOnly: true, secure: ctx.config.cookieSecure, sameSite: "lax" } as const;
     const requireUser = (request: FastifyRequest, reply: FastifyReply): boolean => {
+        if (request.authUnknown) throw signInUnavailable();
         if (request.auth) return true;
         void reply.redirect(url(`/login?next=${encodeURIComponent(base + request.url)}`));
         return false;
@@ -32,7 +29,6 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
     const page = (request: FastifyRequest, extra: Record<string, unknown>) => ({
         user: request.auth?.user ?? null,
         csrf: request.auth?.csrfToken ?? "",
-        registrationOpen: ctx.config.registration === "open",
         section: request.url.split(/[/?]/)[1] ?? "", // the top menu entry of the page: /docs/sdk -> docs
         ...extra,
     });
@@ -67,53 +63,65 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
         return reply.view("docs-page.ejs", page(request, { title: current.title, guide: site.guide, current, next: site.guide[index + 1] ?? null }));
     });
 
-    // --- Sign-in and registration ---------------------------------------------------------------------
+    // --- Sign-in ----------------------------------------------------------------------------------------
+    // The Installer's auth module signs people in (Architecture 13.2); there is no form and no password here.
+
+    const signInOr503 = (): SignInService => {
+        if (!ctx.signIn) throw new HttpError(503, "Signing in is not set up on this server.", "auth_unconfigured");
+        return ctx.signIn;
+    };
 
     app.get("/login", async (request, reply) => {
+        const signIn = signInOr503();
         const next = safeNext((request.query as Form)["next"], base);
+        if (request.authUnknown) throw signInUnavailable();
         if (request.auth) return reply.redirect(next);
-        return reply.view("login.ejs", page(request, { title: "Sign in", next, error: null, email: "" }));
+        const flow = ctx.signInFlow.start(next);
+        // Lax: the callback is a navigation that starts at the sign-in service, often on another site.
+        reply.setCookie(flow.cookie.name, flow.cookie.value, { ...cookieOptions, path: `${base}/auth/`, maxAge: FLOW_SECONDS });
+        return reply.header("Cache-Control", "no-store").redirect(signIn.authorizeUrl(flow.state, flow.codeChallenge), 303);
     });
 
-    app.post("/login", AUTH_RATE, async (request, reply) => {
-        const form = request.body as Form;
-        const next = safeNext(form["next"], base);
-        const provider = ctx.auth.get("password");
-        if (!provider) throw new HttpError(404, "Password sign-in is not enabled.");
-        const outcome = await provider.signIn({ fields: { email: form["email"] ?? "", password: form["password"] ?? "" } });
-        if (!outcome.ok) {
-            return reply.status(outcome.status).view("login.ejs", page(request, { title: "Sign in", next, error: outcome.error, email: form["email"] ?? "" }));
+    app.get("/auth/callback", AUTH_RATE, async (request, reply) => {
+        const signIn = signInOr503();
+        const query = request.query as Form;
+        const state = typeof query["state"] === "string" ? query["state"] : "";
+        const name = ctx.signInFlow.cookieName(state);
+        const pending = ctx.signInFlow.resume(state, request.cookies[name]);
+        reply.header("Cache-Control", "no-store").clearCookie(name, { path: `${base}/auth/` });
+        // Nothing is retried by itself: a mistake in the settings must not become a redirect loop.
+        const problem = (status: number, heading: string, message: string) =>
+            reply.status(status).view("sign-in-problem.ejs", page(request, {
+                title: "Sign in", section: "login", heading, message, retry: url(`/login?next=${encodeURIComponent(pending?.next ?? url("/projects"))}`),
+            }));
+        if (!pending) return problem(400, "Sign-in expired", "This sign-in was started too long ago or in another browser. Start again.");
+        if (query["error"] === "access_denied") {
+            return problem(403, "Invitation needed", "You were not signed in. Verteron is open to invited people only: if you have an invitation, open its link first.");
         }
-        const { token } = await ctx.sessions.create(outcome.identity.userId);
-        setSessionCookie(reply, token);
-        return reply.redirect(next, 303);
-    });
-
-    app.get("/register", async (request, reply) => {
-        if (request.auth) return reply.redirect(url("/projects"));
-        return reply.view("register.ejs", page(request, { title: "Create account", error: null, field: null, email: "" }));
-    });
-
-    app.post("/register", AUTH_RATE, async (request, reply) => {
-        const form = request.body as Form;
-        const provider = ctx.auth.get("password");
-        if (!provider) throw new HttpError(404, "Password sign-in is not enabled.");
-        if ((form["password"] ?? "") !== (form["password2"] ?? "")) {
-            return reply.status(400).view("register.ejs", page(request, { title: "Create account", error: "The two passwords differ.", field: "password2", email: form["email"] ?? "" }));
+        if (typeof query["code"] !== "string" || query["code"] === "") return problem(400, "Sign-in failed", "The sign-in service sent no answer that can be used.");
+        try {
+            const signedIn = await signIn.exchange(query["code"], pending.codeVerifier);
+            const user = await ctx.accounts.signIn(signedIn.user);
+            await ctx.sessions.end(request.cookies[SESSION_COOKIE]);
+            const { token } = await ctx.sessions.create(user.id, signedIn);
+            reply.setCookie(SESSION_COOKIE, token, { ...cookieOptions, path: cookiePath, maxAge: ctx.sessions.lifetimeSeconds() });
+            return reply.redirect(pending.next, 303);
+        } catch (error) {
+            if (error instanceof SignInRejectedError) return problem(400, "Sign-in failed", "The sign-in took too long or was already used. Start again.");
+            if (error instanceof SignInUnavailableError) return problem(503, "Sign-in failed", "The sign-in service cannot be reached right now. Try again in a minute.");
+            throw error;
         }
-        const outcome = await provider.register({ fields: { email: form["email"] ?? "", password: form["password"] ?? "" } });
-        if (!outcome.ok) {
-            return reply.status(outcome.status).view("register.ejs", page(request, { title: "Create account", error: outcome.error, field: outcome.field ?? null, email: form["email"] ?? "" }));
-        }
-        const { token } = await ctx.sessions.create(outcome.identity.userId);
-        setSessionCookie(reply, token);
-        return reply.redirect(url("/projects"), 303);
     });
 
+    // Links from before the central sign-in.
+    app.get("/register", async (_request, reply) => reply.redirect(url("/login")));
+
+    // Signs out of this device's central sign-in too, and so of every application there: signing out of this one
+    // alone would let the next "Sign in" back in without a question.
     app.post("/logout", async (request, reply) => {
-        if (request.auth) await ctx.sessions.revoke(request.auth.session.id);
+        await ctx.sessions.end(request.cookies[SESSION_COOKIE]);
         reply.clearCookie(SESSION_COOKIE, { path: cookiePath });
-        return reply.redirect(url("/"), 303);
+        return reply.redirect(ctx.signIn?.logoutUrl(ctx.signInFlow.newState()) ?? url("/"), 303);
     });
 
     // --- Projects ---------------------------------------------------------------------------------------
@@ -128,6 +136,7 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
             usage: await ctx.store.blobs.usageForUser(userId),
             quota: request.auth!.user.storageQuotaBytes,
             engines: ctx.engines.hosted(),
+            oldAccounts: (await ctx.accounts.oldAccounts(request.auth!.user)).any,
             error: extra.error ?? null,
             engineDialog: extra.engineDialog ?? null,
         });
@@ -176,14 +185,16 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
     });
 
     // --- Account ----------------------------------------------------------------------------------------
+    // Name, address, password and devices are the sign-in service's; storage and old projects are this one's.
 
     const accountView = async (request: FastifyRequest, extra: Record<string, unknown>) => {
-        const userId = request.auth!.user.id;
+        const user = request.auth!.user;
         return page(request, {
             title: "Account",
-            usage: await ctx.store.blobs.usageForUser(userId),
-            quota: request.auth!.user.storageQuotaBytes,
-            providers: (await ctx.store.identities.listForUser(userId)).map((i) => i.provider),
+            usage: await ctx.store.blobs.usageForUser(user.id),
+            quota: user.storageQuotaBytes,
+            profileUrl: ctx.signIn?.profileUrl() ?? null,
+            old: await ctx.accounts.oldAccounts(user),
             message: null,
             error: null,
             ...extra,
@@ -195,21 +206,15 @@ export async function pageRoutes(app: FastifyInstance, ctx: AppContext, site: Si
         return reply.view("account.ejs", await accountView(request, {}));
     });
 
-    app.post("/account/password", AUTH_RATE, async (request, reply) => {
+    // Projects from before the central sign-in: with the confirmed address, or with the old address and password.
+    app.post("/account/old-projects", AUTH_RATE, async (request, reply) => {
         if (!requireUser(request, reply)) return reply;
         const form = request.body as Form;
-        if ((form["next"] ?? "") !== (form["next2"] ?? "")) {
-            return reply.status(400).view("account.ejs", await accountView(request, { error: "The two new passwords differ." }));
-        }
-        const problem = await ctx.password.changePassword(request.auth!.user.id, form["current"] ?? "", form["next"] ?? "");
-        if (problem) return reply.status(400).view("account.ejs", await accountView(request, { error: problem }));
-        await ctx.sessions.revokeOthers(request.auth!.user.id, request.auth!.session.id);
-        return reply.view("account.ejs", await accountView(request, { message: "Password changed. Other sessions were signed out." }));
-    });
-
-    app.post("/account/sessions/revoke", async (request, reply) => {
-        if (!requireUser(request, reply)) return reply;
-        await ctx.sessions.revokeOthers(request.auth!.user.id, request.auth!.session.id);
-        return reply.view("account.ejs", await accountView(request, { message: "Every other session was signed out." }));
+        const user = request.auth!.user;
+        const own = form["own"] === "yes";
+        const moved = own ? await ctx.accounts.takeOverOwn(user) : await ctx.accounts.takeOverWithPassword(user, form["email"] ?? "", form["password"] ?? "");
+        if (moved) return reply.redirect(url("/projects"), 303);
+        const error = own ? "There is no old account with your address." : "The old email or the old password is wrong.";
+        return reply.status(own ? 404 : 401).view("account.ejs", await accountView(request, { error }));
     });
 }

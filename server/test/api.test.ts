@@ -9,7 +9,7 @@ import { after, before, describe, test } from "node:test";
 import { LIMITS } from "../src/services/limits.js";
 import { Maintenance } from "../src/services/maintenance.js";
 import { injectEditorPage } from "../src/routes/editor.js";
-import { Client, createTestApp, sha256, type TestApp } from "./helpers.js";
+import { Client, createTestApp, localPath, sha256, type TestApp } from "./helpers.js";
 
 type Project = { id: string; name: string };
 type Save = { id: string; kind: string; label: string; sizeBytes: number };
@@ -33,7 +33,7 @@ describe("app service", () => {
     test("health check reports the version", async () => {
         const response = await t.app.inject({ method: "GET", url: "/healthz" });
         assert.equal(response.statusCode, 200);
-        assert.deepEqual(JSON.parse(response.body), { status: "ok", version: "0.1.0-test", database: true });
+        assert.deepEqual(JSON.parse(response.body), { status: "ok", version: "0.1.0-test", database: true, auth: true });
     });
 
     test("pages carry isolation and security headers", async () => {
@@ -45,30 +45,8 @@ describe("app service", () => {
         assert.match(response.body, /Verteron Engine/);
     });
 
-    test("registration, sign-in, wrong password and sign-out", async () => {
-        const email = `ann${Date.now()}@example.com`;
-        const ann = await Client.register(t.app, email);
-        assert.ok(ann.cookie.startsWith("vt_session="));
-        const short = new Client(t.app);
-        const weak = await short.form("/register", { email: "x@example.com", password: "short", password2: "short" });
-        assert.equal(weak.statusCode, 400);
-        const duplicate = await new Client(t.app).form("/register", { email: email.toUpperCase(), password: "another long password", password2: "another long password" });
-        assert.equal(duplicate.statusCode, 409);
-        const wrong = await new Client(t.app).form("/login", { email, password: "not the password" });
-        assert.equal(wrong.statusCode, 401);
-        const bob = new Client(t.app);
-        const ok = await bob.form("/login", { email, password: "correct horse battery", next: "//evil.example/" });
-        assert.equal(ok.statusCode, 303);
-        assert.equal(ok.headers.location, "/projects"); // no open redirect
-        await bob.refreshCsrf();
-        const out = await bob.form("/logout", { _csrf: bob.csrf });
-        assert.equal(out.statusCode, 303);
-        const page = await bob.request("GET", "/projects");
-        assert.equal(page.statusCode, 302);
-    });
-
     test("CSRF token and same-origin checks", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const noToken = await user.request("POST", "/api/projects", JSON.stringify({ name: "X" }), "application/json", { "x-csrf-token": "wrong" });
         assert.equal(noToken.statusCode, 403);
         const crossSite = await user.request("POST", "/api/projects", JSON.stringify({ name: "X" }), "application/json", { origin: "https://evil.example" });
@@ -80,8 +58,8 @@ describe("app service", () => {
     });
 
     test("projects are private to their owner", async () => {
-        const owner = await Client.register(t.app);
-        const stranger = await Client.register(t.app);
+        const owner = await Client.signedIn(t);
+        const stranger = await Client.signedIn(t);
         const { body: project } = await owner.json<Project>("POST", "/api/projects", { name: "  My   game " });
         assert.equal(project.name, "My game");
         assert.equal((await stranger.json("GET", `/api/projects/${project.id}`)).status, 404);
@@ -93,7 +71,7 @@ describe("app service", () => {
     });
 
     test("engine version: upgrade, breaking upgrade with a system save, downgrade and unknown versions", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const hosted = t.ctx.config.version; // "0.1.0-test": the only engine this server hosts
         const versions = await user.json<{ current: string; supported: string[] }>("GET", "/api/engine/versions");
         assert.deepEqual(versions.body, { current: hosted, supported: [hosted] });
@@ -147,7 +125,7 @@ describe("app service", () => {
     });
 
     test("save flow: missing blobs, upload, manual limit, autosave slot, manifest, download", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const { body: project } = await user.json<Project>("POST", "/api/projects", { name: "Saves" });
         const scene = Buffer.from('{"format":"verteron.scene"}');
         const model = Buffer.from("o rock\nv 0 0 0\n");
@@ -198,8 +176,8 @@ describe("app service", () => {
     });
 
     test("a hash alone gives no access to someone else's file", async () => {
-        const alice = await Client.register(t.app);
-        const mallory = await Client.register(t.app);
+        const alice = await Client.signedIn(t);
+        const mallory = await Client.signedIn(t);
         const secret = Buffer.from("alice's secret level design");
         const { body: aliceProject } = await alice.json<Project>("POST", "/api/projects", { name: "A" });
         await alice.putBlob(aliceProject.id, secret);
@@ -215,7 +193,7 @@ describe("app service", () => {
     });
 
     test("manifests are validated", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const { body: project } = await user.json<Project>("POST", "/api/projects", { name: "V" });
         const data = Buffer.from("x");
         await user.putBlob(project.id, data);
@@ -232,7 +210,7 @@ describe("app service", () => {
     });
 
     test("chunked, resumable upload", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const { body: project } = await user.json<Project>("POST", "/api/projects", { name: "Big" });
         const data = Buffer.alloc(LIMITS.chunkBytes * 2 + 1234, 7);
         data.write("unique content " + Date.now());
@@ -252,14 +230,14 @@ describe("app service", () => {
         assert.equal(done.body.hash, hash);
         const again = await user.json<{ done: boolean }>("POST", `/api/projects/${project.id}/uploads`, { hash, size: data.length });
         assert.deepEqual(again.body, { done: true });
-        const other = await Client.register(t.app);
+        const other = await Client.signedIn(t);
         assert.equal((await other.json("GET", `/api/uploads/${begun.body.id}`)).status, 404);
     });
 
     test("storage quota", async () => {
         const small = await createTestApp({ storageQuotaBytes: 1000 });
         try {
-            const user = await Client.register(small.app);
+            const user = await Client.signedIn(small);
             const { body: project } = await user.json<Project>("POST", "/api/projects", { name: "Q" });
             const big = Buffer.alloc(1500, 1);
             const response = await user.putBlob(project.id, big);
@@ -271,7 +249,7 @@ describe("app service", () => {
     });
 
     test("garbage collection removes blobs of deleted projects", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const { body: project } = await user.json<Project>("POST", "/api/projects", { name: "GC" });
         const data = Buffer.from(`temporary ${Date.now()}`);
         await user.putBlob(project.id, data);
@@ -287,26 +265,26 @@ describe("app service", () => {
     test("a base path prefixes links, redirects, the cookie and editor assets", async () => {
         const sub = await createTestApp({ base: "/verteron" });
         try {
-            const login = await sub.app.inject({ method: "GET", url: "/login" });
-            assert.match(login.body, /href="\/verteron\/static\/css\/site\.css/);
-            assert.match(login.body, /action="\/verteron\/login"/);
-            const client = await Client.register(sub.app);
+            const landing = await sub.app.inject({ method: "GET", url: "/" });
+            assert.match(landing.body, /href="\/verteron\/static\/css\/site\.css/);
+            assert.match(landing.body, /href="\/verteron\/login"/);
+            const client = await Client.signedIn(sub);
             const { body: project } = await client.json<Project>("POST", "/api/projects", { name: "Sub" });
-            const signIn = await new Client(sub.app).form("/login", { email: "nobody@example.com", password: "x".repeat(12), next: "/elsewhere" });
-            assert.equal(signIn.statusCode, 401);
             const anonymous = await sub.app.inject({ method: "GET", url: `/editor/${project.id}` });
             assert.equal(anonymous.headers.location, `/verteron/login?next=${encodeURIComponent(`/verteron/editor/${project.id}`)}`);
             const fresh = new Client(sub.app);
-            const registered = await fresh.form("/register", { email: "sub@example.com", password: "long enough pw", password2: "long enough pw" });
-            assert.equal(registered.headers.location, "/verteron/projects");
-            assert.match(String(registered.headers["set-cookie"]), /Path=\/verteron\//);
+            const start = await fresh.request("GET", "/login?next=/elsewhere");
+            assert.match(String(start.headers["set-cookie"]), /Path=\/verteron\/auth\//);
+            const back = await fresh.request("GET", localPath(sub, sub.auth.visit(String(start.headers.location), sub.auth.addUser())));
+            assert.equal(back.headers.location, "/verteron/projects"); // "/elsewhere" is not this application's
+            assert.match(String(back.headers["set-cookie"]), /vt_session=[^;]+;[^,]*Path=\/verteron\//);
         } finally {
             await sub.close();
         }
     });
 
     test("editor page injects the project bootstrap before the engine", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const { body: project } = await user.json<Project>("POST", "/api/projects", { name: "</script><b>x" });
         const page = await user.request("GET", `/editor/${project.id}`);
         assert.equal(page.statusCode, 200);

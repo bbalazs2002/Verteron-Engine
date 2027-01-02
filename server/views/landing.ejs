@@ -2,14 +2,15 @@
 <section class="hero">
   <div class="enter">
     <div><span class="badge">WebGPU game engine</span><% if (experimental) { %> <span class="tag-experimental">Experimental</span><% } %></div>
-    <h1><img class="hero-logo" src="<%= base %>/static/brand/verteron-logo-dark-animated.svg" data-still="<%= base %>/static/brand/verteron-logo-dark.svg" width="3089" height="1040" alt="Verteron Engine"></h1>
+    <h1><img class="hero-logo" src="<%= base %>/static/brand/verteron-logo-dark-animated.svg?v=<%= version %>" data-still="<%= base %>/static/brand/verteron-logo-dark.svg?v=<%= version %>" width="3089" height="1040" alt="Verteron Engine"></h1>
     <p class="lead">Build 3D games in the browser: a GPU-driven renderer, a full scene editor, and your own C++ game
       code.</p>
     <div class="actions">
       <% if (user) { %><a class="btn-beam" href="<%= base %>/projects">Open your projects</a>
-      <% } else { %><% if (registrationOpen) { %><a class="btn-beam" href="<%= base %>/register">Create an account</a><% } %>
-      <a class="btn-ghost" href="<%= base %>/login">Sign in</a><% } %>
+      <% } else { %><a class="btn-beam" href="<%= base %>/login">Sign in</a>
+      <a class="btn-ghost" href="<%= base %>/features">See what it can do</a><% } %>
     </div>
+    <% if (!user) { %><p class="hero-note">The online editor is open to invited people for now.</p><% } %>
     <p class="hero-note"><span id="webgpu-status">Needs a browser with WebGPU (Chrome or Edge recommended).</span> <a href="<%= base %>/browser-check">Check your browser</a></p>
   </div>
   <div class="stage" data-body="core" aria-hidden="true"></div>

@@ -10,11 +10,13 @@ import {
     type BlobRepository,
     type IdentityRepository,
     type NewSave,
+    type NewSession,
     type ProjectRepository,
     type SaveRepository,
     type SessionRepository,
     type Store,
     type UploadRepository,
+    type UserProfile,
     type UserRepository,
 } from "./store.js";
 
@@ -34,13 +36,15 @@ const copy = <T extends object>(value: T): T => ({ ...value });
 
 class MemoryUsers implements UserRepository {
     constructor(private readonly t: Tables, private readonly now: () => Date) {}
-    async create(email: string, storageQuotaBytes: number): Promise<User> {
-        for (const user of this.t.users.values()) {
-            if (user.email.toLowerCase() === email.toLowerCase()) {
-                throw new ConflictError("email already registered");
-            }
-        }
-        const user: User = { id: randomUUID(), email, createdAt: this.now(), storageQuotaBytes };
+    async create(email: string, storageQuotaBytes: number, profile?: Omit<UserProfile, "email">): Promise<User> {
+        const user: User = {
+            id: randomUUID(),
+            email,
+            name: profile?.name ?? "",
+            emailVerified: profile?.emailVerified ?? false,
+            createdAt: this.now(),
+            storageQuotaBytes,
+        };
         this.t.users.set(user.id, user);
         return copy(user);
     }
@@ -48,13 +52,18 @@ class MemoryUsers implements UserRepository {
         const user = this.t.users.get(id);
         return user ? copy(user) : null;
     }
-    async byEmail(email: string): Promise<User | null> {
-        for (const user of this.t.users.values()) {
-            if (user.email.toLowerCase() === email.toLowerCase()) {
-                return copy(user);
-            }
-        }
-        return null;
+    async updateProfile(id: string, { email, name, emailVerified }: UserProfile): Promise<void> {
+        const user = this.t.users.get(id);
+        if (user) Object.assign(user, { email, name, emailVerified });
+    }
+    async merge(fromId: string, intoId: string): Promise<void> {
+        const from = this.t.users.get(fromId);
+        const into = this.t.users.get(intoId);
+        if (!from || !into || from === into) throw new Error("merge needs two existing users");
+        for (const project of this.t.projects.values()) if (project.ownerId === fromId) project.ownerId = intoId;
+        for (const upload of this.t.uploads.values()) if (upload.userId === fromId) upload.userId = intoId;
+        into.storageQuotaBytes = Math.max(into.storageQuotaBytes, from.storageQuotaBytes);
+        await this.delete(fromId);
     }
     async delete(id: string): Promise<void> {
         this.t.users.delete(id);
@@ -97,16 +106,18 @@ class MemoryIdentities implements IdentityRepository {
     async listForUser(userId: string): Promise<UserIdentity[]> {
         return [...this.t.identities.values()].filter((i) => i.userId === userId).map(copy);
     }
-    async updateSecret(id: string, secretHash: string): Promise<void> {
-        const identity = this.t.identities.get(id);
-        if (identity) identity.secretHash = secretHash;
+    async listByProvider(provider: string): Promise<UserIdentity[]> {
+        return [...this.t.identities.values()].filter((i) => i.provider === provider).map(copy);
+    }
+    async anyOf(provider: string): Promise<boolean> {
+        return (await this.listByProvider(provider)).length > 0;
     }
 }
 
 class MemorySessions implements SessionRepository {
     constructor(private readonly t: Tables, private readonly now: () => Date) {}
-    async create(userId: string, tokenHash: string, expiresAt: Date): Promise<Session> {
-        const session: Session = { id: randomUUID(), userId, tokenHash, createdAt: this.now(), expiresAt };
+    async create(values: NewSession): Promise<Session> {
+        const session: Session = { ...values, id: randomUUID(), createdAt: this.now() };
         this.t.sessions.set(session.id, session);
         return copy(session);
     }
@@ -120,13 +131,12 @@ class MemorySessions implements SessionRepository {
         const session = this.t.sessions.get(id);
         if (session) session.expiresAt = expiresAt;
     }
+    async checked(id: string, at: Date, checkAfterSeconds: number): Promise<void> {
+        const session = this.t.sessions.get(id);
+        if (session) Object.assign(session, { checkedAt: at, checkAfterSeconds });
+    }
     async delete(id: string): Promise<void> {
         this.t.sessions.delete(id);
-    }
-    async deleteForUser(userId: string, exceptId?: string): Promise<void> {
-        for (const [key, session] of this.t.sessions) {
-            if (session.userId === userId && key !== exceptId) this.t.sessions.delete(key);
-        }
     }
     async deleteExpired(now: Date): Promise<number> {
         let count = 0;

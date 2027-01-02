@@ -23,8 +23,7 @@
       <a href="<%= base %>/account"<%- here('account') %>>Account</a>
       <form method="post" action="<%= base %>/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">Sign out</button></form>
     <% } else { %>
-      <a href="<%= base %>/login"<%- here('login') %>>Sign in</a>
-      <% if (registrationOpen) { %><a class="btn-beam small" href="<%= base %>/register"<%- here('register') %>>Create account</a><% } %>
+      <a class="btn-beam small" href="<%= base %>/login"<%- here('login') %>>Sign in</a>
     <% } %>
   </nav>
 </header>

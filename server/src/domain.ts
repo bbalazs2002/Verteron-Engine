@@ -2,7 +2,9 @@
 
 export interface User {
     id: string;
-    email: string;
+    email: string; // shown only: people are identified by user_identities
+    name: string;
+    emailVerified: boolean;
     createdAt: Date;
     storageQuotaBytes: number;
 }
@@ -21,6 +23,9 @@ export interface Session {
     tokenHash: string;
     createdAt: Date;
     expiresAt: Date;
+    authSid: string | null; // the sign-in service's session; null: from before the central sign-in
+    checkedAt: Date;        // the sign-in service's last answer
+    checkAfterSeconds: number;
 }
 
 export interface Project {

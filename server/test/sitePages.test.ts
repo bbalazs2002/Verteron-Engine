@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { isExperimental, loadSiteContent, sdkDownloads, sdkRelease } from "../src/services/siteContent.js";
 import { Client, createTestApp, type TestApp } from "./helpers.js";
 
-const PAGES = ["/", "/features", "/download", "/docs", "/browser-check", "/login", "/register"];
+const PAGES = ["/", "/features", "/download", "/docs", "/browser-check"];
 
 for (const base of ["", "/verteron"]) {
     describe(`public pages (base path "${base}")`, () => {
@@ -29,7 +29,7 @@ for (const base of ["", "/verteron"]) {
             const anchors: Array<{ from: string; path: string; id: string }> = [];
             while (queue.length > 0) {
                 const url = queue.pop()!;
-                if (bodies.has(url)) continue;
+                if (bodies.has(url) || url === `${base}/login`) continue; // leads to the sign-in service
                 const response = await get(url);
                 assert.equal(response.statusCode, 200, url);
                 const html = String(response.headers["content-type"]).startsWith("text/html");
@@ -49,12 +49,13 @@ for (const base of ["", "/verteron"]) {
 
         test("the engine is marked experimental", async () => {
             assert.match((await get(`${base}/`)).body, /tag-experimental/);
-            assert.match((await get(`${base}/login`)).body, /\(experimental\)/);
+            assert.match((await get(`${base}/docs`)).body, /\(experimental\)/);
         });
 
         test("the animated logo may style itself but not run scripts", async () => {
             const logo = await get(`${base}/static/brand/verteron-logo-dark-animated.svg`);
             assert.equal(logo.statusCode, 200);
+            assert.doesNotMatch(logo.body, /<animate|<set\b/, "SVG animation elements run on another clock than the CSS keyframes: the grid bent too early");
             assert.match(String(logo.headers["content-security-policy"]), /default-src 'none'; style-src 'unsafe-inline'/);
             assert.doesNotMatch(String((await get(`${base}/`)).headers["content-security-policy"]), /unsafe-inline/);
         });
@@ -63,16 +64,16 @@ for (const base of ["", "/verteron"]) {
             const current = async (url: string) => [...(await get(base + url)).body.split("</header>")[0]!.matchAll(/href="([^"]*)" aria-current="page"/g)].map((m) => m[1]);
             assert.deepEqual(await current("/features"), [`${base}/features`]);
             assert.deepEqual(await current("/docs/sdk"), [`${base}/docs`]);
-            assert.deepEqual(await current("/login?next=x"), [`${base}/login`]);
+            assert.deepEqual(await current("/auth/callback?state=x"), [`${base}/login`]);
             assert.deepEqual(await current("/"), []);
         });
 
         test("signed-in users see the landing page, with the way to their projects", async () => {
-            const user = await Client.register(t.app);
+            const user = await Client.signedIn(t);
             const response = await user.request("GET", "/");
             assert.equal(response.statusCode, 200);
             assert.match(response.body, /Open your projects/);
-            assert.doesNotMatch(response.body, /Create an account|\/login"/);
+            assert.doesNotMatch(response.body, /invited people|\/login"/);
             assert.match(response.body, new RegExp(`class="brand" href="${base}/"`));
         });
 

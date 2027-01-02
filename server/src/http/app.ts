@@ -11,6 +11,7 @@ import view from "@fastify/view";
 import ejs from "ejs";
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 
+import { SignInUnavailableError } from "../auth/signInService.js";
 import { HttpError } from "../services/errors.js";
 import { apiRoutes } from "../routes/api.js";
 import { editorRoutes } from "../routes/editor.js";
@@ -18,6 +19,9 @@ import { pageRoutes } from "../routes/pages.js";
 import { isExperimental, loadSiteContent } from "../services/siteContent.js";
 import { type AppContext, SESSION_COOKIE } from "./context.js";
 import { isCrossOrigin, isSafeMethod, setImagePolicy, setSecurityHeaders } from "./security.js";
+
+// Files that are the same for everybody: no session is looked up for them.
+const PUBLIC_FILES = /^\/(?:static|editor-app|player-app)\/|^\/healthz(?:\?|$)/;
 
 export interface BuildOptions {
     logger?: boolean;
@@ -76,17 +80,26 @@ export async function buildApp(ctx: AppContext, options: BuildOptions = {}): Pro
     app.addContentTypeParser("application/octet-stream", (_request, payload, done) => done(null, payload));
 
     app.decorateRequest("auth", null);
+    app.decorateRequest("authUnknown", false);
+    const formTarget = ctx.config.auth ? new URL(ctx.config.auth.publicUrl).origin : "";
     app.addHook("onRequest", async (request, reply) => {
         const isEditor = request.url.startsWith("/editor/");
-        setSecurityHeaders(reply, !isEditor && !request.url.startsWith("/editor-app/"));
+        setSecurityHeaders(reply, !isEditor && !request.url.startsWith("/editor-app/"), formTarget);
         if (request.url.startsWith("/static/brand/")) setImagePolicy(reply);
-        request.auth = await ctx.sessions.resolve(request.cookies[SESSION_COOKIE]);
+        if (!PUBLIC_FILES.test(request.url)) {
+            try {
+                request.auth = await ctx.sessions.resolve(request.cookies[SESSION_COOKIE]);
+            } catch (error) {
+                if (!(error instanceof SignInUnavailableError)) throw error;
+                request.authUnknown = true; // the public pages still work; the others answer 503
+            }
+        }
         if (!isSafeMethod(request.method) && isCrossOrigin(request)) {
             throw new HttpError(403, "Cross-site request refused.", "cross_origin");
         }
     });
     // CSRF: every state-changing request of a signed-in user carries the session's token (header for the
-    // API, hidden field for forms). Sign-in and registration have no session yet (SameSite + Origin cover them).
+    // API, hidden field for forms). Without a session only the sign-out form does anything (SameSite + Origin cover it).
     app.addHook("preHandler", async (request) => {
         if (isSafeMethod(request.method) || !request.auth) return;
         const header = request.headers["x-csrf-token"];
@@ -103,7 +116,6 @@ export async function buildApp(ctx: AppContext, options: BuildOptions = {}): Pro
         message,
         user: request.auth?.user ?? null,
         csrf: request.auth?.csrfToken ?? "",
-        registrationOpen: ctx.config.registration === "open",
     });
     app.setErrorHandler((error: FastifyError | HttpError, request, reply) => {
         const status = error instanceof HttpError ? error.status : (error.statusCode ?? 500);
@@ -122,8 +134,10 @@ export async function buildApp(ctx: AppContext, options: BuildOptions = {}): Pro
     });
 
     app.get("/healthz", async (_request, reply) => {
+        // `auth` only informs: a stopped sign-in service must not get this one restarted.
         const database = await ctx.ready();
-        return reply.status(database ? 200 : 503).send({ status: database ? "ok" : "degraded", version: ctx.config.version, database });
+        const auth = ctx.signIn?.available ?? false;
+        return reply.status(database ? 200 : 503).send({ status: database ? "ok" : "degraded", version: ctx.config.version, database, auth });
     });
 
     await app.register(async (scope) => pageRoutes(scope, ctx, site));

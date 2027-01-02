@@ -3,7 +3,15 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export type RegistrationMode = "open" | "closed";
+// The Installer's `auth` module: where people sign in. The Installer sets the five AUTH_* variables.
+export interface AuthConfig {
+    publicUrl: string;    // where the browser goes, without a trailing slash
+    apiUrl: string;       // where this server asks, inside Docker only
+    clientId: string;
+    clientSecret: string;
+    redirectUri: string;  // this application's /auth/callback
+    homeUrl: string;      // this application's landing page: where a sign-out comes back to
+}
 
 export interface Config {
     version: string;
@@ -15,7 +23,7 @@ export interface Config {
     playerDir: string;           // the built player (build/web-release/runtime) that game exports contain
     rootDir: string;             // server package root (views/, public/, migrations/)
     cookieSecure: boolean;
-    registration: RegistrationMode;
+    auth: AuthConfig | null;     // null: nobody can sign in, the public pages work
     sessionDays: number;
     storageQuotaBytes: number;   // default per user
     manualSaveLimit: number;
@@ -23,7 +31,7 @@ export interface Config {
     // Public path prefix behind a reverse proxy that strips it (BASE_PATH "/verteron/" -> "/verteron"; "" at
     // the root). Routes stay at "/"; links, redirects, the cookie path and asset URLs carry the prefix.
     base: string;
-    authRatePerMinute: number;   // sign-in/registration attempts per client IP
+    authRatePerMinute: number;   // sign-in attempts per client IP
     compilerUrl: string | null;  // the compiler service (internal network); null: builds are unavailable
     compilerSecret: string;      // shared token for the compiler service
 }
@@ -52,11 +60,29 @@ function intEnv(name: string, fallback: number): number {
     return value;
 }
 
-export function loadConfig(overrides: Partial<Config> = {}): Config {
-    const registration = env("VERTERON_REGISTRATION", "open");
-    if (registration !== "open" && registration !== "closed") {
-        throw new Error("VERTERON_REGISTRATION must be 'open' or 'closed'");
+const CALLBACK = "/auth/callback";
+
+export function loadAuthConfig(source: Record<string, string | undefined> = process.env): AuthConfig | null {
+    const names = ["AUTH_PUBLIC_URL", "AUTH_API_URL", "AUTH_CLIENT_ID", "AUTH_CLIENT_SECRET", "AUTH_REDIRECT_URI"] as const;
+    const missing = names.filter((name) => !source[name]);
+    if (missing.length === names.length) return null;
+    if (missing.length > 0) throw new Error(`${missing.join(", ")} must be set together with the other AUTH_* variables`);
+    const [publicUrl, apiUrl, clientId, clientSecret, redirectUri] = names.map((name) => String(source[name])) as [string, string, string, string, string];
+    for (const [name, value] of [["AUTH_PUBLIC_URL", publicUrl], ["AUTH_API_URL", apiUrl], ["AUTH_REDIRECT_URI", redirectUri]] as const) {
+        if (!URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) throw new Error(`${name} must be an http(s) address`);
     }
+    if (!redirectUri.endsWith(CALLBACK)) throw new Error(`AUTH_REDIRECT_URI must end with ${CALLBACK}`);
+    return {
+        publicUrl: publicUrl.replace(/\/+$/, ""),
+        apiUrl: apiUrl.replace(/\/+$/, ""),
+        clientId,
+        clientSecret,
+        redirectUri,
+        homeUrl: `${redirectUri.slice(0, -CALLBACK.length)}/`,
+    };
+}
+
+export function loadConfig(overrides: Partial<Config> = {}): Config {
     const config: Config = {
         version: env("VERTERON_VERSION", "0.8.9"),
         host: env("HOST", "0.0.0.0"),
@@ -67,7 +93,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
         playerDir: env("VERTERON_PLAYER_DIR", path.join(packageRoot, "player")),
         rootDir: packageRoot,
         cookieSecure: env("VERTERON_COOKIE_SECURE", "true") !== "false",
-        registration,
+        auth: loadAuthConfig(),
         sessionDays: intEnv("VERTERON_SESSION_DAYS", 30),
         storageQuotaBytes: intEnv("VERTERON_STORAGE_QUOTA_MB", 1024) * 1024 * 1024,
         manualSaveLimit: intEnv("VERTERON_MANUAL_SAVES", 5),

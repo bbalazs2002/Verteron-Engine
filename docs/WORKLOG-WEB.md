@@ -45,9 +45,9 @@ Node.js, TypeScript, Fastify, server-rendered EJS, one stylesheet, no UI framewo
 | `/docs`, `/docs/<page>` | `docs-index.ejs`, `docs-page.ejs` | the user guide, rendered from `docs/guide/*.md` at build time (`scripts/site-content.mjs`) |
 | `/download` | `download.ejs` | three SDK versions (`deploy/sdk-releases.txt`: the latest stable and the two before it, or the three newest), own server, source code |
 | `/browser-check` | `browser-check.ejs` | client-side check of WebGPU, WASM threads and browser features, copyable report |
-| `/login`, `/register` | `login.ejs`, `register.ejs` | email and password; registration can be closed |
+| `/login`, `/auth/callback` | `sign-in-problem.ejs` | to the Installer's `auth` module and back; no form here |
 | `/projects` | `projects.ejs` | create, import zip, rename, delete, engine version dialog, storage use |
-| `/account` | `account.ejs` | storage, change password, sign out the other sessions |
+| `/account` | `account.ejs` | storage, link to the central profile, taking over an old account's projects |
 | errors | `error.ejs` | status and message |
 
 Rules to keep:
@@ -74,6 +74,31 @@ Rules to keep:
       `client/space/`, `site.css`. The landing page no longer promises 2D games (2D mode is M10).
 
 ### In review (pull request from `web`)
+
+- [x] The animated logo's first frames were wrong now and then (user, 2027-01-01): the grid's bending was an SVG
+      `<animate>`, whose clock could start before that of the CSS animations. It is CSS now too; frames stepped in the
+      loader renderer's way are identical to the old ones.
+
+- [x] Central sign-in with the Installer's `auth` module (user, 2027-01-02), as planned in
+      [design/CentralAuth.md](design/CentralAuth.md). Left: step 6 (release, server update, invitations) and step 7
+      (a later release drops the old passwords). It touches files of the engine session: `deploy/`, `release.yml`,
+      `client/editor/` (the CSRF token after a new sign-in), `src/routes/editor.ts`, `src/compiler/main.ts`.
+
+Text for the next release's notes (the engine session writes `deploy/release-notes.md`). It needs a minor version:
+
+> Central sign-in:
+>
+> - **Needs Installer 1.3.0 and its `auth` module 1.3.0.** The update asks for the site's public address
+>   (`--auth-public-url https://<subdomain>`).
+> - People sign in with the central account (password and authenticator app), by invitation only:
+>   `installer auth invite add verteron --email ADDRESS`. **Nobody can sign in until they are invited, the maintainer
+>   too.**
+> - Everybody signs in again. Projects of earlier accounts are taken over on the *Account* page.
+> - *Sign out* signs out of every application on the device. `VERTERON_REGISTRATION` is gone.
+> - When a session ends while the editor is open, signing in on another tab lets the next save through.
+> - New migration `0002_central_auth.sql`; a new release file, `auth-theme.tar.gz`.
+
+### Merged for the release after 0.8.5 (pull requests 5 and 6)
 
 - [x] CI by hand, in selectable parts; the website's pictures no longer need the engine build (user, 2027-01-01).
 - [x] Signed-in users see the landing page too (user, 2027-01-01): no redirect to *Projects*, the top bar's logo leads
@@ -109,7 +134,7 @@ website's checks did not follow the way from *Projects* into the editor.
 
 ### Noticed in the review
 
-- There is no password reset, email change or account deletion. Stays as it is: see Decisions.
+- There was no password reset, email change or account deletion: the central sign-in service has them now.
 
 ## Decisions
 
@@ -121,3 +146,7 @@ website's checks did not follow the way from *Projects* into the editor.
 | 2027-01-01 | Every SDK version before v1.0.0 is experimental; v1.0.0 will be the first stable one (user). |
 | 2027-01-01 | Marking the published `sdk-v0.*` GitHub releases as experimental is done by the engine session, not here (user). |
 | 2027-01-01 | Every release of the engine, editor and SDK is experimental unless the user explicitly asks for it to be stable, also after v1.0.0 (user, in the engine session). |
+| 2027-01-02 | Verteron is not an open service yet: accounts by invitation only, and a central account needs a separate invitation to Verteron (`access: "listed"`) (user). |
+| 2027-01-02 | *Sign out* uses the auth module's default: it ends the central sign-in on that device, not only Verteron's (user). |
+| 2027-01-02 | Applications with `access: "all"` are open, so people invited to Verteron may use them too (user). |
+| 2027-01-02 | Inviting a new person and connecting an existing central user to an application should work nearly the same way, for the inviter and the invited alike; requested from the auth module as A1 (user). |

@@ -134,17 +134,26 @@ jobs:
           npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$HOME/chrome" > /dev/null
           CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
           mkdir -p "$RUNNER_TEMP/blobs"
-          VERTERON_BLOB_DIR="$RUNNER_TEMP/blobs" VERTERON_COOKIE_SECURE=false HOST=127.0.0.1 PORT=8082 \
+          node server/dist/test/devAuth.js 8590 http://127.0.0.1:8082 > "$RUNNER_TEMP/auth.env" & # stands in for the sign-in service
+          for i in $(seq 1 30); do grep -q REDIRECT "$RUNNER_TEMP/auth.env" && break; sleep 0.2; done
+          env $(cat "$RUNNER_TEMP/auth.env") VERTERON_BLOB_DIR="$RUNNER_TEMP/blobs" VERTERON_COOKIE_SECURE=false HOST=127.0.0.1 PORT=8082 \
             node server/dist/src/main.js > server.log 2>&1 &
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8082/healthz > /dev/null && break; sleep 1; done
           # The website's public pages, wide and phone-sized (a console error, such as a CSP violation, fails).
-          for page in "" features docs docs/editor docs/game-code download login browser-check; do
+          for page in "" features docs docs/editor docs/game-code download browser-check; do
             name=$(echo "${page:-landing}" | tr / -)
             settle=3000; [ -n "$page" ] || settle=6000 # the landing page's logo draws itself first
             node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8082/$page" \
               --screenshot "site-$name.png" --settle "$settle" --size 1280x2000
             node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8082/$page" \
               --screenshot "site-$name-phone.png" --settle "$settle" --size 390x2000
+          done
+          # Signed in (the whole way through the sign-in service).
+          node server/scripts/e2e-session.mjs http://127.0.0.1:8082 > "$RUNNER_TEMP/session.env"
+          . "$RUNNER_TEMP/session.env"
+          for page in projects account; do
+            node tools/webcheck.mjs --chrome "$CHROME" --url "http://127.0.0.1:8082/$page" --cookie "$COOKIE" \
+              --screenshot "site-$page.png" --settle 3000 --size 1280x1200
           done
       - name: Upload website screenshots
         if: always()
@@ -219,7 +228,10 @@ jobs:
           CHROME=$(find "$HOME/chrome" -name chrome-headless-shell -type f | head -1)
           (cd server && npm ci --no-audit --no-fund && npm run build)
           mkdir -p "$RUNNER_TEMP/blobs"
-          VERTERON_EDITOR_DIR="$PWD/build/web-release/editor" VERTERON_BLOB_DIR="$RUNNER_TEMP/blobs" \
+          node server/dist/test/devAuth.js 8590 http://127.0.0.1:8082 > "$RUNNER_TEMP/auth.env" & # stands in for the sign-in service
+          for i in $(seq 1 30); do grep -q REDIRECT "$RUNNER_TEMP/auth.env" && break; sleep 0.2; done
+          env $(cat "$RUNNER_TEMP/auth.env") \
+            VERTERON_EDITOR_DIR="$PWD/build/web-release/editor" VERTERON_BLOB_DIR="$RUNNER_TEMP/blobs" \
             VERTERON_COOKIE_SECURE=false HOST=127.0.0.1 PORT=8082 node server/dist/src/main.js > server.log 2>&1 &
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8082/healthz > /dev/null && break; sleep 1; done
           node server/scripts/e2e-session.mjs http://127.0.0.1:8082 > "$RUNNER_TEMP/session.env"
@@ -248,7 +260,10 @@ jobs:
           EMSDK="$HOME/emsdk" EM_CONFIG="$HOME/emsdk/.emscripten" COMPILER_SECRET="$secret" PORT=18090 \
             VERTERON_SDK_DIR="$RUNNER_TEMP/sdk" COMPILER_CACHE_DIR="$RUNNER_TEMP/compile-cache" \
             COMPILER_WORK_DIR="$RUNNER_TEMP/compile-work" node server/dist/src/compiler/main.js > compiler.log 2>&1 &
-          VERTERON_EDITOR_DIR="$PWD/build/web-release/editor" VERTERON_BLOB_DIR="$RUNNER_TEMP/blobs-game" \
+          node server/dist/test/devAuth.js 18590 http://127.0.0.1:18084 > "$RUNNER_TEMP/auth-game.env" &
+          for i in $(seq 1 30); do grep -q REDIRECT "$RUNNER_TEMP/auth-game.env" && break; sleep 0.2; done
+          env $(cat "$RUNNER_TEMP/auth-game.env") \
+            VERTERON_EDITOR_DIR="$PWD/build/web-release/editor" VERTERON_BLOB_DIR="$RUNNER_TEMP/blobs-game" \
             VERTERON_COOKIE_SECURE=false HOST=127.0.0.1 PORT=18084 \
             COMPILER_URL=http://127.0.0.1:18090 COMPILER_SECRET="$secret" node server/dist/src/main.js > server-game.log 2>&1 &
           trap 'status=$?; if [ $status -ne 0 ]; then echo "--- compiler.log"; cat compiler.log; echo "--- server-game.log"; cat server-game.log; fi' EXIT

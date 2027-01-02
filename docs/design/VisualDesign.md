@@ -204,7 +204,7 @@ copy them, nobody redraws them.
 | `verteron-mark.svg` | Symbol only, for small brand slots next to a text label: editor title bar (20 px), compact headers |
 | `verteron-icon.svg` | Framed symbol: favicon of every web surface, app icon |
 | `verteron-mark-1024.png` | Raster mark for places that need a bitmap (social previews, store listings, native icon generation) |
-| `*-animated.svg` | Intro animation (CSS keyframes, about 4 s) followed by an endless idle loop (glow, hover, particles; one 6.4 s period; disabled under `prefers-reduced-motion`): for loading screens (runtime and editor start-up) and the website's hero, where the still logo replaces it when animations are stopped |
+| `*-animated.svg` | Intro animation (CSS keyframes, about 4 s; in `verteron-logo-dark-animated.svg` only CSS, as SVG `<animate>` elements run on a second clock that can start earlier) followed by an endless idle loop (glow, hover, particles; one 6.4 s period; disabled under `prefers-reduced-motion`): for loading screens (runtime and editor start-up) and the website's hero, where the still logo replaces it when animations are stopped |
 | `verteron-logo-dark-intro.webp`, `-loop.webp` | The dark animated logo as animated WebP (1.5× of 360 px, 25 fps, quality 55, with alpha; 664 + 742 KB, chosen on a comparison page of the rendered variants): the editor's loading screen |
 
 Current uses: favicon (`verteron-icon.svg`) in the runtime shell and in both mockups; the runtime

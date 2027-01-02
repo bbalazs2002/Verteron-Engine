@@ -13,11 +13,13 @@ import {
     type BlobRepository,
     type IdentityRepository,
     type NewSave,
+    type NewSession,
     type ProjectRepository,
     type SaveRepository,
     type SessionRepository,
     type Store,
     type UploadRepository,
+    type UserProfile,
     type UserRepository,
 } from "./store.js";
 
@@ -32,6 +34,8 @@ const isUniqueViolation = (error: unknown): boolean => (error as { code?: string
 const toUser = (r: Row): User => ({
     id: r["id"] as string,
     email: r["email"] as string,
+    name: r["name"] as string,
+    emailVerified: r["email_verified"] as boolean,
     createdAt: r["created_at"] as Date,
     storageQuotaBytes: r["storage_quota_bytes"] as number,
 });
@@ -48,6 +52,9 @@ const toSession = (r: Row): Session => ({
     tokenHash: r["token_hash"] as string,
     createdAt: r["created_at"] as Date,
     expiresAt: r["expires_at"] as Date,
+    authSid: (r["auth_sid"] as string | null) ?? null,
+    checkedAt: r["checked_at"] as Date,
+    checkAfterSeconds: r["check_after_seconds"] as number,
 });
 const toProject = (r: Row): Project => ({
     id: r["id"] as string,
@@ -79,25 +86,32 @@ const toUpload = (r: Row): UploadSession => ({
 
 class PgUsers implements UserRepository {
     constructor(private readonly db: pg.Pool) {}
-    async create(email: string, storageQuotaBytes: number): Promise<User> {
-        try {
-            const { rows } = await this.db.query(
-                "INSERT INTO users (id, email, storage_quota_bytes) VALUES ($1, $2, $3) RETURNING *",
-                [randomUUID(), email, storageQuotaBytes],
-            );
-            return toUser(rows[0]);
-        } catch (error) {
-            if (isUniqueViolation(error)) throw new ConflictError("email already registered");
-            throw error;
-        }
+    async create(email: string, storageQuotaBytes: number, profile?: Omit<UserProfile, "email">): Promise<User> {
+        const { rows } = await this.db.query(
+            "INSERT INTO users (id, email, storage_quota_bytes, name, email_verified) VALUES ($1, $2, $3, $4, $5) RETURNING *",
+            [randomUUID(), email, storageQuotaBytes, profile?.name ?? "", profile?.emailVerified ?? false],
+        );
+        return toUser(rows[0]);
     }
     async byId(id: string): Promise<User | null> {
         const { rows } = await this.db.query("SELECT * FROM users WHERE id = $1", [id]);
         return rows[0] ? toUser(rows[0]) : null;
     }
-    async byEmail(email: string): Promise<User | null> {
-        const { rows } = await this.db.query("SELECT * FROM users WHERE lower(email) = lower($1)", [email]);
-        return rows[0] ? toUser(rows[0]) : null;
+    async updateProfile(id: string, { email, name, emailVerified }: UserProfile): Promise<void> {
+        await this.db.query("UPDATE users SET email = $2, name = $3, email_verified = $4 WHERE id = $1", [id, email, name, emailVerified]);
+    }
+    async merge(fromId: string, intoId: string): Promise<void> {
+        await transaction(this.db, async (client) => {
+            const { rows } = await client.query<{ id: string; storage_quota_bytes: number }>(
+                "SELECT id, storage_quota_bytes FROM users WHERE id = ANY($1) ORDER BY id FOR UPDATE",
+                [[fromId, intoId]],
+            );
+            if (rows.length !== 2) throw new Error("merge needs two existing users");
+            await client.query("UPDATE projects SET owner_id = $2 WHERE owner_id = $1", [fromId, intoId]);
+            await client.query("UPDATE upload_sessions SET user_id = $2 WHERE user_id = $1", [fromId, intoId]);
+            await client.query("UPDATE users SET storage_quota_bytes = $2 WHERE id = $1", [intoId, Math.max(...rows.map((r) => r.storage_quota_bytes))]);
+            await client.query("DELETE FROM users WHERE id = $1", [fromId]);
+        });
     }
     async delete(id: string): Promise<void> {
         await this.db.query("DELETE FROM users WHERE id = $1", [id]);
@@ -126,17 +140,23 @@ class PgIdentities implements IdentityRepository {
         const { rows } = await this.db.query("SELECT * FROM user_identities WHERE user_id = $1", [userId]);
         return rows.map(toIdentity);
     }
-    async updateSecret(id: string, secretHash: string): Promise<void> {
-        await this.db.query("UPDATE user_identities SET secret_hash = $2 WHERE id = $1", [id, secretHash]);
+    async listByProvider(provider: string): Promise<UserIdentity[]> {
+        const { rows } = await this.db.query("SELECT * FROM user_identities WHERE provider = $1", [provider]);
+        return rows.map(toIdentity);
+    }
+    async anyOf(provider: string): Promise<boolean> {
+        const { rows } = await this.db.query("SELECT EXISTS (SELECT 1 FROM user_identities WHERE provider = $1) AS found", [provider]);
+        return (rows[0] as Row)["found"] as boolean;
     }
 }
 
 class PgSessions implements SessionRepository {
     constructor(private readonly db: pg.Pool) {}
-    async create(userId: string, tokenHash: string, expiresAt: Date): Promise<Session> {
+    async create(s: NewSession): Promise<Session> {
         const { rows } = await this.db.query(
-            "INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES ($1, $2, $3, $4) RETURNING *",
-            [randomUUID(), userId, tokenHash, expiresAt],
+            `INSERT INTO sessions (id, user_id, token_hash, expires_at, auth_sid, checked_at, check_after_seconds)
+             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+            [randomUUID(), s.userId, s.tokenHash, s.expiresAt, s.authSid, s.checkedAt, s.checkAfterSeconds],
         );
         return toSession(rows[0]);
     }
@@ -147,11 +167,11 @@ class PgSessions implements SessionRepository {
     async extend(id: string, expiresAt: Date): Promise<void> {
         await this.db.query("UPDATE sessions SET expires_at = $2 WHERE id = $1", [id, expiresAt]);
     }
+    async checked(id: string, at: Date, checkAfterSeconds: number): Promise<void> {
+        await this.db.query("UPDATE sessions SET checked_at = $2, check_after_seconds = $3 WHERE id = $1", [id, at, checkAfterSeconds]);
+    }
     async delete(id: string): Promise<void> {
         await this.db.query("DELETE FROM sessions WHERE id = $1", [id]);
-    }
-    async deleteForUser(userId: string, exceptId?: string): Promise<void> {
-        await this.db.query("DELETE FROM sessions WHERE user_id = $1 AND id IS DISTINCT FROM $2", [userId, exceptId ?? null]);
     }
     async deleteExpired(now: Date): Promise<number> {
         const result = await this.db.query("DELETE FROM sessions WHERE expires_at <= $1", [now]);
