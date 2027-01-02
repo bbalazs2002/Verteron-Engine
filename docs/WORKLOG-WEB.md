@@ -73,7 +73,7 @@ Rules to keep:
       a warp start, lightning and slanted dividers, cut panels, arrival animations. Rules: VisualDesign.md section 4; code:
       `client/space/`, `site.css`. The landing page no longer promises 2D games (2D mode is M10).
 
-### In review (pull request from `web`)
+### Merged for the release after 0.8.9 (pull request 7)
 
 - [x] The animated logo's first frames were wrong now and then (user, 2027-01-01): the grid's bending was an SVG
       `<animate>`, whose clock could start before that of the CSS animations. It is CSS now too; frames stepped in the
