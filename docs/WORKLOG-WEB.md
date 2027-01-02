@@ -108,7 +108,8 @@ website's checks did not follow the way from *Projects* into the editor.
 
 - [ ] Central sign-in with the Installer's `auth` module (user, 2027-01-02). Plan:
       [design/CentralAuth.md](design/CentralAuth.md), D1-D3 are decided (section 11), waits for the user's go-ahead.
-      Requests to the module: [Installer_FeatureRequest.md](Installer_FeatureRequest.md).
+      The requests to the module ([Installer_FeatureRequest.md](Installer_FeatureRequest.md)) are
+      done in Installer and `auth` 1.3.0, and the server already runs both.
 
 - [ ] An automatic check that opens a project from the *Projects* page, so that website changes cannot break it unseen.
 

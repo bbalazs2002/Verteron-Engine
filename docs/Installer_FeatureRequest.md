@@ -1,5 +1,9 @@
 # Update request for the Installer's `auth` module
 
+> **Done:** A1-A7 are in Installer 1.3.0 and `auth` 1.3.0 (2027-01-02), checked in the source. Two parts were left out
+> on purpose: confirming a changed address by mail (A2.3, needs SMTP) and a minimum version of the Installer itself
+> (A6). Open: A8, only if Verteron becomes an open service. The text below is the request as it was sent.
+
 From: Verteron Engine. Date: 2027-01-02. Checked against: Installer 1.2.1, `auth` 1.2.1 (documents and source).
 Context: [design/CentralAuth.md](design/CentralAuth.md) (Hungarian).
 

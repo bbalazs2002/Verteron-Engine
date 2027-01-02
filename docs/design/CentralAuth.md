@@ -2,9 +2,10 @@
 
 > Állapot: **terv, a döntések megvannak (11. fejezet), a megvalósítás indítására vár** (2027-01-02). Kód még nem
 > változott.
-> Alap: Installer 1.2.1 és `auth` modul 1.2.1 (`docs/release-contract.md`, `modules/auth/docs/client-contract.md`,
-> `modules/auth/docs/theming.md`, valamint a modul forrása). Ami a modulból hiányzik:
-> [Installer_FeatureRequest.md](../Installer_FeatureRequest.md) (A1–A8).
+> Alap: Installer 1.3.0 és `auth` modul 1.3.0 (`docs/release-contract.md`, `modules/auth/docs/client-contract.md`,
+> `modules/auth/docs/theming.md`, valamint a modul forrása). A kért bővítések elkészültek, a
+> forrásban ellenőrizve: [Installer_FeatureRequest.md](../Installer_FeatureRequest.md); csak az önálló regisztráció
+> (A8) marad későbbre.
 
 ## 1. Cél
 
@@ -34,7 +35,7 @@ sequenceDiagram
     A-->>B: 303 /auth/callback?code&state
     B->>V: GET /auth/callback
     V->>A: POST /api/v1/token (Basic, code_verifier)
-    A-->>V: sid, user (id, email, name), checkAfter
+    A-->>V: sid, user (id, email, name, emailVerified), checkAfter
     V-->>B: vt_session, 303 next
     loop kéréskor, legfeljebb checkAfter másodpercenként
         V->>A: POST /api/v1/session/check
@@ -42,11 +43,12 @@ sequenceDiagram
     end
 ```
 
-- **`GET /login`**: nincs saját űrlap, azonnal továbbküld. A `state`, a `code_verifier` és a `next` egy 10 percig
+- **`GET /login`**: nincs saját űrlap; érvényes munkamenettel a `next` címre, különben azonnal a szolgáltatáshoz küld. A `state`, a `code_verifier` és a `next` egy 10 percig
   élő, HMAC-cel aláírt, `HttpOnly`, `SameSite=Lax` sütibe kerül; a süti neve a `state`-ből származik, így két lap
   egyszerre is beléphet.
 - **`GET /auth/callback`**: `state`-ellenőrzés, kódcsere, a felhasználó megkeresése vagy létrehozása, új munkamenet.
-  `error=access_denied` esetén (A3) külön oldal: a Verteronhoz meghívó kell.
+  `error=access_denied` esetén (a belépő a *Cancel* gombot nyomta, vagy nincs hozzáférése) külön oldal: a Verteronhoz
+  meghívó kell; *Try again* és *Back to the home page* gombbal. Fiókot váltani a szolgáltatás oldalán lehet.
   Más hibánál hibaoldal *Try again* gombbal; automatikus újrapróbálás nincs (nem alakulhat ki átirányítási kör).
 - **`POST /logout`**: törli a saját munkamenetet, majd az auth szolgáltatás `/logout` címére küld (`state`-tel).
 - **`/register`**: átirányít a `/login`-ra, a régi linkek miatt. A *Create account* gombok eltűnnek; a kezdőlap és az
@@ -54,35 +56,44 @@ sequenceDiagram
 
 ### 2.1. Meghívás
 
-Egy központi fiók önmagában nem elég: a Verteronhoz külön hozzáférés kell. A modul 1.2.1-es változatával:
+Egy központi fiók önmagában nem elég, a Verteronhoz külön meghívó kell. Új és meglévő felhasználónál ugyanaz történik:
 
-| Kit hívunk meg | Parancsok |
+```mermaid
+flowchart TD
+    M["installer auth invite add verteron --email ..."] --> L[Link, amit az üzemeltető elküld]
+    L --> Q{Van központi fiókja a címnek?}
+    Q -- nincs --> N[Név, jelszó, hitelesítő alkalmazás, helyreállító kódok]
+    Q -- van --> S[Belépés, ha még nem lépett be, majd Accept the invitation]
+    N --> G[Hozzáférés és összekapcsolás egyszerre]
+    S --> G
+    G --> V["Verteron /login, onnan belépve a /projects"]
+```
+
+| Művelet | Parancs |
 |---|---|
-| Új személy | `installer auth user add --email … --name … --app verteron`, majd `installer auth access grant verteron <e-mail>`; a kiírt linket az üzemeltető küldi el |
-| Meglévő központi fiók | `installer auth access grant verteron <e-mail>`; meghívólink nincs, a Verteron címét kell elküldeni |
-| Visszavonás | `installer auth access revoke verteron <e-mail>`; a Verteron a következő ellenőrzéskor (legfeljebb egy perc) kilépteti, a projektjei megmaradnak |
+| Meghívó | `installer auth invite add verteron --email … [--name …]`, vagy a menüben *Invite someone to an application* |
+| Meghívók listája | `installer auth invite list verteron` |
+| Új link a még érvényes helyett | `installer auth invite renew verteron --email …`; lejárt meghívónál újra `invite add` kell |
+| El nem fogadott meghívó visszavonása | `installer auth invite revoke verteron --email …` |
+| Elfogadott hozzáférés visszavonása | `installer auth access revoke verteron <e-mail>`; a Verteron legfeljebb egy percen belül kilépteti, a projektjei megmaradnak |
 
-- Az `--app` csak a regisztrációs oldal kinézetét adja, **hozzáférést nem**. Ha a második parancs kimarad, a
-  meghívott elkészíti a fiókját, majd „No access” oldalt kap. Az A1 ezt megszünteti.
+- A link megnyitása nem változtat semmit; fiók és hozzáférés az elfogadáskor keletkezik. Csak a meghívott cím fiókja
+  fogadhatja el, más fiókkal *Use another account* jelenik meg.
 - Az auth szolgáltatás adminisztrátora sem kivétel, neki is kell hozzáférés.
-- Az `access: "all"` beállítású alkalmazások nyíltak, ezeket a Verteronhoz meghívott személy is használhatja a központi
-  fiókjával; külön korlátozás nem kell.
-
-**Cél az A1 után:** új és meglévő felhasználónál ugyanaz a parancs (`installer auth invite add verteron --email …`),
-ugyanaz a link és ugyanaz a „You are invited to Verteron Engine” oldal. Az új személy ott fiókot készít, a meglévő
-belép, majd mindkettő elfogadja a meghívót, és a Verteronban köt ki. A Verteron kódját ez nem érinti: a meghívó végén
-a szolgáltatás a `/login` címre küld, onnan a szokásos folyamat indul.
+- A meghívó végén a szolgáltatás a `branding.homepage` címre küld, ez a `/login`: onnan a szokásos folyamat kérdés
+  nélkül beléptet.
+- Az `access: "all"` beállítású alkalmazások nyíltak, ezeket a Verteronhoz meghívott személy is használhatja.
 
 ## 3. Szerveroldali felépítés
 
 | Fájl | Változás |
 |---|---|
-| `src/auth/authServiceClient.ts` | új: `token`, `check`, `end`; 3 s időkorlát; külön hibatípus a „nem elérhető” és az „elutasítva” esetre |
+| `src/auth/authServiceClient.ts` | új: `token`, `check`, `end`, `usersCheck`; 3 s időkorlát; külön hibatípus a „nem elérhető” és az „elutasítva” esetre |
 | `src/auth/signInFlow.ts` | új: PKCE, `state`, aláírt süti, az `/authorize` és `/logout` cím |
 | `src/auth/sessionService.ts` | `auth_sid`, `checked_at`, ellenőrzés, türelmi idő; a CSRF-token marad |
 | `src/auth/accountLink.ts` | új: a központi fiók és a Verteron-felhasználó összerendelése, régi fiók átvétele |
 | `src/auth/authProvider.ts`, `passwordProvider.ts`, `passwordHash.ts` | a jelszó-ellenőrzés csak az átvételhez marad, a 2. kiadásban törölhető |
-| `src/routes/pages.ts`, `views/` | új útvonalak; `login.ejs`, `register.ejs` megszűnik; `account.ejs`: név, e-mail, tárhely, *Manage sign-in*, régi fiók átvétele |
+| `src/routes/pages.ts`, `views/` | új útvonalak; `login.ejs`, `register.ejs` megszűnik; `account.ejs`: név, e-mail, tárhely, *Manage sign-in* (`/profile?client_id=…`, onnan van visszaút), régi fiók átvétele |
 | `src/http/security.ts` | a `form-action` irányelvbe az auth cím is bekerül: enélkül a Chrome a `POST /logout` utáni átirányítást letiltja |
 | `src/http/app.ts` | statikus fájlokhoz nem kell munkamenetet feloldani (ma minden `/static/` kérés ezt teszi) |
 | `src/config.ts` | `AUTH_PUBLIC_URL`, `AUTH_API_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URI`; `VERTERON_REGISTRATION` megszűnik |
@@ -119,20 +130,30 @@ mentések ekkor elvesznek.
 
 ## 5. Meglévő fiókok átvétele
 
-**E-mail-egyezés alapján automatikusan összerendelni nem szabad.** Az auth szolgáltatásban a felhasználó
-megerősítés nélkül átírhatja az e-mail-címét (A2). Aki beírja egy régi Verteron-fiók címét, megkapná a projektjeit.
+Az e-mail-egyezés önmagában nem bizonyíték: a felhasználó megerősítés nélkül átírhatja a címét. Az `emailVerified`
+viszont megkülönbözteti az üzemeltető által megadott (`true`) és a felhasználó által átírt (`false`) címet.
 
-Helyette:
-
-1. Az első központi belépés új, üres Verteron-felhasználót hoz létre.
-2. Amíg vannak át nem vett régi fiókok, az `/account` (és üres listánál a `/projects`) felajánlja:
-   *Move projects from an old account*. Ehhez a régi e-mail és a **régi jelszó** kell, a belépésével azonos
-   korlátozással.
+1. Az első központi belépés új, üres Verteron-felhasználót hoz létre. Automatikus összerendelés nincs.
+2. Az `/account` (és üres listánál a `/projects`) felajánlja az átvételt:
+   - ha `emailVerified: true`, és ugyanezzel a címmel van régi fiók: *Move projects from your old account*, **jelszó
+     nélkül**, a projektek számával, egy gombbal;
+   - minden más esetben a régi e-mail és a **régi jelszó** kell, a mai belépésével azonos korlátozással.
 3. Egy tranzakcióban a projektek az új felhasználóhoz kerülnek, a nagyobb kvóta marad, a régi felhasználó törlődik.
    A mentések és fájlok a projekthez tartoznak, nem mozognak.
-4. Elfelejtett régi jelszóhoz az üzemeltető parancsa: `node dist/src/admin.js claim <régi e-mail> <központi azonosító>`.
+4. Ha a cím is más és a jelszó is elveszett, az üzemeltető parancsa: `node dist/src/admin.js claim <régi e-mail>
+   <központi azonosító>`.
+
+Az `auth` 1.3.0 előtt létrehozott központi fiókok címe mindig `verified`, akkor is, ha a felhasználó átírta. Ezért a
+Verteron frissítése előtt az `installer auth user list` kimenetében ellenőrizni kell a meglévő fiókok címét.
 
 Ha minden fiók átkerült, egy későbbi kiadás (`0003`) törli a jelszó-hasheket és a maradék jelszókódot.
+
+### 5.1. Törölt központi fiókok
+
+`node dist/src/admin.js accounts` a `POST /api/v1/users/check` hívással (százasával) kiírja, melyik Verteron-felhasználó
+központi fiókja `deleted`, `disabled` vagy `unlinked`, hány projekttel és mekkora tárhellyel. Törölni csak a `deleted`
+állapotúakat lehet, külön paranccsal (`accounts remove <azonosító> --confirm <azonosító>`). Automatikus törlés nincs:
+egy tévesen törölt fiók projektjei nem állíthatók vissza.
 
 ## 6. Kiadás és telepítés (`deploy/`, a motor sessionjével egyeztetve)
 
@@ -141,12 +162,14 @@ Ha minden fiók átkerült, egy későbbi kiadás (`0003`) törli a jelszó-hash
   ```json
   "auth": {
     "required": true,
+    "minVersion": "1.3.0",
     "description": "Verteron Engine",
     "callbackPath": "/auth/callback",
     "logoutPath": "/",
     "access": "listed",
     "branding": {
       "theme": "auth-theme.tar.gz", "logo": "logo.svg", "base": "none",
+      "homepage": "/login",
       "tagline": { "en": "Web game engine", "hu": "Webes játékmotor" }
     }
   }
@@ -156,27 +179,33 @@ Ha minden fiók átkerült, egy későbbi kiadás (`0003`) törli a jelszó-hash
   kódot fordít. A compose-ban `AUTH_CLIENT_SECRET: ""` és `DATABASE_URL: ""` írja felül őket, a
   `compiler/main.ts` szűrője pedig az `AUTH_` nevekre is kiterjed.
 - `release.yml`: `auth-theme.tar.gz` csomagolása, a `SHA256SUMS`-ba és a kiadásba.
-- Frissítés a szerveren, ebben a sorrendben: mentés → `installer self-update` (≥ 1.2.1) → `installer modules update
-  auth` (≥ 1.2.1; az 1.2.0 előtti a `theme` mezőt elutasítja) → Verteron frissítése `--auth-public-url https://<subdomain>`
-  → hozzáférés az üzemeltetőnek, majd a többi meghívó (2.1) → régi fiókok átvétele. Meghívni csak a Verteron
-  frissítése után lehet, mert az hozza létre a klienst; addig senki nem tud belépni.
+- A `minVersion` kulcsot az Installer 1.3.0 ismeri; régebbi a kiadást „unknown field” hibával utasítja el. A kiadási
+  jegyzetbe: Installer 1.3.0 és `auth` 1.3.0 szükséges.
+- Frissítés a szerveren: az Installer és az `auth` már 1.3.0 (2027-01-02), ezekkel nincs teendő. Mentés → a meglévő
+  központi fiókok címének ellenőrzése (5.) → Verteron frissítése `--auth-public-url https://<subdomain>` → az
+  üzemeltető meghívja saját magát, majd a többieket (2.1) → régi fiókok átvétele. Meghívni csak a Verteron frissítése
+  után lehet, mert az hozza létre a klienst; addig senki nem tud belépni.
 
 ## 7. A belépőoldalak kinézete
 
-`server/auth-theme/`: `style.css`, `logo.svg` (álló logó), `fonts/` (Verteron Display a címekhez, Inter a
+`server/auth-theme/`: `style.css`, `logo.svg`, `fonts/` (Verteron Display a címekhez, Inter a
 szöveghez). A VisualDesign.md színei, ferdén vágott panelek, villám elválasztó, CSS-ből rajzolt csillagháttér.
-Szkript nem adható hozzá, ezért a WebGL-háttér ott nem fut. Az animált logó kimarad: a szolgáltatás a fájlokat
-stílusokat is tiltó szabállyal adja, ami az SVG belső animációját leállíthatja.
+Szkript nem adható hozzá, ezért a WebGL-háttér ott nem fut. A logó az **animált** változat
+(`verteron-logo-dark-animated.svg`, 88 KB): a szolgáltatás 1.3.0 óta engedi az SVG saját stílusát, és a fájl átmegy az
+ellenőrzésén. Az új oldalak is a mi kinézetünket viselik, ezeket is meg kell rajzolni: `invite` (két változat) és
+`no-access`.
 
 ## 8. Fejlesztés és tesztek
 
 - `server/scripts/dev-auth.mjs`: kis helyettesítő szolgáltatás ugyanazzal a HTTP-felülettel (`/authorize`,
-  `/logout`, `token`, `check`, `end`). Ezt használja a helyi futtatás, a tesztek `Client.register`-e és a CI
+  `/logout`, `token`, `check`, `end`, `users/check`, `access_denied`). Ezt használja a helyi futtatás, a tesztek `Client.register`-e és a CI
   `e2e-session.mjs`-e. Csak külön indítható, a kiadott képbe nem kerül, így az éles kódban nincs kiskapu.
-- Tesztek: hozzáférés nélküli fiók, visszavonás nyitott munkamenet alatt (`access_revoked`), `error=access_denied`; hibás vagy újrahasznált `state` és `code`; minden `reason`; kiesés a türelmi időn belül és túl; 401 utáni
-  szünet; `next` más oldalra; fiókátvétel jó és rossz jelszóval, azonos e-maillel; CSP a kijelentkezésnél;
+- Tesztek: hozzáférés nélküli fiók, visszavonás nyitott munkamenet alatt (`access_revoked`), `error=access_denied`;
+  hibás vagy újrahasznált `state` és `code`; minden `reason`; kiesés a türelmi időn belül és túl; 401 utáni
+  szünet; `next` más oldalra; fiókátvétel jó és rossz jelszóval, jelszó nélkül `emailVerified`
+  `true` és `false` esetén; törölt fiókok listája; CSP a kijelentkezésnél;
   `BASE_PATH`; migráció meglévő adatokon.
-- Egy kézi próba a valódi `auth` 1.2.1 képpel, hogy a helyettesítő és az igazi ne térjen el.
+- Egy kézi próba a valódi `auth` 1.3.0 képpel, meghívóval új és meglévő fiókra is, hogy a helyettesítő és az igazi ne térjen el.
 
 ## 9. A szerkesztőt érintő hiba
 
