@@ -136,10 +136,8 @@ website's checks did not follow the way from *Projects* into the editor.
 
 - [ ] An automatic check that opens a project from the *Projects* page, so that website changes cannot break it unseen.
 
-- [ ] When the user declares a release stable: its tag goes into `deploy/stable-releases.txt` before it is built
-      (the site and the release workflows read it); update the
-      experimental notes in README, `docs/guide/` (`getting-started`, `game-code`, `sdk`, `self-hosting`) and
-      `sdk/README.md`.
+- [x] v1.0.0 and SDK 1.0.0 are stable (released by the engine session, 2027-01-02, with the notes in README and the
+      guide). The site shows it from `deploy/stable-releases.txt` by itself.
 
 ### Noticed in the review
 

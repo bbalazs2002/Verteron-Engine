@@ -30,7 +30,7 @@ You need a browser with WebGPU; Chrome or Edge 113 or newer on a desktop compute
 | add physics, animation, UI or input | [Building a game](docs/guide/building-a-game.md) |
 | write game code | [Game code](docs/guide/game-code.md) |
 | publish my game | [Exporting and hosting](docs/guide/export-and-hosting.md) |
-| build on my own computer | [The SDK](docs/guide/sdk.md) (experimental) |
+| build on my own computer | [The SDK](docs/guide/sdk.md) |
 | run my own server | [Running your own server](docs/guide/self-hosting.md) |
 
 The app and the SDK are on [GitHub Releases](https://github.com/bbalazs2002/Verteron-Engine/releases): `v…` is the
