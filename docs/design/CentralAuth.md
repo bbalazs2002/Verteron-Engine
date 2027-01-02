@@ -191,8 +191,8 @@ egy tévesen törölt fiók projektjei nem állíthatók vissza.
 
 `server/auth-theme/`: `style.css`, `logo.svg`, `fonts/` (Verteron Display a címekhez, Inter a
 szöveghez). A VisualDesign.md színei, ferdén vágott panelek, villám elválasztó, CSS-ből rajzolt csillagháttér.
-Szkript nem adható hozzá, ezért a WebGL-háttér ott nem fut. A logó az **animált** változat
-(`verteron-logo-dark-animated.svg`, 88 KB): a szolgáltatás 1.3.0 óta engedi az SVG saját stílusát, és a fájl átmegy az
+Szkript nem adható hozzá, ezért a WebGL-háttér ott nem fut. A logó az **animált logó felépülés nélkül**
+(`verteron-logo-dark-loop.svg`, 33 KB), hogy az űrlap ne tűnjön betöltőképernyőnek: a szolgáltatás 1.3.0 óta engedi az SVG saját stílusát, és a fájl átmegy az
 ellenőrzésén. Az új oldalak is a mi kinézetünket viselik, ezeket is meg kell rajzolni: `invite` (két változat) és
 `no-access`.
 

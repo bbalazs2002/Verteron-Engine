@@ -58,8 +58,8 @@ is given.
 
 ## Building
 
-The editor builds when you save a file under `src/` (*File > Build on save*) or with `Ctrl+B`. Errors appear in
-the Output Log with file and line, and the previous version keeps working until the build succeeds. Loading a new
+The editor builds when you save a file under `src/` (*File > Build on save*) or with `Ctrl+B`. *File > Force
+rebuild* compiles every file again. Errors appear in the Output Log with file and line, and the previous version keeps working until the build succeeds. Loading a new
 build stops Play and keeps the state of the scene.
 
 A server can run without the compiler service. The editor then says that builds are unavailable, and you
