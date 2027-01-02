@@ -127,6 +127,11 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       build alone would have helped is not known. Fixed: the module stamp
       (`build/game.engine`, rebuilt on open when it differs from the running engine), the engine version in the
       compiler's cache key, *File > Force rebuild*. Whether the particle pool was also needed is open; it stays.
+- [x] **Outliner groups, dragging and context menu (user, 2027-01-02):** groups (*Create > Group*, Ctrl+G) and
+      a context menu existed, but the row's drag source, drop target and context menu were attached to the eye
+      button drawn after the tree node (ImGui uses the last item), so dragging onto a group and right-clicking
+      worked only on the eye. They now follow the tree node. New: the entity clipboard (Cut / Copy / Paste,
+      Paste as child; Ctrl+X/C/V, Edit menu), editor/core/EntityClipboard, tested.
 - [x] **Loader back to the SVG logo (user, v0.8.9, 2027-01-02):** the WebP loader showed a broken-image
       placeholder before the intro arrived and still stuttered. The user asked for the original: the animated
       SVG (sharp, shown at once, preloaded), accepting a short pause during start-up. The shell is the 242b94a

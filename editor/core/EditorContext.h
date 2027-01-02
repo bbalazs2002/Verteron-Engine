@@ -16,6 +16,7 @@
 #include "core/EditorCamera.h"
 #include "core/EditorEvents.h"
 #include "core/EditorTypes.h"
+#include "core/EntityClipboard.h"
 #include "core/EntityCommands.h"
 #include "core/AnimationEditor.h"
 #include "core/GeometryEditor.h"
@@ -105,6 +106,14 @@ public:
     void AcceptAssetDrop(Entity parent, glm::vec3 position);
     void DeleteSelection();
     void DuplicateSelection();
+    // The entity clipboard (EntityClipboard): Copy keeps copies of the selection's topmost subtrees, Cut also
+    // deletes them (undoable), Paste creates the copies under `parent` (null: at the root; one undo step,
+    // the pasted roots selected). PasteParent() is where Ctrl+V pastes: next to the primary selection.
+    void CopySelection();
+    void CutSelection();
+    void Paste(Entity parent);
+    Entity PasteParent() const;
+    bool CanPaste() const { return !m_clipboard.Empty(); }
     void Reparent(Entity entity, Entity parent);
     // Moves `dragged` under `parent` (null: to the root); when `dragged` is selected, the whole selection
     // moves (its topmost entities, one undo step). Moves into itself or a descendant are skipped.
@@ -251,6 +260,7 @@ private:
     World& m_world;
     AssetCatalog& m_catalog;
     Selection m_selection;
+    EntityClipboard m_clipboard;
     UndoStack m_undo;
     EventQueue m_events;
     EditorCamera m_camera;

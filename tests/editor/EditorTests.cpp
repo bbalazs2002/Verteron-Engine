@@ -169,6 +169,56 @@ TEST_F(EditorFixture, CreateDeleteAndDuplicate) {
     EXPECT_EQ(ParentOf(world, Find("Planet 2")), orbit);
 }
 
+TEST_F(EditorFixture, CutCopyAndPasteEntities) {
+    const Entity a = context.CreateEmpty("A", kNullEntity, glm::vec3(2.0f, 0.0f, 0.0f));
+    const Entity child = context.CreateEmpty("Child", a, glm::vec3(0.0f, 1.0f, 0.0f));
+    const Entity target = context.CreateEmpty("Target", kNullEntity, glm::vec3(10.0f, 0.0f, 0.0f));
+    EXPECT_FALSE(context.CanPaste());
+
+    // Cut: the subtree goes, the clipboard keeps a copy; undo of the cut brings the originals back.
+    const usize count = world.EntityCount();
+    context.GetSelection().Set(a);
+    context.CutSelection();
+    EXPECT_FALSE(world.IsAlive(a));
+    EXPECT_TRUE(context.CanPaste());
+    EXPECT_EQ(world.EntityCount(), count - 2);
+
+    // Paste under another parent: one undo step, the world placement kept, the child follows its copy.
+    const usize undoBefore = context.Undo().Size();
+    context.Paste(target);
+    EXPECT_EQ(context.Undo().Size(), undoBefore + 1);
+    const Entity pasted = context.GetSelection().Primary();
+    ASSERT_TRUE(world.IsAlive(pasted));
+    EXPECT_EQ(world.GetConst<Name>(pasted)->value.View(), "A");
+    EXPECT_EQ(ParentOf(world, pasted), target);
+    EXPECT_TRUE(Near(glm::vec3(WorldMatrix(world, pasted)[3]), glm::vec3(2.0f, 0.0f, 0.0f)));
+    context.MarkSceneChanged();
+    const std::vector<Entity> children = context.Hierarchy().ChildrenOf(pasted);
+    ASSERT_EQ(children.size(), 1u);
+    EXPECT_EQ(world.GetConst<Name>(children[0])->value.View(), "Child");
+    EXPECT_TRUE(Near(glm::vec3(WorldMatrix(world, children[0])[3]), glm::vec3(2.0f, 1.0f, 0.0f)));
+
+    // The clipboard pastes again (next to the selection: under Target), and undo removes only the paste.
+    context.Paste(context.PasteParent());
+    const Entity second = context.GetSelection().Primary();
+    EXPECT_NE(second, pasted);
+    EXPECT_EQ(ParentOf(world, second), target);
+    context.UndoLast();
+    EXPECT_FALSE(world.IsAlive(second));
+    EXPECT_TRUE(world.IsAlive(pasted));
+
+    // Copy leaves the original; a copied child with its selected parent is copied once.
+    const Entity both[] = {pasted, children[0]};
+    context.GetSelection().Set(std::span<const Entity>(both));
+    context.CopySelection();
+    EXPECT_TRUE(world.IsAlive(pasted));
+    const usize before = world.EntityCount();
+    context.Paste(kNullEntity);
+    EXPECT_EQ(world.EntityCount(), before + 2);
+    EXPECT_TRUE(ParentOf(world, context.GetSelection().Primary()).IsNull());
+    (void)child;
+}
+
 TEST_F(EditorFixture, PhysicsPresetsMakeCollidersAndBodies) {
     catalog.AddPrototype({"Cube", 3, 1});
     const Entity ground = context.CreatePhysicsObject(PhysicsPreset::Ground, kNullEntity);

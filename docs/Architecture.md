@@ -978,6 +978,13 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
   legfelső elemei egy új „Group” entitásba kerülnek a középpontjukban (közös szülő alatt, különben a gyökérben),
   világtranszformációjuk megmarad; egy visszavonási lépés. Ha egy kijelölt elemet húzunk, a teljes kijelölés
   mozog. A csoport egy gyerekekkel rendelkező üres entitás (nincs külön komponense, a jelenetformátum változatlan).
+  Az Outliner sorára (nem csak a sor végén lévő szem gombra) húzva az elem a sor entitása alá kerül, az üres
+  területre húzva a gyökérbe; a jobb gombos menü is a teljes soron nyílik (v0.9 előtt a szem gomb vitte el).
+- **Entitás-vágólap** (`core/EntityClipboard`): *Cut / Copy / Paste* (Ctrl+X/C/V, Edit menü, Outliner menü;
+  ott *Paste as child* is). A kijelölés legfelső részfáinak másolatát tartja (komponensenként típusnév és
+  bájtok; a Parent a beillesztéskor épül újra), így kivágás után és többször is beilleszthető; a játékkód
+  újratöltése után a már nem létező típusok kimaradnak. A beillesztés egy visszavonási lépés, a gyökerek a
+  világbeli helyükön maradnak, a Ctrl+V az elsődleges kijelölés mellé (a szülője alá) illeszt.
 - **Típusfelirat:** a Details panel fejléce az entitás pontos típusát mutatja a komponensekből (pl. „Spot light”,
   „Mesh · dynamic body”, „UI button”, „Group”).
 - **Camera Preview panel:** a kijelölt kamera, különben a jelenet aktív kamerájának képe. A közös
