@@ -79,6 +79,15 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       out (`@view-transition { navigation: none; }`), skips the transition in `pagereveal` (in `<head>`) and
       ignores such aborts.
 
+- [ ] **Shader safety fixes (user, 2027-01-02: noted as an opportunity, not now):** found while reviewing loops
+      for a NaN or huge bound during the Intel GPU timeouts; none of them runs in Spire Play.
+      - `geometry/nurbs.wgsl`, `curve_eval.wgsl`, `surface_eval.wgsl`: `j <= degree` loops have no constant cap
+        (the arrays hold 16 = NURBS_MAX_DEGREE + 1); `nurbs_find_span` with 0 control points has
+        `last = 0xFFFFFFFF`. GpuGeometry (UploadCurve/UploadSurface) does not clamp degree or count either.
+      - `relief/conemap_generate.wgsl`: one dispatch for the whole layer; a NaN height or a huge `max_tangent`
+        defeats the early exit and scans the full map (N^3): a certain timeout, at model load only.
+      - `forward.wgsl:163` (`cluster_count` read from a buffer), `shadows.wgsl:59` (`count` from the light buffer),
+        `light_clusters.wgsl:46` (`light_count`), relief `steps`: bounded in practice, no `min()` with a constant.
 - [ ] **GPU device lost in Spire Play (user, v0.8.0, Chrome 159 on Windows):** pressing Play with Spire loaded
       loses the device and afterwards `requestAdapter()` returns null until the browser restarts (the GPU
       process crashed); the demo scene is fine. Not reproduced yet; waiting for the console line
