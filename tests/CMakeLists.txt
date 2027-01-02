@@ -32,6 +32,7 @@ add_executable(tests_core
     render/ShadingDataTests.cpp
     render/ShadowAtlasTests.cpp
     render/ConemapTests.cpp
+    render/ParticleSlicesTests.cpp
     module/ModuleHeapTests.cpp
     module/ModuleLoaderTests.cpp
     script/ScriptHostTests.cpp
@@ -135,7 +136,8 @@ if(VT_BUILD_EDITOR)
     add_executable(tests_editor editor/EditorTests.cpp)
     target_link_libraries(tests_editor PRIVATE vt_editor_core GTest::gtest_main)
     target_compile_definitions(tests_editor PRIVATE
-        VT_EDITOR_FONT_DIR="${PROJECT_SOURCE_DIR}/editor/assets/fonts")
+        VT_EDITOR_FONT_DIR="${PROJECT_SOURCE_DIR}/editor/assets/fonts"
+        VT_SPIRE_DIR="${PROJECT_SOURCE_DIR}/demos/spire")
     vt_target_warnings(tests_editor)
     if(EMSCRIPTEN)
         target_link_options(tests_editor PRIVATE -sPTHREAD_POOL_SIZE=4 -sALLOW_MEMORY_GROWTH=1

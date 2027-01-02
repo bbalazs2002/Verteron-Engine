@@ -288,19 +288,24 @@ void EditorApp::LoadDemoScene() {
     RequestRedraw();
 }
 
-void EditorApp::LoadSpire() {
+void EditorApp::LoadSpire(SpireVariant variant) {
     if (!m_project) {
         return;
     }
     if (m_context->Mode() != EditorMode::Edit) {
         m_context->Stop();
     }
-    const DemoCopyResult copied = CopyDemoProject(kSpireDemoDir, kProjectRoot);
+    DemoCopyResult copied = CopyDemoProject(kSpireDemoDir, kProjectRoot);
+    if (copied.error.empty()) {
+        std::vector<std::string> rewritten; // already among the written files
+        copied.error = ApplySpireVariant(variant, kProjectRoot, rewritten);
+    }
     if (!copied.error.empty()) {
         VT_LOG_ERROR("editor: Spire: {}", copied.error);
         m_context->SetStatus("Spire could not be loaded (see the Output Log)");
         return;
     }
+    const SpireVariantInfo* test = FindSpireVariant(variant);
     m_project->FilesRemoved(copied.removed);
     m_project->FilesWritten(copied.written); // mirrored to a connected folder; saved with the project
     std::vector<std::string> paths;
@@ -317,8 +322,9 @@ void EditorApp::LoadSpire() {
     MarkProjectSaved();
     ++m_fileChanges; // the working copy differs from the server's save until the project is saved
     m_project->Build();
-    m_context->SetStatus("Spire loaded: its game code is building; press Play when it is ready");
-    VT_LOG_INFO("editor: Spire loaded ({} files written, {} removed)", copied.written.size(), copied.removed.size());
+    const std::string name = test != nullptr ? std::string("Spire (GPU test: ") + test->name + ")" : std::string("Spire");
+    m_context->SetStatus(name + " loaded: its game code is building; press Play when it is ready");
+    VT_LOG_INFO("editor: {} loaded ({} files written, {} removed)", name, copied.written.size(), copied.removed.size());
 }
 
 // ---- Server project --------------------------------------------------------------------------------------
@@ -326,6 +332,7 @@ void EditorApp::LoadSpire() {
 void EditorApp::OpenProject(const BridgeInfo& info) {
     m_project = std::make_unique<ProjectSession>(m_projectHost, info.projectName, info.manualLimit);
     m_autosaveSeconds = std::max(30u, info.autosaveSeconds);
+    m_engineVersion = info.engineVersion;
     m_projectAssets = std::make_unique<ProjectAssets>(*m_resources, m_gpu.Device(), *m_uploader, m_catalog, kProjectRoot);
     m_projectGeometry = std::make_unique<ProjectGeometry>(m_geometry, m_renderer->Geometry(), m_catalog, kProjectRoot);
     m_geometryEditor->SetProject(m_projectGeometry.get());
@@ -333,7 +340,7 @@ void EditorApp::OpenProject(const BridgeInfo& info) {
     m_animationEditor->SetProject(m_projectAnimations.get());
     m_context->SetProject(m_project.get());
     m_context->SetProjectRoot(kProjectRoot);
-    m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }, [this] { LoadSpire(); }});
+    m_shell->SetActions({[this] { NewScene(); }, [this] { LoadDemoScene(); }, [this](SpireVariant variant) { LoadSpire(variant); }});
     m_context->SetFileChangeHandler([this](const FileChangeSet& changes) {
         // The file manager changed the working copy: mirror it to the local folder, then reload what depends
         // on the files (models, curves, game code, the scene) and mark the project dirty.
@@ -364,8 +371,17 @@ void EditorApp::LoadProject() {
     m_projectGeometry->LoadAll(); // before the scene, which refers to the curves and surfaces by name
     m_projectAnimations->LoadAll(); // likewise the clips
     LoadInputMapFile();
-    // The game module first: the scene may hold its components.
-    m_gameCode->LoadFromProject(kProjectRoot);
+    // The game module first: the scene may hold its components. A module built for another engine is not run:
+    // it is built again, and the scene's game components wait for the new module.
+    const std::string outdated = GameCodeController::OutdatedModule(kProjectRoot, m_engineVersion);
+    m_moduleOutdated = !outdated.empty();
+    if (m_moduleOutdated) {
+        VT_LOG_WARN("game: the stored game code was built for engine {}; building it for engine {}",
+                    outdated == "none" ? std::string("(unknown)") : outdated, m_engineVersion);
+        m_project->Build();
+    } else {
+        m_gameCode->LoadFromProject(kProjectRoot);
+    }
     if (!LoadProjectScene()) {
         // A new project starts from the demo scene; the first save writes it into the project.
         LoadDemoScene();
@@ -386,6 +402,9 @@ void EditorApp::LoadProject() {
         }
     } else {
         MarkProjectSaved();
+        if (m_moduleOutdated) {
+            m_context->SetStatus("Game code built for an older engine: rebuilding it; press Play when it is ready");
+        }
     }
     ScanInputUsage();
     m_context->ProjectFilesChanged();
@@ -713,6 +732,12 @@ void EditorApp::ProcessProjectEvents() {
 
 void EditorApp::ReportBuild() {
     const BuildState state = m_project->BuildStatus();
+    if (m_moduleOutdated && state != BuildState::Succeeded) {
+        // No new module: the stored one is better than none (the build's errors are reported below).
+        VT_LOG_WARN("game: the game code could not be rebuilt; running the module built for an older engine");
+        m_gameCode->LoadFromProject(kProjectRoot);
+    }
+    m_moduleOutdated = false;
     for (const BuildDiagnostic& d : m_project->BuildDiagnostics()) {
         const std::string where = d.line > 0 ? Format("{}:{}:{}", d.file, d.line, d.column) : d.file;
         if (d.severity == "error") {

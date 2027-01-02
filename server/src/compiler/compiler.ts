@@ -26,6 +26,13 @@ export interface CompilerSettings {
     // is built). "local" (the SDK's vt tool): the developer's own environment, and Emscripten may build its
     // libraries on first use.
     mode?: "service" | "local";
+    // The engine release the service belongs to: part of every cache key, so that objects are never shared
+    // between engine versions, even where the toolchain and the SDK headers did not change.
+    engineVersion?: string;
+}
+
+export interface CompileOptions {
+    noCache?: boolean; // compile every file again (Force rebuild); the fresh objects replace the cached ones
 }
 
 export interface CompileResult {
@@ -153,7 +160,7 @@ export class GameCompiler {
             this.includeArgs = [...dirs.flatMap((d) => ["-isystem", d]), "-isystem", path.join(this.settings.sdkDir, "include")];
         }
         const sdkHeaders = await this.hashDirectory(path.join(this.settings.sdkDir, "include"));
-        this.toolchainId = sha256(version.output.split("\n")[0] ?? "", sdkHeaders, this.compileFlags.join(" "), this.linkFlags.join(" "), this.includeArgs.join(" "));
+        this.toolchainId = sha256(this.settings.engineVersion ?? "", version.output.split("\n")[0] ?? "", sdkHeaders, this.compileFlags.join(" "), this.linkFlags.join(" "), this.includeArgs.join(" "));
         return version.output.split("\n")[0] ?? "";
     }
 
@@ -161,7 +168,7 @@ export class GameCompiler {
         return this.toolchainId;
     }
 
-    async compile(files: SourceFile[]): Promise<CompileResult> {
+    async compile(files: SourceFile[], options: CompileOptions = {}): Promise<CompileResult> {
         const issues = validateFiles(files);
         if (issues.length > 0) {
             const diagnostics: Diagnostic[] = issues.map((issue) => ({ file: issue.file, line: issue.line, column: 0, severity: "error", message: issue.message }));
@@ -174,13 +181,13 @@ export class GameCompiler {
         }
         const jobDir = path.join(this.settings.workRoot, "job-" + randomBytes(8).toString("hex"));
         try {
-            return await this.compileIn(jobDir, files);
+            return await this.compileIn(jobDir, files, options.noCache === true);
         } finally {
             await rm(jobDir, { recursive: true, force: true });
         }
     }
 
-    private async compileIn(jobDir: string, files: SourceFile[]): Promise<CompileResult> {
+    private async compileIn(jobDir: string, files: SourceFile[], noCache: boolean): Promise<CompileResult> {
         for (const file of files) {
             const target = path.join(jobDir, file.path);
             await mkdir(path.dirname(target), { recursive: true });
@@ -200,7 +207,7 @@ export class GameCompiler {
             objects.push(object);
             const key = sha256(this.toolchainId, unit.path, unit.content, headerHash);
             const cached = path.join(this.settings.cacheDir, key.slice(0, 2), key + ".o");
-            if (await this.exists(cached)) {
+            if (!noCache && (await this.exists(cached))) {
                 await copyFile(cached, object);
                 const now = new Date();
                 await utimes(cached, now, now).catch(() => undefined); // recently used: kept by pruneCache

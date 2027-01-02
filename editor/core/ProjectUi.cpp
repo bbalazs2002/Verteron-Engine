@@ -51,7 +51,9 @@ void ProjectUi::HandleShortcuts() {
     if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, ImGuiInputFlags_RouteGlobal)) {
         m_actions.save(SaveKind::Manual, {}, {});
     }
-    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_B, ImGuiInputFlags_RouteGlobal)) {
+    if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_B, ImGuiInputFlags_RouteGlobal)) {
+        m_session.Build(true);
+    } else if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_B, ImGuiInputFlags_RouteGlobal)) {
         m_session.Build();
     }
 }
@@ -75,6 +77,12 @@ void ProjectUi::DrawFileMenuItems() {
     ImGui::Separator();
     if (ImGui::MenuItem("Build game code", "Ctrl+B", false, !m_session.Building())) {
         m_session.Build();
+    }
+    if (ImGui::MenuItem("Force rebuild", "Ctrl+Shift+B", false, !m_session.Building())) {
+        m_session.Build(true);
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("Compile every file of the game code again, without the server's cache of compiled files.");
     }
     if (m_actions.autoBuild && ImGui::MenuItem("Build on save", nullptr, m_actions.autoBuild())) {
         m_actions.setAutoBuild(!m_actions.autoBuild());
@@ -147,7 +155,7 @@ void ProjectUi::DrawUnavailableFileMenuItems() {
     };
     static constexpr Item kGroups[][5] = {
         {{"Save", "Ctrl+S"}, {"Save version...", nullptr}, {"Saves...", nullptr}, {nullptr, nullptr}, {nullptr, nullptr}},
-        {{"Build game code", "Ctrl+B"}, {"Build on save", nullptr}, {nullptr, nullptr}, {nullptr, nullptr}, {nullptr, nullptr}},
+        {{"Build game code", "Ctrl+B"}, {"Force rebuild", "Ctrl+Shift+B"}, {"Build on save", nullptr}, {nullptr, nullptr}, {nullptr, nullptr}},
         {{"Upload files...", nullptr}, {"Import project (.zip)...", nullptr}, {"Open local folder...", nullptr},
          {"Export project (.zip)", nullptr}, {"Export game (.zip)", nullptr}},
     };

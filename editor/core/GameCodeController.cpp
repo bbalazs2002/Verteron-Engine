@@ -185,6 +185,36 @@ std::string GameCodeController::WriteStarterCode(const std::string& root) {
     return path;
 }
 
+std::string GameCodeController::OutdatedModule(const std::string& root, const std::string& engineVersion) {
+    namespace fs = std::filesystem;
+    std::error_code error;
+    if (engineVersion.empty() || !fs::is_regular_file(fs::path(root) / kGameModulePath, error)) {
+        return {};
+    }
+    bool sources = false;
+    const fs::path sourceDir = fs::path(root) / "src";
+    if (fs::is_directory(sourceDir, error)) {
+        for (fs::recursive_directory_iterator it(sourceDir, error), end; !error && it != end; it.increment(error)) {
+            if (it->is_regular_file(error) && IsSourcePath(it->path().lexically_relative(root).generic_string())) {
+                sources = true;
+                break;
+            }
+        }
+    }
+    if (!sources) {
+        return {}; // nothing to build it from (a module made with the SDK): it runs as it is
+    }
+    NativeFileReader files;
+    std::string stamp = files.ReadText(root + "/" + kGameModuleStampPath).value_or(std::string());
+    while (!stamp.empty() && (stamp.back() == '\n' || stamp.back() == '\r' || stamp.back() == ' ')) {
+        stamp.pop_back();
+    }
+    if (stamp == engineVersion) {
+        return {};
+    }
+    return stamp.empty() ? std::string("none") : stamp;
+}
+
 bool GameCodeController::TakeBuildRequest(f64 now) {
     if (m_buildAt < 0.0 || now < m_buildAt) {
         return false;

@@ -114,8 +114,9 @@ public:
     void FilesRemoved(const std::vector<std::string>& paths);
     void SetDirty(bool dirty); // sent only when it changes (the page warns before closing with changes)
     void LeaveToProjects();
-    // Compiles the project's game code (src/) on the server; the result arrives as build events.
-    void Build();
+    // Compiles the project's game code (src/) on the server; the result arrives as build events. `force`
+    // compiles every file again instead of taking objects from the server's cache (Force rebuild).
+    void Build(bool force = false);
 
     // ---- Events ----
     ProjectEffects Apply(const JsonValue& event);

@@ -42,6 +42,7 @@ add_library(vt_core STATIC
     render/MaterialTable.cpp
     render/ShadowAtlas.cpp
     render/Conemap.cpp
+    render/ParticleSlices.cpp
     scene/LightSync.cpp
     scene/ModelInstance.cpp
     scene/Particles.cpp

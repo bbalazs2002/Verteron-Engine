@@ -6,7 +6,8 @@
 // Builds are transient and kept in memory: one app container serves the installation, and a build lost to
 // a restart is simply requested again (the editor reports it). Per project there is at most one waiting
 // build: a newer request replaces the sources of the waiting one, so saving several files in a row compiles
-// once.
+// once. A forced build (Force rebuild) asks the compiler service to compile every file again instead of
+// taking objects from its cache.
 
 import { randomUUID } from "node:crypto";
 
@@ -38,7 +39,7 @@ export interface CompileOutcome {
 
 // The compiler service as the app service sees it (HTTP in production, a fake in tests).
 export interface GameCompilerClient {
-    compile(files: BuildSource[]): Promise<CompileOutcome>;
+    compile(files: BuildSource[], options?: { noCache?: boolean }): Promise<CompileOutcome>;
 }
 
 export class CompilerBusyError extends Error {
@@ -60,6 +61,7 @@ export interface Build {
     createdAt: number;
     finishedAt: number | null;
     files: BuildSource[];
+    force: boolean; // compile without the object cache
 }
 
 export const BUILD_LIMITS = {
@@ -93,21 +95,23 @@ export class BuildService {
     async request(userId: string, projectId: string, body: unknown): Promise<Build> {
         await this.projects.owned(userId, projectId);
         const files = parseSources(body);
+        const force = (body as { force?: unknown }).force === true;
         this.sweep();
         if (!this.compiler) {
-            const build = this.create(userId, projectId, files);
+            const build = this.create(userId, projectId, files, force);
             this.finish(build, "unavailable", "This server has no compiler service; build the game code with the SDK and add build/game.wasm to the project.", "", [], null);
             return build;
         }
         const waiting = this.queue.map((id) => this.builds.get(id)!).find((b) => b.projectId === projectId);
         if (waiting) {
             waiting.files = files; // the newest sources win; one compile for a burst of saves
+            waiting.force ||= force;
             return waiting;
         }
         if (this.queue.length >= BUILD_LIMITS.maxQueued) {
             throw new HttpError(429, "Too many builds are waiting; try again in a minute.", "build_queue_full");
         }
-        const build = this.create(userId, projectId, files);
+        const build = this.create(userId, projectId, files, force);
         this.queue.push(build.id);
         void this.work();
         return build;
@@ -149,10 +153,10 @@ export class BuildService {
         for (const id of [...this.waiters.keys()]) this.notify(id);
     }
 
-    private create(userId: string, projectId: string, files: BuildSource[]): Build {
+    private create(userId: string, projectId: string, files: BuildSource[], force: boolean): Build {
         const build: Build = {
             id: randomUUID(), projectId, userId, state: "queued", message: "Waiting for the compiler", log: "",
-            diagnostics: [], module: null, createdAt: this.now(), finishedAt: null, files,
+            diagnostics: [], module: null, createdAt: this.now(), finishedAt: null, files, force,
         };
         this.builds.set(build.id, build);
         return build;
@@ -179,7 +183,7 @@ export class BuildService {
         const files = build.files;
         for (let attempt = 0; ; attempt++) {
             try {
-                const outcome = await compiler.compile(files);
+                const outcome = await compiler.compile(files, { noCache: build.force });
                 this.finish(build, outcome.ok ? "succeeded" : "failed", outcome.message, outcome.log, outcome.diagnostics, outcome.ok ? outcome.module : null);
                 return;
             } catch (error) {

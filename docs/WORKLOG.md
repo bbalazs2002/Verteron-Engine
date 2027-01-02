@@ -105,6 +105,32 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       from the ImGui frame: button, move and wheel events go straight to GameCodeController, a delivered press
       always gets its release, and UiPointer carries press/release edges (a click between two frames counts;
       the runtime uses them too). Spire's log calls used `%` instead of `%d`/`%s`.
+- [x] **GPU hang on shots, bisected with Spire variants (user, v0.8.6, 2027-01-01):** DXGI_ERROR_DEVICE_HUNG
+      still after a shot or a long run (Intel Iris Xe, D3D12); `?gpu=` runs were inconclusive (`nolights` hung,
+      the others survived once; lights had not changed for 4062 frames). The user's idea: Spire variants, each
+      without one feature. *File > Load demo > Spire GPU tests*: No particles, No game lights, No relief (no
+      cone step ray march), No shot effects, Minimal; the editor rewrites the copied scene/materials and the HUD
+      names the variant. Results (v0.8.7): Minimal, No shot effects, No relief, No particles played through;
+      No game lights hung twice in three runs. The common factor of every hang: particle emitters that come
+      and go (the muzzle flash and explosion copies). ParticleRenderer created a new particle buffer (and new
+      bind groups, resetting every particle) at each such change, several times a second while shooting.
+      Fixed: one pool with stable per-emitter slices (render/ParticleSlices, unit-tested): slices only for
+      drawn emitters, best-fit reuse of freed ranges, repacking before growing, a smaller pool when at most a
+      quarter is used, released after ~600 frames without emitters (the user asked for no wasted memory and
+      no early reservation); a new slice is cleared by its first dispatch.
+      v0.8.8 (user, 2027-01-02): a new project plays the full Spire through, repeatedly, also after reloading
+      demos in the same page; the user's old project (made with the first engine, moved through many engine
+      versions) hung even when only opened and played. Cause: the project's stored `build/game.wasm`, built by
+      an older engine, kept running (the editor never rebuilt it on open). After a recompile (a comment added to
+      every file, so no cached object was used) it played through. Ctrl+B before that took all 6 objects from
+      the cache; the key already covered the toolchain, the SDK headers' content and the flags, so whether that
+      build alone would have helped is not known. Fixed: the module stamp
+      (`build/game.engine`, rebuilt on open when it differs from the running engine), the engine version in the
+      compiler's cache key, *File > Force rebuild*. Whether the particle pool was also needed is open; it stays.
+- [x] **No typing in the code editor (user, v0.8.8, 2027-01-02):** Backspace and Ctrl+Z worked, characters
+      did not. Monaco takes text through Chrome's EditContext API: the focused element is a plain div, so the
+      engine's keydown handler did not see a text field and prevented the default action, which stops the text.
+      `vt_html_text_focus` now also counts elements with an `editContext` and anything inside `#vt-code`.
 - [x] **Spire menu not on Escape (user, 2027-01-01):** Escape kept failing (the browser keeps it while the
       pointer is locked). The menu is on P (P resumes too), the HUD shows "P  Menu" in the lower right corner,
       the guide and Spire.md say why; button clicks are logged.
@@ -403,3 +429,6 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
 | v0.8.4 | 2027-01-01 | fix: projects open again (the editor shell skips and ignores the website's aborted view transition); website: animated logo on the landing page, top menu highlights the current page, download page offers three SDK versions; SDK 0.8.1 unchanged |
 | v0.8.5 | 2027-01-01 | Spire menu on P with a HUD hint (Escape stays the browser's, documented); lost GPU device message names the last GPU data changes, `?gpu=noparticles,nolights,noshadows,noocclusion` diagnostics; Spire logs button clicks; SDK 0.8.1 unchanged |
 | v0.8.6 | 2027-01-01 | hidden game UI buttons no longer stay clicked (Spire restarted every frame); game mouse from the input events (no lost releases or fast clicks); Spire log format; website: landing page for signed-in users; SDK 0.8.1 unchanged |
+| v0.8.7 | 2027-01-01 | Spire GPU test variants (File > Load demo > Spire GPU tests: no particles, no game lights, no relief, no shot effects, minimal; the HUD names the variant); SDK 0.8.1 unchanged |
+| v0.8.8 | 2027-01-02 | particles in one pool with stable per-emitter slices (no new GPU buffer and particle reset per shot, the suspected cause of the DXGI_ERROR_DEVICE_HUNG hangs): only drawn emitters take room, freed ranges reused, repack before growing, shrink when mostly empty, release when unused; beacon sparks no longer restart at every shot; SDK 0.8.1 unchanged |
+| v0.8.9 | 2027-01-02 | game code built by an older engine is rebuilt: server builds write `build/game.engine`, a stored module with a missing or other engine stamp is rebuilt on project open (fixed the Spire DXGI_ERROR_DEVICE_HUNG in an older project); compiler object cache keyed by the engine release, File > Force rebuild (Ctrl+Shift+B); typing in the code editor works again (EditContext); SDK 0.8.1 unchanged |

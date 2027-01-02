@@ -2,6 +2,47 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.8.9: Game code built by an older engine is rebuilt
+
+A small release; the SDK (0.8.1, module ABI 8) is unchanged.
+
+- Every server build writes `build/game.engine` next to `build/game.wasm`. When a project is opened, a stored
+  module whose stamp is missing or names another engine is rebuilt before it runs (the old one runs only if the
+  build yields no module). This fixed the GPU hang (`DXGI_ERROR_DEVICE_HUNG`) in Spire seen in an older project,
+  which kept running a module compiled for an earlier engine. The first open of an older project after the
+  update starts one build.
+- The compiler's object cache key includes the engine release, and *File > Force rebuild* (Ctrl+Shift+B)
+  compiles every file without the cache. The File menu's build group: *Build game code*, *Force rebuild*,
+  *Build on save*.
+- Typing in the code editor works again (Chrome's EditContext input: characters were blocked while Backspace
+  and Ctrl+Z worked).
+
+- No new settings, volumes or migrations: updating from 0.8.8 needs no input (Installer 0.6.1 or newer).
+
+## New in 0.8.8: Particles without a new GPU buffer per shot
+
+A small release; the SDK (0.8.1, module ABI 8) is unchanged.
+
+- The Spire GPU test variants (v0.8.7) tied the GPU hangs (`DXGI_ERROR_DEVICE_HUNG`) to particle emitters that
+  come and go: every muzzle flash or explosion made the renderer create a new particle buffer and reset all
+  particles, several times a second while shooting.
+- Now the particles live in one pool with stable per-emitter slices: only drawn emitters take room, freed ranges
+  are reused, the pool is repacked before it grows, shrinks when mostly empty and is released when unused. The
+  beacon sparks no longer restart at every shot.
+
+- No new settings, volumes or migrations: updating from 0.8.7 needs no input (Installer 0.6.1 or newer).
+
+## New in 0.8.7: Spire GPU test variants
+
+A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
+
+- File > Load demo > Spire GPU tests loads Spire without one feature, to find what hangs the GPU on shots:
+  **No particles** (no particle emitter), **No game lights** (the game creates no light), **No relief** (no
+  cone step ray march), **No shot effects** (a shot spawns nothing) and **Minimal** (all of them and no
+  shadows). The HUD's bottom left corner names the variant.
+
+- No new settings, volumes or migrations: updating from 0.8.6 needs no input (Installer 0.6.1 or newer).
+
 ## New in 0.8.6: Clicks that do not stick, input independent of the frame
 
 A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.

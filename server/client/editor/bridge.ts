@@ -49,7 +49,7 @@ function start(boot: Bootstrap): void {
     const bridge = {
         ready: false,
         events,
-        info: () => ({ name: boot.project.name, manualSaveLimit: boot.manualSaveLimit, autosaveSeconds: AUTOSAVE_SECONDS }),
+        info: () => ({ name: boot.project.name, manualSaveLimit: boot.manualSaveLimit, autosaveSeconds: AUTOSAVE_SECONDS, engineVersion: boot.version }),
         request: (request: BridgeRequest) => {
             handle(request).catch((error: unknown) => {
                 emit({ type: "message", level: "error", text: error instanceof Error ? error.message : String(error) });
@@ -132,7 +132,7 @@ function start(boot: Bootstrap): void {
                 await workspace?.remove((request["paths"] as string[]) ?? []);
                 break;
             case "build":
-                builder?.request();
+                builder?.request(request["force"] === true);
                 break;
             case "dirty":
                 dirty = request["value"] === true;
@@ -346,7 +346,7 @@ function start(boot: Bootstrap): void {
         sync = new ProjectSync(api, boot, copy, emit);
         workspace = new Workspace(boot.project.id, copy, emit);
         code = new CodeEditor(copy, boot.staticBase, (path) => filesChanged([path], "code"));
-        builder = new GameBuilder(api, boot.project.id, copy, emit, (paths) => filesChanged(paths, "build"));
+        builder = new GameBuilder(api, boot.project.id, copy, emit, (paths) => filesChanged(paths, "build"), boot.version);
         (async () => {
             window.verteronTraceMark?.("loading the project files");
             const latest = await sync!.latestSaveId();

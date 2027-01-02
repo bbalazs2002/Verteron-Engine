@@ -2,8 +2,10 @@
 // the app service, follows the build with long-polls, writes the module into the working copy as
 // build/game.wasm and reports through bridge events:
 //   {type: "build", state: queued|running|succeeded|failed|unavailable, message, log, diagnostics}
-// followed, on success, by files_changed for build/game.wasm (the editor reloads the module from there).
-// One build at a time per page; a request during a build runs once more afterwards with the newest sources.
+// followed, on success, by files_changed for build/game.wasm (the editor reloads the module from there) and
+// build/game.engine, the engine version the module was built for (the editor rebuilds a module whose stamp
+// differs from the engine it runs). One build at a time per page; a request during a build runs once more
+// afterwards with the newest sources. A forced request (Force rebuild) compiles without the server's cache.
 
 import { Api, ApiError } from "./api.js";
 import type { Emit } from "./types.js";
@@ -19,12 +21,14 @@ interface BuildJson {
 }
 
 export const MODULE_PATH = "build/game.wasm";
+export const MODULE_STAMP_PATH = "build/game.engine";
 const SOURCE = /^src\/.+\.(?:cpp|cc|cxx|h|hpp|hh|inl)$/;
 const FINISHED = new Set(["succeeded", "failed", "unavailable"]);
 
 export class GameBuilder {
     private running = false;
     private again = false;
+    private force = false; // the next build compiles without the server's object cache
 
     constructor(
         private readonly api: Api,
@@ -32,9 +36,11 @@ export class GameBuilder {
         private readonly copy: WorkingCopy,
         private readonly emit: Emit,
         private readonly filesChanged: (paths: string[]) => void,
+        private readonly engineVersion: string,
     ) {}
 
-    request(): void {
+    request(force = false): void {
+        this.force ||= force;
         if (this.running) {
             this.again = true;
             this.emit({ type: "build", state: "queued", message: "Build queued after the current one" });
@@ -65,7 +71,9 @@ export class GameBuilder {
             return;
         }
         try {
-            let build = await this.api.json<BuildJson>("POST", `/projects/${this.projectId}/builds`, { files });
+            const force = this.force;
+            this.force = false;
+            let build = await this.api.json<BuildJson>("POST", `/projects/${this.projectId}/builds`, force ? { files, force } : { files });
             this.report(build);
             while (!FINISHED.has(build.state)) {
                 build = await this.api.json<BuildJson>("GET", `/builds/${build.id}?state=${encodeURIComponent(build.state)}`);
@@ -74,7 +82,8 @@ export class GameBuilder {
             if (build.state === "succeeded") {
                 const module = await this.api.bytes(`/builds/${build.id}/module`);
                 this.copy.write(MODULE_PATH, module);
-                this.filesChanged([MODULE_PATH]);
+                this.copy.write(MODULE_STAMP_PATH, new TextEncoder().encode(this.engineVersion + "\n"));
+                this.filesChanged([MODULE_PATH, MODULE_STAMP_PATH]);
             }
         } catch (error) {
             const e = error instanceof ApiError ? error : new ApiError(0, (error as Error).message, "error");

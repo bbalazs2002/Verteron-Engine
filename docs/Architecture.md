@@ -1,6 +1,6 @@
 # Verteron Engine — Architektúra
 
-> Állapot: **2027-01-01**, v0.8.6 után. A fejezetek elején az **Állapot** sor mondja meg, mi készült el és mi
+> Állapot: **2027-01-02**, v0.8.9 után. A fejezetek elején az **Állapot** sor mondja meg, mi készült el és mi
 > terv még; a részletes haladás és a nyitott tételek a [WORKLOG.md](WORKLOG.md)-ben vannak.
 > Referencia: `reference/ConeStepMapping_thesis` (*thesis*), `reference/Geommod_Beadendo_2` (*Geommod*).
 > Nyelv: ez a terv magyar; a dokumentáció, a kódkommentek, a felület szövegei, a mappák és a fájlok nevei
@@ -422,8 +422,17 @@ részecskék. Tervben: skinning; a fejlett, Jolttal csatolt szimulációk az M9-
   helyeken (dinamikus offset). Szimuláció az első compute menetben (kibocsátónként egy dispatch, részecskénként
   egy szál: születés PCG-hash véletlenekkel a képkockán belül szétszórva, majd gyorsulás, közegellenállás,
   mozgás); rajzolás a forward után, a görbevonalak előtt a HDR képbe: részecskénként kamera felé forduló
-  négyzet, puha korong, premultiplikált szín, mélységteszttel, írás nélkül. Új elrendezés (kibocsátó jön,
-  megy vagy átméreteződik) üres pufferrel indul. Egy képkocka második renderje (Camera Preview) csak rajzol.
+  négyzet, puha korong, premultiplikált szín, mélységteszttel, írás nélkül. A részecskék egy közös poolban
+  vannak; az elhelyezést a CPU-n a `render/ParticleSlices` dönti el: szeletet csak a rajzolt kibocsátó kap (egy
+  rejtett sablon vagy egy később megjelenő kibocsátó addig nem foglal helyet), és megtartja, amíg rajzolódik; új
+  (vagy átméretezett) kibocsátó a legjobban illeszkedő szabad tartományt kapja (a felszabadultak összeolvadnak),
+  amelyet az első dispatch kiürít (`ids.z`, friss szelet). Ha nincs elég nagy szabad tartomány, az élő szeletek
+  egymás mellé tömörülnek, és a pool csak akkor nő, ha így sem férnek el; ha a szeletek legfeljebb a negyedét
+  használják, kisebb poolba tömörülnek (legalább 4096 részecske). Tömörítéskor a renderelő új puffert kér, és
+  a szeleteket átmásolja; kibocsátó nélkül ~600 képkocka után a poolt elengedi. Így a jövő-menő kibocsátók
+  (egy lövés torkolattüze) nem hoznak létre GPU-puffert, és a többiek részecskéit sem nullázzák (v0.8.8 előtt
+  minden változás új puffert kért: a GPU-lefagyásos lövések közös pontja). Egy képkocka második renderje
+  (Camera Preview) csak rajzol.
 - **Szerkesztő:** *Create > Particle emitter* (az Outliner menüjében is). Edit módban csak a kijelölt kibocsátók
   futnak előnézetként (a többi nem látszik, így a tétlen szerkesztő tétlen marad), Play-ben mind, Pause
   megállítja, Play és Stop üresen indul. A játékkód `vt::ParticleEmitter`-ként éri el (SDK 0.7.0).
@@ -776,7 +785,15 @@ sequenceDiagram
   `#line`, `#pragma` (az `once` kivételével), `_Pragma`, `__has_include`; inline assembly; `EM_JS`/`EM_ASM`;
   egyedi import/export nevek; `thread_local`; tokenösszefűzés (`##`).
 - Fordítás: rögzített kapcsolók, `-nostdinc`, az em++ saját include-listája, minimális környezet, fájlonkénti
-  időkorlát, tartalom szerinti objektum-gyorsítótár (`compile_cache` kötet, LRU, 512 MB).
+  időkorlát, tartalom szerinti objektum-gyorsítótár (`compile_cache` kötet, LRU, 512 MB). A kulcs része a
+  motor kiadásának verziója is (`VERTERON_VERSION`), a fordító, az SDK-headerek tartalma és a kapcsolók
+  mellett, így két motorverzió sosem osztozik objektumon. *File > Force rebuild* (Ctrl+Shift+B) a
+  gyorsítótár nélkül fordít (`{force: true}` → `{noCache: true}`); a friss objektumok felülírják a régieket.
+- Modul-bélyeg: minden szerveres build a `build/game.wasm` mellé a `build/game.engine` fájlba írja a motor
+  verzióját. Projekt megnyitásakor a szerkesztő nem futtat olyan tárolt modult, amelynek a bélyege hiányzik
+  vagy más motort nevez, ha a projektben van forrás: újrafordítja, a jelenet játékkomponensei addig
+  várakoznak; ha a build nem ad modult (hiba, fordító nélküli szerver), a tárolt modul fut figyelmeztetéssel.
+  (v0.8.9 előtt a régebbi motorral fordított, a projektben mentett modul futott tovább.)
 
 ### 11.4 Saját modulbetöltő (szivárgásmentes hot reload)
 
@@ -982,7 +999,12 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
   belső nézetes mintajátékot (jelenet, játékkód, input map; [games/Spire.md](games/Spire.md)) a nyitott
   projektbe: megerősítés után a `demos/spire` fájljai (a szerkesztőbe ágyazva) felülírják a projektéit, a
   projekt saját `src/` fájljai törlődnek, majd a szokásos fájlváltozás-folyamat betölti az asseteket, és a
-  kód lefordul. Projekt nélkül (demó módban) a menüpont tiltott.
+  kód lefordul. Projekt nélkül (demó módban) a menüpont tiltott. A *Spire GPU tests* almenü a Spire egy-egy
+  funkció nélküli változatát tölti be (GPU-lefagyás keresésére): *No particles* (egy emitter sem), *No game
+  lights* (a játék által másolt sablonoknak nincs fénye, így a játék nem hoz létre fényt), *No relief* (a
+  `Spire.mtl` `disp` sorai nélkül: nincs cone step ray march), *No shot effects* (nincs `spire::Template`: a
+  lövés semmit sem hoz létre), *Minimal* (mind, és árnyék sem). A szerkesztő a bemásolt fájlokat írja át
+  (`ApplySpireVariant`, `editor/core/SampleGame`), és a HUD bal alsó sarkába kiírja a változat nevét.
 - **Kijelölés Play és Pause módban: nincs.** A Play gomb megszünteti a kijelölést; sem az Outlinerben, sem a
   viewportban nem lehet kijelölni (a közben létrehozott entitás sem marad kijelölve). Stop után üres a kijelölés.
 

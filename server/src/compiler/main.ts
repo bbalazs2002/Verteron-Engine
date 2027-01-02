@@ -1,7 +1,7 @@
 // The compiler service (Architecture 11.3, image verteron-compiler). It runs on the stack's internal
 // network only, has no database access and no secrets but the shared token that the app service sends.
-//   POST /compile  {files: [{path, content}]}  ->  {ok, message, log, diagnostics, module (base64) | null}
-//   GET  /healthz                              ->  {status, version, toolchain}
+//   POST /compile  {files: [{path, content}], noCache?}  ->  {ok, message, log, diagnostics, module (base64) | null}
+//   GET  /healthz                                        ->  {status, version, toolchain}
 // One job at a time; a few more wait, the rest get 503 (the app service retries later).
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -42,6 +42,7 @@ const settings = {
     compileTimeoutMs: Number.parseInt(env("COMPILER_UNIT_TIMEOUT_S", "60"), 10) * 1000,
     linkTimeoutMs: 60_000,
     maxModuleBytes: 8 * 1024 * 1024,
+    engineVersion: version,
 };
 await mkdir(settings.workRoot, { recursive: true });
 const compiler = new GameCompiler(settings);
@@ -84,7 +85,7 @@ function readBody(request: IncomingMessage): Promise<string | null> {
     });
 }
 
-function parseFiles(text: string): SourceFile[] | null {
+function parseRequest(text: string): { files: SourceFile[]; noCache: boolean } | null {
     let body: unknown;
     try {
         body = JSON.parse(text);
@@ -99,7 +100,7 @@ function parseFiles(text: string): SourceFile[] | null {
         if (typeof path !== "string" || typeof content !== "string") return null;
         result.push({ path, content });
     }
-    return result;
+    return { files: result, noCache: (body as { noCache?: unknown }).noCache === true };
 }
 
 const server = createServer((request, response) => {
@@ -121,8 +122,8 @@ const server = createServer((request, response) => {
             send(response, 413, { error: "request too large" });
             return;
         }
-        const files = parseFiles(text);
-        if (!files) {
+        const parsed = parseRequest(text);
+        if (!parsed) {
             send(response, 400, { error: "expected {files: [{path, content}]}" });
             return;
         }
@@ -134,7 +135,7 @@ const server = createServer((request, response) => {
         const job = running.then(async () => {
             waiting--;
             const started = Date.now();
-            const result = await compiler.compile(files);
+            const result = await compiler.compile(parsed.files, { noCache: parsed.noCache });
             jobs++;
             if (jobs % 20 === 0) await compiler.pruneCache(cacheBytes);
             console.log(`compile: ${result.ok ? "ok" : "failed"} in ${Date.now() - started} ms (${result.compiledUnits} compiled, ${result.cachedUnits} cached)`);

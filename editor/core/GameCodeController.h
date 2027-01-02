@@ -24,6 +24,8 @@
 namespace vt::editor {
 
 inline constexpr const char* kGameModulePath = "build/game.wasm";
+// The engine version the module was built for (one line), written next to it by every server build.
+inline constexpr const char* kGameModuleStampPath = "build/game.engine";
 inline constexpr const char* kGameSourceDir = "src/";
 
 class GameCodeController {
@@ -43,6 +45,11 @@ public:
     void OnFilesChanged(const std::string& root, const std::vector<std::string>& paths, f64 now);
     // Unloads the module (project closed or replaced).
     void Unload();
+    // Whether <root>/build/game.wasm has to be built again before it runs on `engineVersion`: the project has
+    // game code and a module whose stamp (kGameModuleStampPath) is missing or names another engine. Returns
+    // the stamp's version ("none" without one) if so, empty if the module can run. An objects cache hit does
+    // not make an old module current: the module itself was linked for the engine in its stamp.
+    static std::string OutdatedModule(const std::string& root, const std::string& engineVersion);
     // Writes the starter game code (src/game.cpp) into a project without sources. Returns the written
     // project path, or empty if the project already has game code.
     static std::string WriteStarterCode(const std::string& root);

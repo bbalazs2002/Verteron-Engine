@@ -1,6 +1,7 @@
 // Particle simulation (gpu/ParticleRenderer.h): one dispatch per emitter, one invocation per particle of its
-// slice. The ring slots from `spawn start` (wrapping) up to the spawned count get new particles; the others
-// integrate: velocity += acceleration * dt, then drag, then position += velocity * dt.
+// slice. The ring slots from `spawn start` (wrapping) up to the spawned count get new particles; in a fresh slice
+// the others are cleared (dead), otherwise they integrate: velocity += acceleration * dt, then drag, then
+// position += velocity * dt.
 
 #include "particles/particle_types.wgsl"
 
@@ -59,6 +60,11 @@ fn cs_simulate(@builtin(global_invocation_id) id : vec3u) {
     let ring = (index + capacity - emitter.slice.z) % capacity;
     if (ring < emitter.slice.w) {
         particles[slot] = spawn(index, dt);
+        return;
+    }
+    if (emitter.ids.z != 0u) {
+        // A fresh slice (a new emitter): the pool range may hold another emitter's old particles.
+        particles[slot] = Particle(vec4f(0.0), vec4f(0.0));
         return;
     }
     var p = particles[slot];
