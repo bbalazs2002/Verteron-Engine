@@ -17,7 +17,7 @@ const dir = mkdtempSync(path.join(tmpdir(), "auth-theme-"));
 try {
     mkdirSync(path.join(dir, "fonts"));
     cpSync(path.join(repo, "server/auth-theme/style.css"), path.join(dir, "style.css"));
-    cpSync(path.join(repo, "docs/design/logos/verteron-logo-dark-animated.svg"), path.join(dir, "logo.svg"));
+    cpSync(path.join(repo, "docs/design/logos/verteron-logo-dark-loop.svg"), path.join(dir, "logo.svg"));
     for (const font of ["Inter-Regular.ttf", "Inter-SemiBold.ttf", "VerteronDisplay-Regular.ttf"]) {
         cpSync(path.join(repo, "editor/assets/fonts", font), path.join(dir, "fonts", font));
     }
