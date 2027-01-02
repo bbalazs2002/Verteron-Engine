@@ -4,7 +4,7 @@ The Verteron SDK builds game code on your own computer, with the same settings a
 offline, to use your own IDE, or with a server that has no compiler service. You do not need it to write game
 code in the online editor.
 
-## Status: stable since 1.0.0
+## Status
 
 SDK **1.0.0** is the first stable version (the same API and module ABI 8 as 0.8.1; games built with SDK 0.8.x keep
 working). Within 1.x your game code keeps working; only a new major version breaks. A release is stable only when its

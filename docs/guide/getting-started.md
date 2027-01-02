@@ -2,7 +2,7 @@
 
 Create a project in the browser, look around in the editor, and run a first change to the game code.
 
-> Verteron is **experimental**: project files and the game API can still change between versions. Keep a copy of
+> Verteron is **stable** since 1.0.0: project files and the game API stay compatible within 1.x. Keep a copy of
 > important projects with *File > Export project (.zip)*.
 
 ## 1. Check your browser
