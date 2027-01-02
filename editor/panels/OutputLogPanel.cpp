@@ -108,6 +108,10 @@ void OutputLogPanel::OnGui(EditorContext& context) {
 
     ImGui::PushStyleColor(ImGuiCol_ChildBg, Palette::Bg);
     ImGui::BeginChild("lines", ImVec2(0, 0), ImGuiChildFlags_Borders);
+    // Auto-scroll follows new lines only while the view is at the end (as of the last frame): scrolling up with
+    // the wheel stops it, scrolling back to the end resumes it (a steady stream of lines no longer pins the view).
+    // The scroll limit is a frame behind the content, so "at the end" allows a couple of lines.
+    const bool atEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 2.0f * ImGui::GetTextLineHeightWithSpacing();
     ImGui::PushFont(EditorTheme::Fonts().mono, FontSize::Mono);
     ImFont* font = ImGui::GetFont();
     const f32 fontSize = ImGui::GetFontSize();
@@ -200,7 +204,7 @@ void OutputLogPanel::OnGui(EditorContext& context) {
     if (selectAll) {
         m_selected.insert(shown.begin(), shown.end());
     }
-    if (fresh && m_autoScroll) {
+    if (fresh && m_autoScroll && atEnd) {
         ImGui::SetScrollHereY(1.0f);
     }
     ImGui::PopFont();

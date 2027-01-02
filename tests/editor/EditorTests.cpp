@@ -28,6 +28,7 @@
 #include "core/InterfaceScale.h"
 #include "panels/BuiltinPanels.h"
 #include "panels/CameraPreviewPanel.h"
+#include "panels/OutputLogPanel.h"
 #include "panels/CodeEditorPanel.h"
 #include "panels/InputPanel.h"
 #include "core/EntityType.h"
@@ -1090,6 +1091,59 @@ TEST(OutputLog, LinesAsClipboardText) {
                                                 {LogLevel::Error, "game: stopped", 3}};
     EXPECT_EQ(LogLinesText(lines), "project: saved\nwarning: shader: slow path\nerror: game: stopped\n");
     EXPECT_EQ(LogLinesText({}), "");
+}
+
+// Auto-scroll follows new lines only at the end: after scrolling up, a steady stream of lines leaves the view.
+TEST_F(EditorFixture, OutputLogAutoScrollOnlyAtTheEnd) {
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui_ImplNullPlatform_Init();
+    ImGui_ImplNullRender_Init();
+    ImGui::GetIO().DisplaySize = ImVec2(800, 600);
+    ImGui::GetIO().IniFilename = nullptr; // no imgui.ini from tests
+    EditorTheme::LoadFonts(VT_EDITOR_FONT_DIR, 1.0f);
+    auto buffer = std::make_shared<LogBuffer>();
+    OutputLogPanel panel(buffer);
+    ImGuiWindow* lines = nullptr;
+    auto draw = [&] {
+        ImGui_ImplNullRender_NewFrame();
+        ImGui_ImplNullPlatform_NewFrame();
+        ImGui::NewFrame();
+        ImGui::SetNextWindowSize(ImVec2(400, 200));
+        ImGui::Begin("log");
+        panel.OnGui(context);
+        ImGui::End();
+        ImGui::Render();
+        for (ImGuiWindow* window : GImGui->Windows) {
+            if (std::string_view(window->Name).find("/lines") != std::string_view::npos) {
+                lines = window;
+            }
+        }
+    };
+    for (int i = 0; i < 200; ++i) {
+        buffer->Append(LogLevel::Info, "line " + std::to_string(i));
+    }
+    draw();
+    draw();
+    ASSERT_NE(lines, nullptr);
+    EXPECT_GT(lines->ScrollMax.y, 100.0f);
+    EXPECT_NEAR(lines->Scroll.y, lines->ScrollMax.y, 1.0f); // followed to the end
+    ImGui::SetScrollY(lines, 0.0f); // the wheel scrolled up
+    draw();
+    for (int i = 0; i < 5; ++i) {
+        buffer->Append(LogLevel::Info, "more");
+        draw();
+    }
+    EXPECT_LT(lines->Scroll.y, 1.0f); // stays where the user scrolled
+    ImGui::SetScrollY(lines, lines->ScrollMax.y); // back at the end: follows again
+    draw();
+    buffer->Append(LogLevel::Info, "last");
+    draw();
+    draw();
+    EXPECT_NEAR(lines->Scroll.y, lines->ScrollMax.y, 1.0f);
+    ImGui_ImplNullRender_Shutdown();
+    ImGui_ImplNullPlatform_Shutdown();
+    ImGui::DestroyContext();
 }
 
 TEST(ProjectSession, BuildRequestsAndResults) {
