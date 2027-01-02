@@ -2,6 +2,19 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 0.8.8: Particles without a new GPU buffer per shot
+
+A small release; the SDK (0.8.1, module ABI 8) is unchanged.
+
+- The Spire GPU test variants (v0.8.7) tied the GPU hangs (`DXGI_ERROR_DEVICE_HUNG`) to particle emitters that
+  come and go: every muzzle flash or explosion made the renderer create a new particle buffer and reset all
+  particles, several times a second while shooting.
+- Now the particles live in one pool with stable per-emitter slices: only drawn emitters take room, freed ranges
+  are reused, the pool is repacked before it grows, shrinks when mostly empty and is released when unused. The
+  beacon sparks no longer restart at every shot.
+
+- No new settings, volumes or migrations: updating from 0.8.7 needs no input (Installer 0.6.1 or newer).
+
 ## New in 0.8.7: Spire GPU test variants
 
 A small release; the engine and the SDK (0.8.1, module ABI 8) are unchanged.
