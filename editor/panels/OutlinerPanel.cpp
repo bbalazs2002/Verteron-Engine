@@ -203,6 +203,9 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
         if (hiddenInEditor) {
             ImGui::PopStyleColor();
         }
+        const bool rowClicked = ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen();
+        const bool rowDoubleClicked = ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
+        DrawRowInteractions(context, entity, name);
         const f32 rowTop = ImGui::GetItemRectMin().y;
         if (selected) {
             // Beam outline of the selected row (VisualDesign 3: Header colour + outline at 55 %).
@@ -210,7 +213,7 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
             draw->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), Palette::Rgb(0xf59e0b, 140), 4.0f);
         }
         // No selection while the scene plays (Play and Pause), as in the viewport.
-        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen() && context.Mode() == EditorMode::Edit) {
+        if (rowClicked && context.Mode() == EditorMode::Edit) {
             const ImGuiIO& io = ImGui::GetIO();
             if (io.KeyCtrl || io.KeySuper) {
                 context.GetSelection().Toggle(entity);
@@ -220,7 +223,7 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
                 context.GetSelection().Set(entity);
             }
         }
-        if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && children.empty()) {
+        if (rowDoubleClicked && children.empty()) {
             BeginRename(context, entity);
         }
         const f32 eye = ImGui::GetFrameHeight();
@@ -235,8 +238,20 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
         m_scrollTo = kNullEntity;
     }
 
-    // Drag source and drop target (reparenting).
-    if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
+    if (open && !children.empty()) {
+        for (const Entity child : children) {
+            if (world.IsAlive(child) && (!filtering || MatchesFilter(context, child))) {
+                DrawNode(context, child, filtering);
+            }
+        }
+        ImGui::TreePop();
+    }
+    ImGui::PopID();
+}
+
+void OutlinerPanel::DrawRowInteractions(EditorContext& context, Entity entity, const std::string& name) {
+    // Drag source and drop target (reparenting: drop onto a group or any entity to move it inside).
+    if (context.Mode() == EditorMode::Edit && ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
         ImGui::SetDragDropPayload(kDragType, &entity, sizeof(Entity));
         const usize count = context.GetSelection().Contains(entity) ? context.TopmostSelected().size() : 1;
         if (count > 1) {
@@ -261,16 +276,6 @@ void OutlinerPanel::DrawNode(EditorContext& context, Entity entity, bool filteri
         DrawContextMenu(context, entity);
         ImGui::EndPopup();
     }
-
-    if (open && !children.empty()) {
-        for (const Entity child : children) {
-            if (world.IsAlive(child) && (!filtering || MatchesFilter(context, child))) {
-                DrawNode(context, child, filtering);
-            }
-        }
-        ImGui::TreePop();
-    }
-    ImGui::PopID();
 }
 
 void OutlinerPanel::DrawContextMenu(EditorContext& context, Entity entity) {
@@ -303,7 +308,24 @@ void OutlinerPanel::DrawContextMenu(EditorContext& context, Entity entity) {
         ImGui::EndMenu();
     }
     if (entity.IsNull()) {
+        ImGui::Separator();
+        if (ImGui::MenuItem("Paste", "Ctrl+V", false, context.CanPaste())) {
+            context.Paste(kNullEntity);
+        }
         return;
+    }
+    ImGui::Separator();
+    if (ImGui::MenuItem("Cut", "Ctrl+X")) {
+        context.CutSelection();
+    }
+    if (ImGui::MenuItem("Copy", "Ctrl+C")) {
+        context.CopySelection();
+    }
+    if (ImGui::MenuItem("Paste", "Ctrl+V", false, context.CanPaste())) {
+        context.Paste(ParentOf(context.GetWorld(), entity));
+    }
+    if (ImGui::MenuItem("Paste as child", nullptr, false, context.CanPaste())) {
+        context.Paste(entity);
     }
     ImGui::Separator();
     if (ImGui::MenuItem("Rename", "F2")) {

@@ -84,7 +84,7 @@ export function loadAuthConfig(source: Record<string, string | undefined> = proc
 
 export function loadConfig(overrides: Partial<Config> = {}): Config {
     const config: Config = {
-        version: env("VERTERON_VERSION", "0.8.9"),
+        version: env("VERTERON_VERSION", "0.9.0"),
         host: env("HOST", "0.0.0.0"),
         port: intEnv("PORT", 2580),
         databaseUrl: process.env["DATABASE_URL"] ? String(process.env["DATABASE_URL"]) : null,

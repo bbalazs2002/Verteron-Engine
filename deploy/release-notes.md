@@ -1,6 +1,36 @@
-Install or update with the [Installer](https://github.com/bbalazs2002/Installer) (0.6.1 or newer since
-Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
-`image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
+Install or update with the [Installer](https://github.com/bbalazs2002/Installer) (1.3.0 or newer with its `auth`
+module 1.3.0 since Verteron 0.9.0): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
+`image-compiler.tar.gz`, `auth-theme.tar.gz`, `migrations.txt` and `SHA256SUMS`.
+
+## New in 0.9.0: Central sign-in
+
+A minor release, because updating needs new input; the SDK (0.8.1, module ABI 8) is unchanged.
+
+Central sign-in:
+
+- **Needs Installer 1.3.0 and its `auth` module 1.3.0** (`deploy.json` schema 3). The update asks for the site's
+  public address (`--auth-public-url https://<subdomain>`).
+- People sign in with the central account (password and authenticator app), by invitation only:
+  `installer auth invite add verteron --email ADDRESS`. **Nobody can sign in until they are invited, the maintainer
+  too.**
+- Everybody signs in again. Projects of earlier accounts are taken over on the *Account* page.
+- *Sign out* signs out of every application on the device. `VERTERON_REGISTRATION` is gone.
+- When a session ends while the editor is open, signing in on another tab lets the next save through.
+- New migration `0002_central_auth.sql`; a new release file, `auth-theme.tar.gz`.
+
+Editor:
+
+- Outliner: dragging onto a group or entity and the right-click menu now work on the whole row (before, only on the
+  eye button at the row's end).
+- Entity clipboard: *Cut* / *Copy* / *Paste* (Ctrl+X/C/V, in the *Edit* menu and the Outliner menu, which also has
+  *Paste as child*). A paste is one undo step, and pasted entities keep their world position.
+- Loading screen: the animated SVG logo again (sharp and shown at once, no broken-image placeholder); it may pause
+  briefly while the editor starts.
+
+Website:
+
+- The animated logo's grid bends on the same clock as the rest of the animation (it was drawn bent in the first
+  frames).
 
 ## New in 0.8.9: Game code built by an older engine is rebuilt
 

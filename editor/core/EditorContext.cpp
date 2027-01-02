@@ -426,6 +426,39 @@ void EditorContext::DuplicateSelection() {
         [roots](World& world) { return DuplicateSubtrees(world, roots); }, count));
 }
 
+void EditorContext::CopySelection() {
+    const std::vector<Entity> roots = TopmostSelected();
+    if (roots.empty()) {
+        return;
+    }
+    const usize count = m_clipboard.Copy(m_world, Hierarchy(), roots);
+    SetStatus(count == 1 ? std::string("Copied 1 entity") : Format("Copied {} entities", count));
+}
+
+void EditorContext::CutSelection() {
+    if (m_selection.Empty()) {
+        return;
+    }
+    CopySelection();
+    DeleteSelection();
+}
+
+Entity EditorContext::PasteParent() const {
+    const Entity primary = m_selection.Primary();
+    return m_world.IsAlive(primary) ? ParentOf(m_world, primary) : kNullEntity;
+}
+
+void EditorContext::Paste(Entity parent) {
+    if (m_clipboard.Empty() || m_mode != EditorMode::Edit) {
+        return;
+    }
+    const usize count = m_clipboard.RootCount();
+    const EntityClipboard clipboard = m_clipboard; // the command keeps its own copy until it has run
+    Execute(std::make_unique<CreateEntitiesCommand>(
+        count == 1 ? "Paste" : "Paste " + std::to_string(count) + " entities",
+        [clipboard, parent](World& world) { return clipboard.Paste(world, parent); }, count));
+}
+
 void EditorContext::Reparent(Entity entity, Entity parent) {
     Execute(MakeReparent(m_world, entity, parent));
 }

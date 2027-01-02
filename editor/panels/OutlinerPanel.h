@@ -20,6 +20,9 @@ private:
     void DrawEye(EditorContext& context, Entity entity, bool hidden, f32 rowTop, f32 size);
     void DrawNode(EditorContext& context, Entity entity, bool filtering);
     void DrawContextMenu(EditorContext& context, Entity entity);
+    // Drag source, drop target and context menu of the row item drawn last (the tree node itself: the type
+    // tag and the eye button come after it and must not take these over).
+    void DrawRowInteractions(EditorContext& context, Entity entity, const std::string& name);
     bool MatchesFilter(EditorContext& context, Entity entity) const;
     void BeginRename(EditorContext& context, Entity entity);
 

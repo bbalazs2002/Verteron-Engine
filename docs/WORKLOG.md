@@ -127,6 +127,16 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       build alone would have helped is not known. Fixed: the module stamp
       (`build/game.engine`, rebuilt on open when it differs from the running engine), the engine version in the
       compiler's cache key, *File > Force rebuild*. Whether the particle pool was also needed is open; it stays.
+- [x] **Outliner groups, dragging and context menu (user, 2027-01-02):** groups (*Create > Group*, Ctrl+G) and
+      a context menu existed, but the row's drag source, drop target and context menu were attached to the eye
+      button drawn after the tree node (ImGui uses the last item), so dragging onto a group and right-clicking
+      worked only on the eye. They now follow the tree node. New: the entity clipboard (Cut / Copy / Paste,
+      Paste as child; Ctrl+X/C/V, Edit menu), editor/core/EntityClipboard, tested.
+- [x] **Loader back to the SVG logo (user, v0.8.9, 2027-01-02):** the WebP loader showed a broken-image
+      placeholder before the intro arrived and still stuttered. The user asked for the original: the animated
+      SVG (sharp, shown at once, preloaded), accepting a short pause during start-up. The shell is the 242b94a
+      loader again (main() waits until the logo is painted, at most 1.5 s) with the later view-transition
+      handling kept; the WebP files and the Loader logo workflow stay, unused.
 - [x] **No typing in the code editor (user, v0.8.8, 2027-01-02):** Backspace and Ctrl+Z worked, characters
       did not. Monaco takes text through Chrome's EditContext API: the focused element is a plain div, so the
       engine's keydown handler did not see a text field and prevented the default action, which stops the text.
@@ -432,3 +442,4 @@ TypeScript), *File > Export game*, `HOSTING.md` and `serve.py` in the package, g
 | v0.8.7 | 2027-01-01 | Spire GPU test variants (File > Load demo > Spire GPU tests: no particles, no game lights, no relief, no shot effects, minimal; the HUD names the variant); SDK 0.8.1 unchanged |
 | v0.8.8 | 2027-01-02 | particles in one pool with stable per-emitter slices (no new GPU buffer and particle reset per shot, the suspected cause of the DXGI_ERROR_DEVICE_HUNG hangs): only drawn emitters take room, freed ranges reused, repack before growing, shrink when mostly empty, release when unused; beacon sparks no longer restart at every shot; SDK 0.8.1 unchanged |
 | v0.8.9 | 2027-01-02 | game code built by an older engine is rebuilt: server builds write `build/game.engine`, a stored module with a missing or other engine stamp is rebuilt on project open (fixed the Spire DXGI_ERROR_DEVICE_HUNG in an older project); compiler object cache keyed by the engine release, File > Force rebuild (Ctrl+Shift+B); typing in the code editor works again (EditContext); SDK 0.8.1 unchanged |
+| v0.9.0 | 2027-01-02 | central sign-in with the Installer's auth module (needs Installer 1.3.0 and auth 1.3.0, deploy.json schema 3; invitation only, `installer auth invite add verteron --email ADDRESS`; `VERTERON_REGISTRATION` removed; migration `0002_central_auth.sql`; new release file `auth-theme.tar.gz`; projects of earlier accounts taken over on the Account page); Outliner drag and context menu on the whole row, entity Cut / Copy / Paste (Ctrl+X/C/V, Paste as child, one undo step, world position kept); editor loader: the animated SVG logo again; SDK 0.8.1 unchanged |

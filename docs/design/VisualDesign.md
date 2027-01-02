@@ -64,10 +64,10 @@ pixel ratio. The top bar shows the mark (`editor/assets/brand/verteron-mark-64.p
 `verteron-mark-1024.png` by `tools/make_editor_icon.py`) and the wordmark in **Verteron Display**, the
 logo's titling face (`VerteronDisplay-Regular.ttf` in the editor and on the website's top bar). It is
 for titles only (the wordmark, headings), never running text or UI labels: it reads poorly at length. The
-editor's loading screen uses `verteron-logo-dark-animated.svg` rendered as two animated WebP files,
-`verteron-logo-dark-intro.webp` (played once, 7.2 s) and `verteron-logo-dark-loop.webp` (the seamless 6.4 s
-idle loop): an SVG animation stops while the page's main thread is busy (the engine's start-up), an animated
-image keeps playing. The *Loader logo* workflow renders them (`tools/logo/render_loader_webp.mjs`); it runs only
+editor's loading screen uses `verteron-logo-dark-animated.svg` itself (sharp and shown at once; it may pause
+briefly while the engine's start-up keeps the main thread busy, which the user accepted on 2027-01-02). Until
+v0.8.9 it used two animated WebP renderings of it, `verteron-logo-dark-intro.webp` (played once, 7.2 s) and
+`verteron-logo-dark-loop.webp` (the seamless 6.4 s idle loop); they are kept but unused. The *Loader logo* workflow renders them (`tools/logo/render_loader_webp.mjs`); it runs only
 when started by hand (Run workflow) after the SVG changes; commit its artifact to `docs/design/logos/`. The grid's bend under the falling particle is SMIL
 (`<animate>`), not CSS: the renderer pauses and seeks the SVG's own clock as well, so that the grid stays flat
 until the particle lands. The SVG's endless animations therefore share a 6.4 s
@@ -205,7 +205,7 @@ copy them, nobody redraws them.
 | `verteron-icon.svg` | Framed symbol: favicon of every web surface, app icon |
 | `verteron-mark-1024.png` | Raster mark for places that need a bitmap (social previews, store listings, native icon generation) |
 | `*-animated.svg` | Intro animation (CSS keyframes, about 4 s; in `verteron-logo-dark-animated.svg` only CSS, as SVG `<animate>` elements run on a second clock that can start earlier) followed by an endless idle loop (glow, hover, particles; one 6.4 s period; disabled under `prefers-reduced-motion`): for loading screens (runtime and editor start-up) and the website's hero, where the still logo replaces it when animations are stopped |
-| `verteron-logo-dark-intro.webp`, `-loop.webp` | The dark animated logo as animated WebP (1.5× of 360 px, 25 fps, quality 55, with alpha; 664 + 742 KB, chosen on a comparison page of the rendered variants): the editor's loading screen |
+| `verteron-logo-dark-intro.webp`, `-loop.webp` | The dark animated logo as animated WebP (1.5× of 360 px, 25 fps, quality 55, with alpha; 664 + 742 KB): the editor's loading screen until v0.8.9, now unused (the loader shows the SVG again) |
 
 Current uses: favicon (`verteron-icon.svg`) in the runtime shell and in both mockups; the runtime
 shell's error page shows `verteron-logo-dark.svg` (both copied into `brand/` next to `index.html` by

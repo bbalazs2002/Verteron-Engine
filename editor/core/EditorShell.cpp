@@ -438,6 +438,18 @@ void EditorShell::HandleShortcuts() {
         if (ImGui::Shortcut(ImGuiKey_Delete, global)) {
             m_context.DeleteSelection();
         }
+        // Entities (a focused panel with its own Ctrl+C, such as the Output Log, takes the key first).
+        if (m_context.Mode() == EditorMode::Edit) {
+            if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_C, global)) {
+                m_context.CopySelection();
+            }
+            if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_X, global)) {
+                m_context.CutSelection();
+            }
+            if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_V, global)) {
+                m_context.Paste(m_context.PasteParent());
+            }
+        }
         if (ImGui::Shortcut(ImGuiKey_Escape, global)) {
             m_context.GetSelection().Clear();
         }
@@ -608,6 +620,16 @@ void EditorShell::DrawMenus() {
         }
         ImGui::Separator();
         const bool any = !c.GetSelection().Empty();
+        if (ImGui::MenuItem("Cut", "Ctrl+X", false, editing && any)) {
+            c.CutSelection();
+        }
+        if (ImGui::MenuItem("Copy", "Ctrl+C", false, editing && any)) {
+            c.CopySelection();
+        }
+        if (ImGui::MenuItem("Paste", "Ctrl+V", false, editing && c.CanPaste())) {
+            c.Paste(c.PasteParent());
+        }
+        ImGui::Separator();
         if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, any)) {
             c.DuplicateSelection();
         }
@@ -893,7 +915,8 @@ void EditorShell::DrawHelpPopups() {
             {"Ctrl while dragging", "Snap"},
             {"F", "Focus the selection"},
             {"Ctrl+Z / Ctrl+Y", "Undo / Redo"},
-            {"Ctrl+D, Del, F2", "Duplicate, Delete, Rename"},
+            {"Ctrl+X / Ctrl+C / Ctrl+V", "Cut / Copy / Paste entities"},
+            {"Ctrl+D, Ctrl+G, Del, F2", "Duplicate, Group, Delete, Rename"},
             {"Ctrl+P", "Play / Stop"},
             {"Ctrl+= / Ctrl+- / Ctrl+0", "Interface size: larger / smaller / automatic"},
         };
