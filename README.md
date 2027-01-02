@@ -5,9 +5,9 @@ export a game that you can host on any web server. Rendering uses **WebGPU**.
 
 ![The Verteron editor](server/public/img/editor.webp)
 
-> **Experimental.** The engine, the editor and the SDK are usable but experimental: project files, the game API and
-> the SDK can still change between versions. Keep an exported copy of your projects. The first stable version will be
-> v1.0.0; after it, a release is stable only when its release notes say so.
+> **Stable since v1.0.0.** The engine 1.0.0 and the SDK 1.0.0 are the first stable versions: project files, the game
+> API and the SDK's module ABI stay compatible within 1.x (only a new major version breaks). A release is stable only
+> when its release notes say so; others are marked experimental. Keep an exported copy of your projects.
 
 ## What it can do
 

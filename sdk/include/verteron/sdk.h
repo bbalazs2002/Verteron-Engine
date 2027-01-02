@@ -33,9 +33,9 @@
 
 #include "verteron/abi.h"
 
-#define VT_SDK_VERSION_MAJOR 0
-#define VT_SDK_VERSION_MINOR 8
-#define VT_SDK_VERSION_PATCH 1
+#define VT_SDK_VERSION_MAJOR 1
+#define VT_SDK_VERSION_MINOR 0
+#define VT_SDK_VERSION_PATCH 0
 
 namespace vt {
 

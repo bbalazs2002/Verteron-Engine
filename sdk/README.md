@@ -1,7 +1,7 @@
 # Verteron SDK
 
-> **Experimental.** An update can require changes in your game code. The first stable version will be v1.0.0; after
-> it, a release is stable only when its release notes say so.
+> **Stable since 1.0.0.** SDK 1.0.0 is the first stable version (the same API and module ABI 8 as 0.8.1): game code
+> keeps working within 1.x; only a new major version breaks. A release is stable only when its release notes say so.
 
 Build Verteron game code on your own machine. The editor builds game code on the server; the SDK gives you
 the same build locally, for offline work, your own IDE, or servers without the compiler service.

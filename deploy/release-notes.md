@@ -7,7 +7,8 @@ module 1.3.0 since Verteron 0.9.0): the release carries `deploy.json`, `docker-c
 Verteron 1.0.0 is the first stable release. The basic feature set is considered stable: the editor, 2D/3D rendering
 with WebGPU, game code in C++ compiled on the server, physics, keyframe animation, game UI, GPU particles, input,
 export of playable games and central sign-in. The project and scene formats and the game API stay compatible within
-1.x (the engine follows SemVer: only a new major version breaks). The SDK (0.8.1, module ABI 8) is unchanged.
+1.x (the engine follows SemVer: only a new major version breaks). The SDK is 1.0.0 (stable), with the same API and
+module ABI 8 as 0.8.1; games built with SDK 0.8.x keep working.
 
 Changes since 0.9.0:
 
