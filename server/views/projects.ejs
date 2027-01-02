@@ -20,7 +20,8 @@
   <p class="hint" id="import-project-status" role="status" aria-live="polite"></p>
   <% if (projects.length === 0) { %>
     <p class="empty">No projects yet. Create one above: it opens in the editor with a starter scene. Or import a project
-      exported from the editor (a -project.zip).</p>
+      exported from the editor (a -project.zip).<% if (oldAccounts) { %> Used Verteron before the central sign-in?
+      <a href="<%= base %>/account#old-projects">Move your old projects here</a>.<% } %></p>
   <% } else { %>
     <ul class="projects">
       <% for (const p of projects) { %>

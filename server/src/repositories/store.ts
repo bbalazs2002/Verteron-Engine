@@ -13,10 +13,20 @@ export interface NewSave {
     blobHashes: string[]; // every blob the save references (manifest included): GC roots
 }
 
+export interface UserProfile {
+    email: string;
+    name: string;
+    emailVerified: boolean;
+}
+
+export type NewSession = Omit<Session, "id" | "createdAt">;
+
 export interface UserRepository {
-    create(email: string, storageQuotaBytes: number): Promise<User>;
+    create(email: string, storageQuotaBytes: number, profile?: Omit<UserProfile, "email">): Promise<User>;
     byId(id: string): Promise<User | null>;
-    byEmail(email: string): Promise<User | null>;
+    updateProfile(id: string, profile: UserProfile): Promise<void>;
+    // Moves the projects and running uploads of `fromId` to `intoId`, keeps the larger quota and deletes `fromId`.
+    merge(fromId: string, intoId: string): Promise<void>;
     delete(id: string): Promise<void>;
 }
 
@@ -24,15 +34,16 @@ export interface IdentityRepository {
     create(userId: string, provider: string, subject: string, secretHash: string | null): Promise<UserIdentity>;
     find(provider: string, subject: string): Promise<UserIdentity | null>;
     listForUser(userId: string): Promise<UserIdentity[]>;
-    updateSecret(id: string, secretHash: string): Promise<void>;
+    listByProvider(provider: string): Promise<UserIdentity[]>;
+    anyOf(provider: string): Promise<boolean>;
 }
 
 export interface SessionRepository {
-    create(userId: string, tokenHash: string, expiresAt: Date): Promise<Session>;
+    create(session: NewSession): Promise<Session>;
     byTokenHash(tokenHash: string): Promise<Session | null>;
     extend(id: string, expiresAt: Date): Promise<void>;
+    checked(id: string, at: Date, checkAfterSeconds: number): Promise<void>;
     delete(id: string): Promise<void>;
-    deleteForUser(userId: string, exceptId?: string): Promise<void>;
     deleteExpired(now: Date): Promise<number>;
 }
 

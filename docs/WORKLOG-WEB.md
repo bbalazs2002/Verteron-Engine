@@ -45,9 +45,9 @@ Node.js, TypeScript, Fastify, server-rendered EJS, one stylesheet, no UI framewo
 | `/docs`, `/docs/<page>` | `docs-index.ejs`, `docs-page.ejs` | the user guide, rendered from `docs/guide/*.md` at build time (`scripts/site-content.mjs`) |
 | `/download` | `download.ejs` | three SDK versions (`deploy/sdk-releases.txt`: the latest stable and the two before it, or the three newest), own server, source code |
 | `/browser-check` | `browser-check.ejs` | client-side check of WebGPU, WASM threads and browser features, copyable report |
-| `/login`, `/register` | `login.ejs`, `register.ejs` | email and password; registration can be closed |
+| `/login`, `/auth/callback` | `sign-in-problem.ejs` | to the Installer's `auth` module and back; no form here |
 | `/projects` | `projects.ejs` | create, import zip, rename, delete, engine version dialog, storage use |
-| `/account` | `account.ejs` | storage, change password, sign out the other sessions |
+| `/account` | `account.ejs` | storage, link to the central profile, taking over an old account's projects |
 | errors | `error.ejs` | status and message |
 
 Rules to keep:
@@ -79,6 +79,25 @@ Rules to keep:
       `<animate>`, whose clock could start before that of the CSS animations. It is CSS now too; frames stepped in the
       loader renderer's way are identical to the old ones.
 
+- [x] Central sign-in with the Installer's `auth` module (user, 2027-01-02), as planned in
+      [design/CentralAuth.md](design/CentralAuth.md). Left: step 6 (release, server update, invitations) and step 7
+      (a later release drops the old passwords). It touches files of the engine session: `deploy/`, `release.yml`,
+      `client/editor/` (the CSRF token after a new sign-in), `src/routes/editor.ts`, `src/compiler/main.ts`.
+
+Text for the next release's notes (the engine session writes `deploy/release-notes.md`). It needs a minor version:
+
+> Central sign-in:
+>
+> - **Needs Installer 1.3.0 and its `auth` module 1.3.0.** The update asks for the site's public address
+>   (`--auth-public-url https://<subdomain>`).
+> - People sign in with the central account (password and authenticator app), by invitation only:
+>   `installer auth invite add verteron --email ADDRESS`. **Nobody can sign in until they are invited, the maintainer
+>   too.**
+> - Everybody signs in again. Projects of earlier accounts are taken over on the *Account* page.
+> - *Sign out* signs out of every application on the device. `VERTERON_REGISTRATION` is gone.
+> - When a session ends while the editor is open, signing in on another tab lets the next save through.
+> - New migration `0002_central_auth.sql`; a new release file, `auth-theme.tar.gz`.
+
 ### Merged for the release after 0.8.5 (pull requests 5 and 6)
 
 - [x] CI by hand, in selectable parts; the website's pictures no longer need the engine build (user, 2027-01-01).
@@ -106,11 +125,6 @@ website's checks did not follow the way from *Projects* into the editor.
 
 ### Next
 
-- [ ] Central sign-in with the Installer's `auth` module (user, 2027-01-02). Plan:
-      [design/CentralAuth.md](design/CentralAuth.md), D1-D3 are decided (section 11), waits for the user's go-ahead.
-      The requests to the module ([Installer_FeatureRequest.md](Installer_FeatureRequest.md)) are
-      done in Installer and `auth` 1.3.0, and the server already runs both.
-
 - [ ] An automatic check that opens a project from the *Projects* page, so that website changes cannot break it unseen.
 
 - [ ] When the user declares a release stable: its tag goes into `deploy/stable-releases.txt` before it is built
@@ -120,7 +134,7 @@ website's checks did not follow the way from *Projects* into the editor.
 
 ### Noticed in the review
 
-- There is no password reset, email change or account deletion. Stays as it is: see Decisions.
+- There was no password reset, email change or account deletion: the central sign-in service has them now.
 
 ## Decisions
 

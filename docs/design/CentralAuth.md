@@ -1,7 +1,7 @@
 # Központi bejelentkezés: átállási terv
 
-> Állapot: **terv, a döntések megvannak (11. fejezet), a megvalósítás indítására vár** (2027-01-02). Kód még nem
-> változott.
+> Állapot: **megvalósítva (1–5. lépés)**, a kiadás és a szerverfrissítés (6.) hátravan (2027-01-02). Ami a kódban a
+> tervtől eltér, az itt már javítva van.
 > Alap: Installer 1.3.0 és `auth` modul 1.3.0 (`docs/release-contract.md`, `modules/auth/docs/client-contract.md`,
 > `modules/auth/docs/theming.md`, valamint a modul forrása). A kért bővítések elkészültek, a
 > forrásban ellenőrizve: [Installer_FeatureRequest.md](../Installer_FeatureRequest.md); csak az önálló regisztráció
@@ -88,11 +88,12 @@ flowchart TD
 
 | Fájl | Változás |
 |---|---|
-| `src/auth/authServiceClient.ts` | új: `token`, `check`, `end`, `usersCheck`; 3 s időkorlát; külön hibatípus a „nem elérhető” és az „elutasítva” esetre |
+| `src/auth/signInService.ts` | új: `exchange` (token), `check`, `accountStatus` (users/check); 3 s időkorlát; külön hibatípus a „nem elérhető” és az „elutasítva” esetre |
 | `src/auth/signInFlow.ts` | új: PKCE, `state`, aláírt süti, az `/authorize` és `/logout` cím |
 | `src/auth/sessionService.ts` | `auth_sid`, `checked_at`, ellenőrzés, türelmi idő; a CSRF-token marad |
-| `src/auth/accountLink.ts` | új: a központi fiók és a Verteron-felhasználó összerendelése, régi fiók átvétele |
-| `src/auth/authProvider.ts`, `passwordProvider.ts`, `passwordHash.ts` | a jelszó-ellenőrzés csak az átvételhez marad, a 2. kiadásban törölhető |
+| `src/auth/accountService.ts` | új: a központi fiók és a Verteron-felhasználó összerendelése, régi fiók átvétele |
+| `src/auth/authProvider.ts`, `passwordProvider.ts` | megszűnik; a `passwordHash.ts` csak az átvételhez marad, később törölhető |
+| `src/admin.ts` | új: az üzemeltető parancsai (5., 5.1.) |
 | `src/routes/pages.ts`, `views/` | új útvonalak; `login.ejs`, `register.ejs` megszűnik; `account.ejs`: név, e-mail, tárhely, *Manage sign-in* (`/profile?client_id=…`, onnan van visszaút), régi fiók átvétele |
 | `src/http/security.ts` | a `form-action` irányelvbe az auth cím is bekerül: enélkül a Chrome a `POST /logout` utáni átirányítást letiltja |
 | `src/http/app.ts` | statikus fájlokhoz nem kell munkamenetet feloldani (ma minden `/static/` kérés ezt teszi) |
@@ -125,8 +126,8 @@ CSRF-token védi.
 - `sessions`: új `auth_sid`, `checked_at`, `check_after`. A régi munkamenetek törlődnek, mindenki újra belép.
 - A `sid` a kliens-titok nélkül használhatatlan, ezért olvashatóan tárolható; a böngészőhöz és a naplóba nem kerül.
 
-A migráció csak bővít. Visszaállás régebbi kiadásra a frissítés előtti mentésből lehetséges; az azóta készült
-mentések ekkor elvesznek.
+A migráció csak bővít, az új oszlopoknak van alapértéke. Visszaállni régebbi kiadásra a frissítés előtti mentésből
+biztonságos; az azóta készült mentések ekkor elvesznek.
 
 ## 5. Meglévő fiókok átvétele
 
@@ -197,8 +198,8 @@ ellenőrzésén. Az új oldalak is a mi kinézetünket viselik, ezeket is meg ke
 
 ## 8. Fejlesztés és tesztek
 
-- `server/scripts/dev-auth.mjs`: kis helyettesítő szolgáltatás ugyanazzal a HTTP-felülettel (`/authorize`,
-  `/logout`, `token`, `check`, `end`, `users/check`, `access_denied`). Ezt használja a helyi futtatás, a tesztek `Client.register`-e és a CI
+- `server/test/devAuth.ts`: kis helyettesítő szolgáltatás ugyanazzal a HTTP-felülettel (`/authorize`,
+  `/logout`, `token`, `check`, `users/check`, `access_denied`). Ezt használja a helyi futtatás, a tesztek `Client.register`-e és a CI
   `e2e-session.mjs`-e. Csak külön indítható, a kiadott képbe nem kerül, így az éles kódban nincs kiskapu.
 - Tesztek: hozzáférés nélküli fiók, visszavonás nyitott munkamenet alatt (`access_revoked`), `error=access_denied`;
   hibás vagy újrahasznált `state` és `code`; minden `reason`; kiesés a türelmi időn belül és túl; 401 utáni
@@ -222,7 +223,7 @@ ugyanaz, egyszer újrapróbálja. A kliensoldali rész a motor sessionjéé.
 |---|---|---|
 | 1 | kliens, belépési folyamat, munkamenet, migráció, `dev-auth`, tesztek | web |
 | 2 | oldalak: fejléc, `/account`, fiókátvétel, hibaoldalak; útmutató, README, Architecture 13.2–13.5 | web |
-| 3 | `auth-theme`, képernyőképek CI-ből | web |
+| 3 | `auth-theme`; a kinézet a modul valódi oldalaival és CSP-jével ellenőrizve | web |
 | 4 | szerkesztő: token frissítése | motor (kis változás) |
 | 5 | `deploy.json`, compose, `release.yml`, CI | motor, a webes session előkészíti |
 | 6 | kézi próba a valódi szolgáltatással, kiadás, szerverfrissítés, meghívók | motor + felhasználó |

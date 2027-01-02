@@ -56,7 +56,7 @@ describe("game code builds", () => {
     after(async () => t.close());
 
     test("build, poll, download; errors come back as diagnostics", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const { body: project } = await user.json<{ id: string }>("POST", "/api/projects", { name: "Game" });
 
         const started = await user.json<BuildBody>("POST", `/api/projects/${project.id}/builds`, { files: [{ path: "src/game.cpp", content: "int x;" }] });
@@ -75,7 +75,7 @@ describe("game code builds", () => {
     });
 
     test("a burst of requests compiles the newest sources once; long-poll wakes on change", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const { body: project } = await user.json<{ id: string }>("POST", "/api/projects", { name: "Burst" });
         compiler.hold = true;
         const before = compiler.calls.length;
@@ -95,7 +95,7 @@ describe("game code builds", () => {
     });
 
     test("a forced build compiles without the cache, also when it joins a waiting build", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const { body: project } = await user.json<{ id: string }>("POST", "/api/projects", { name: "Force" });
         const files = [{ path: "src/a.cpp", content: "f" }];
         const plain = await user.json<BuildBody>("POST", `/api/projects/${project.id}/builds`, { files });
@@ -114,7 +114,7 @@ describe("game code builds", () => {
     });
 
     test("a busy compiler is retried", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const { body: project } = await user.json<{ id: string }>("POST", "/api/projects", { name: "Busy" });
         compiler.busy = 1;
         const build = await user.json<BuildBody>("POST", `/api/projects/${project.id}/builds`, { files: [{ path: "src/a.cpp", content: "x" }] });
@@ -124,8 +124,8 @@ describe("game code builds", () => {
     });
 
     test("builds are private and sources are checked", async () => {
-        const owner = await Client.register(t.app);
-        const other = await Client.register(t.app);
+        const owner = await Client.signedIn(t);
+        const other = await Client.signedIn(t);
         const { body: project } = await owner.json<{ id: string }>("POST", "/api/projects", { name: "Mine" });
         assert.equal((await other.json("POST", `/api/projects/${project.id}/builds`, { files: [{ path: "src/a.cpp", content: "" }] })).status, 404);
         const build = await owner.json<BuildBody>("POST", `/api/projects/${project.id}/builds`, { files: [{ path: "src/a.cpp", content: "" }] });
@@ -144,7 +144,7 @@ describe("game code builds without a compiler service", () => {
     after(async () => t.close());
 
     test("answers 'unavailable' with advice", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const { body: project } = await user.json<{ id: string }>("POST", "/api/projects", { name: "NoCompiler" });
         const build = await user.json<BuildBody>("POST", `/api/projects/${project.id}/builds`, { files: [{ path: "src/a.cpp", content: "" }] });
         assert.equal(build.body.state, "unavailable");

@@ -29,7 +29,7 @@ const AUTOSAVE_SECONDS = 120;
 
 function start(boot: Bootstrap): void {
     const Module = window.Module;
-    const api = new Api(boot.api, boot.csrf);
+    const api = new Api(boot.api, boot.csrf, boot.userId);
     const events: BridgeEvent[] = [];
     const emit = (event: BridgeEvent) => events.push(event);
     let copy: WorkingCopy | null = null;

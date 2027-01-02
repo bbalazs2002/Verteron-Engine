@@ -16,7 +16,9 @@ On Linux, WebGPU may be off by default. In Chrome open `chrome://flags`, enable 
 
 ## 2. Create a project
 
-1. Create an account and sign in.
+1. Sign in. The online editor is open to invited people for now: open the link of your invitation first. It takes you
+   through a password and an authenticator app on your phone, or, if you already have an account there, asks you to
+   accept.
 2. On the **Projects** page enter a name and choose **Create project**. The editor opens with a small starter
    scene and starter game code.
 3. Press **Play** in the top bar (or `Ctrl+P`). Press it again to stop: the scene returns to exactly how

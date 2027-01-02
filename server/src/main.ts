@@ -5,9 +5,10 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { AuthProviderRegistry } from "./auth/authProvider.js";
-import { PasswordAuthProvider } from "./auth/passwordProvider.js";
+import { AccountService } from "./auth/accountService.js";
 import { SessionService } from "./auth/sessionService.js";
+import { SignInFlow } from "./auth/signInFlow.js";
+import { HttpSignInService } from "./auth/signInService.js";
 import { loadConfig, type Config } from "./config.js";
 import { migrate } from "./db/migrate.js";
 import { buildApp } from "./http/app.js";
@@ -24,7 +25,7 @@ import { EngineVersionService } from "./services/engineVersionService.js";
 import { SaveService } from "./services/saveService.js";
 import { BlobStore } from "./storage/blobStore.js";
 
-// A persistent random key on the data volume (CSRF tokens survive restarts).
+// A persistent random key on the data volume (CSRF tokens and started sign-ins survive restarts).
 async function secretKey(dir: string, name: string): Promise<Buffer> {
     const file = path.join(dir, ".keys", name);
     try {
@@ -60,13 +61,11 @@ export async function createContext(config: Config, log: (m: string) => void): P
         ready = async () => true;
     }
     const files = await BlobStore.open(config.blobDir);
-    const auth = new AuthProviderRegistry();
-    const password = new PasswordAuthProvider(store, {
-        registrationOpen: () => config.registration === "open",
-        storageQuotaBytes: config.storageQuotaBytes,
-    });
-    auth.add(password);
-    const sessions = new SessionService(store, config.sessionDays * 86_400_000, await secretKey(config.blobDir, "csrf"));
+    const key = await secretKey(config.blobDir, "csrf");
+    const signIn = config.auth ? new HttpSignInService(config.auth, log) : null;
+    const signInFlow = new SignInFlow(key);
+    const accounts = new AccountService(store, config.storageQuotaBytes);
+    const sessions = new SessionService(store, accounts, signIn, config.sessionDays * 86_400_000, key);
     const projects = new ProjectService(store, config.version);
     const blobs = new BlobService(store, files);
     const saves = new SaveService(store, projects, blobs, config.manualSaveLimit);
@@ -74,7 +73,8 @@ export async function createContext(config: Config, log: (m: string) => void): P
     const compiler = config.compilerUrl ? new HttpCompilerClient(config.compilerUrl, config.compilerSecret) : null;
     const builds = new BuildService(projects, compiler);
     log(compiler ? `game code builds through ${config.compilerUrl}` : "no compiler service (COMPILER_URL): game code builds are unavailable");
-    return { ctx: { config, store, auth, password, sessions, projects, saves, engines, blobs, builds, ready }, files };
+    log(config.auth ? `sign-in through ${config.auth.publicUrl}` : "no sign-in service (AUTH_*): nobody can sign in");
+    return { ctx: { config, store, signIn, signInFlow, accounts, sessions, projects, saves, engines, blobs, builds, ready }, files };
 }
 
 async function main(): Promise<void> {

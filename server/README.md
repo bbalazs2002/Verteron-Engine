@@ -9,8 +9,9 @@ EJS, PostgreSQL. Design: [docs/Architecture.md](../docs/Architecture.md) section
 npm ci
 npm run build          # tsc + browser bundles (public/js), brand files and fonts
 npm test               # memory store; PostgreSQL too with VERTERON_TEST_DATABASE_URL (drops its schema!)
-VERTERON_EDITOR_DIR=../build/web-release/editor VERTERON_BLOB_DIR=/tmp/vt-blobs \
-  VERTERON_COOKIE_SECURE=false npm start
+node dist/test/devAuth.js > /tmp/vt-auth.env &   # stands in for the sign-in service: any email signs in
+env $(cat /tmp/vt-auth.env) VERTERON_EDITOR_DIR=../build/web-release/editor VERTERON_BLOB_DIR=/tmp/vt-blobs \
+  VERTERON_COOKIE_SECURE=false npm start         # http://127.0.0.1:2580
 ```
 
 Without `DATABASE_URL` the service keeps everything in memory (development only).
@@ -22,16 +23,19 @@ Without `DATABASE_URL` the service keeps everything in memory (development only)
 | `PORT`, `HOST` | `2580`, `0.0.0.0` | listen address |
 | `DATABASE_URL` | – | PostgreSQL; migrations run at start |
 | `BASE_PATH` | `/` | optional path prefix behind a proxy that strips it (the deployment uses its own subdomain) |
-| `VERTERON_BLOB_DIR` | `/data/blobs` | project files (content-addressed) and the CSRF key |
+| `VERTERON_BLOB_DIR` | `/data/blobs` | project files (content-addressed) and the key of the CSRF tokens |
 | `VERTERON_EDITOR_DIR` | – | the built web editor (`index.html`, `index.js`, `index.wasm`, `brand/`) |
 | `VERTERON_PLAYER_DIR` | – | the built player (`build/web-release/runtime`) that game exports contain (served at `/player-app/`) |
 | `VERTERON_COOKIE_SECURE` | `true` | `Secure` session cookie (HTTPS) |
 | `VERTERON_TRUST_PROXY` | `true` | trust `X-Forwarded-*` from the reverse proxy |
-| `VERTERON_REGISTRATION` | `open` | `closed`: no new accounts |
+| `AUTH_PUBLIC_URL` | – | the sign-in service (the Installer's `auth` module) for browsers; all five or none, without them nobody can sign in |
+| `AUTH_API_URL` | – | the same for this server (`http://auth:2591` inside Docker) |
+| `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET` | – | this application's name and secret there |
+| `AUTH_REDIRECT_URI` | – | this application's public `/auth/callback` |
 | `VERTERON_SESSION_DAYS` | `30` | sliding session lifetime |
 | `VERTERON_STORAGE_QUOTA_MB` | `1024` | quota of a new account |
 | `VERTERON_MANUAL_SAVES` | `5` | manual saves per project |
-| `VERTERON_AUTH_RATE` | `10` | sign-in/registration attempts per minute and address |
+| `VERTERON_AUTH_RATE` | `10` | sign-ins and old account passwords per minute and address |
 | `COMPILER_URL` | – | the compiler service (e.g. `http://compiler:2581`); unset: game code builds answer `unavailable` |
 | `COMPILER_SECRET` | – | shared token with the compiler service (at least 32 characters) |
 
@@ -58,12 +62,16 @@ emsdk (`EMSDK=/opt/emsdk node --test dist/test/compiler.test.js`).
 
 ## Layout
 
-- `src/` server: `http/` (app, security headers, CSRF), `routes/` (pages, editor page, API), `auth/`,
+- `src/` server: `http/` (app, security headers, CSRF), `routes/` (pages, editor page, API), `auth/` (the way to the sign-in service
+  and back, sessions, old accounts), `admin.ts` (the maintainer's commands),
   `services/` (projects, saves, blobs, uploads, builds, maintenance), `repositories/` (PostgreSQL +
   memory), `storage/` (blob store), `db/` (migrations), `compiler/` (the compiler service and the SDK's `vt` tool).
 - `client/` browser code: `editor/` (bridge, working copy, sync, local folder, Monaco, ZIP, builds), `site.ts`.
 - `views/` EJS pages, `public/css/`, `public/img/` (screenshots from the CI artifacts), `migrations/`, `scripts/`
-  (bundling, SDK package, CI session helper).
+  (bundling, SDK package, CI session helper, the archive of the sign-in pages' look).
+- `auth-theme/style.css`: the look of the sign-in and invitation pages, which the sign-in service serves. A release
+  carries it with the logo and the fonts as `auth-theme.tar.gz` (`scripts/auth-theme.mjs`).
+- `test/devAuth.ts`: the stand-in for the sign-in service. Not part of the image.
 - `generated/site.json` (ignored by git): the documentation pages, rendered from `docs/guide/*.md`, and the SDK version
   (`sdk/VERSION`), made by `npm run build` (`scripts/site-content.mjs`). A new guide page must be added to `PAGES`
   there.
@@ -87,5 +95,6 @@ build uses (clang, wasm-ld, wasm-opt, llvm-objcopy, llvm-cxxfilt, Clang's header
 cache filled by building the starter game) and runs them on the slim Node.js image with Python 3. Its last
 build step compiles the starter game with the cache frozen, so a file the subset lacks fails the build. If a
 future Emscripten needs another tool, add it to the copy list in `Dockerfile.compiler`. Deployment through
-the Installer: `deploy/deploy.json` (schema 2: two images, the compiler is an optional service),
+the Installer: `deploy/deploy.json` (schema 3: two images, the compiler is an optional service,
+the `database` and `auth` modules),
 `deploy/docker-compose.deploy.yml`, `server/migrations/migrations.txt`.

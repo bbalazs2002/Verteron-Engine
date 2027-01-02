@@ -6,6 +6,7 @@ export interface Bootstrap {
     api: string;
     staticBase: string; // e.g. "/verteron/static"
     csrf: string;
+    userId: string;
     project: { id: string; name: string; engineVersion: string };
     limits: { directBlobBytes: number; maxBlobBytes: number; chunkBytes: number };
     manualSaveLimit: number;

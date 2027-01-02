@@ -8,7 +8,7 @@ import path from "node:path";
 import type { FastifyInstance } from "fastify";
 
 import type { AppContext } from "../http/context.js";
-import { HttpError } from "../services/errors.js";
+import { HttpError, signInUnavailable } from "../services/errors.js";
 import { LIMITS } from "../services/limits.js";
 
 export function injectEditorPage(shell: string, bootstrap: unknown, base = ""): string {
@@ -36,12 +36,14 @@ export async function editorRoutes(app: FastifyInstance, ctx: AppContext): Promi
 
     app.get("/editor/:projectId", async (request, reply) => {
         const base = ctx.config.base;
+        if (request.authUnknown) throw signInUnavailable();
         if (!request.auth) return reply.redirect(`${base}/login?next=${encodeURIComponent(base + request.url)}`);
         const project = await ctx.projects.owned(request.auth.user.id, (request.params as { projectId: string }).projectId);
         const bootstrap = {
             api: `${base}/api`,
             staticBase: `${base}/static`,
             csrf: request.auth.csrfToken,
+            userId: request.auth.user.id,
             project: { id: project.id, name: project.name, engineVersion: project.engineVersion },
             limits: { directBlobBytes: LIMITS.directBlobBytes, maxBlobBytes: LIMITS.maxBlobBytes, chunkBytes: LIMITS.chunkBytes },
             manualSaveLimit: ctx.config.manualSaveLimit,

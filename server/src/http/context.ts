@@ -1,8 +1,9 @@
 // What the routes need (Dependency Inversion: routes see services, not storage details).
 
-import type { AuthProviderRegistry } from "../auth/authProvider.js";
-import type { PasswordAuthProvider } from "../auth/passwordProvider.js";
+import type { AccountService } from "../auth/accountService.js";
 import type { ActiveSession, SessionService } from "../auth/sessionService.js";
+import type { SignInFlow } from "../auth/signInFlow.js";
+import type { SignInService } from "../auth/signInService.js";
 import type { Config } from "../config.js";
 import type { Store } from "../repositories/store.js";
 import type { BlobService } from "../services/blobService.js";
@@ -14,8 +15,9 @@ import type { SaveService } from "../services/saveService.js";
 export interface AppContext {
     config: Config;
     store: Store;
-    auth: AuthProviderRegistry;
-    password: PasswordAuthProvider;
+    signIn: SignInService | null; // null: not configured
+    signInFlow: SignInFlow;
+    accounts: AccountService;
     sessions: SessionService;
     projects: ProjectService;
     saves: SaveService;
@@ -28,6 +30,7 @@ export interface AppContext {
 declare module "fastify" {
     interface FastifyRequest {
         auth: ActiveSession | null;
+        authUnknown: boolean; // the sign-in service cannot tell now whether the session still holds
     }
 }
 

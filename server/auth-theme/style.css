@@ -1,0 +1,110 @@
+/* The look of the sign-in, invitation and registration pages of Verteron, which the Installer's auth module serves
+   (modules/auth/docs/theming.md there: the ids and classes). It replaces the module's own sheet. Tokens:
+   docs/design/VisualDesign.md. Nothing may come from elsewhere, not even a data: address. scripts/auth-theme.mjs adds
+   the logo and the fonts and packs the archive of the release. */
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url(fonts/Inter-Regular.ttf) format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url(fonts/Inter-SemiBold.ttf) format("truetype"); }
+@font-face { font-family: "Verteron Display"; font-display: swap; src: url(fonts/VerteronDisplay-Regular.ttf) format("truetype"); }
+
+:root {
+  color-scheme: dark;
+  --bg: #0b0d12; --surface: #121620; --elevated: #1a2030; --border: #273046; --edge-strong: #3b4764;
+  --text: #f1f5f9; --muted: #9aa6bd;
+  --beam: #f59e0b; --beam-hover: #fbbf24; --particle: #7c6cf0; --particle-hover: #9a8df7; --sky: #38bdf8;
+  --beam-line: linear-gradient(100deg, var(--particle), var(--beam) 55%, var(--particle));
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.js-only { display: none; }
+html.js .js-only { display: inline-flex; }
+
+html { min-height: 100%; background: var(--bg); }
+body { margin: 0; min-height: 100vh; display: flex; color: var(--text); font: 15px/1.6 "Inter", system-ui, sans-serif; overflow-x: hidden; }
+
+/* Two layers of stars over two faint nebulae. */
+body::before, body::after { content: ""; position: fixed; z-index: -1; pointer-events: none; }
+body::before { inset: 0; background:
+  radial-gradient(ellipse 60% 50% at 82% 12%, rgba(124, 108, 240, .22), transparent 70%),
+  radial-gradient(ellipse 50% 45% at 8% 92%, rgba(245, 158, 11, .1), transparent 70%); }
+body::after { inset: 0 -420px 0 0; background:
+  radial-gradient(circle at 60px 90px, #fff 0 .8px, transparent 1.4px) 0 0 / 310px 270px,
+  radial-gradient(circle at 210px 40px, rgba(154, 141, 247, .9) 0 .9px, transparent 1.6px) 0 0 / 420px 350px,
+  radial-gradient(circle at 130px 200px, rgba(251, 191, 36, .8) 0 .8px, transparent 1.5px) 0 0 / 520px 410px,
+  radial-gradient(circle at 20px 160px, rgba(241, 245, 249, .6) 0 .6px, transparent 1.2px) 0 0 / 170px 190px; }
+
+.main { width: 100%; margin: auto; padding: 2rem 1.25rem; }
+.main-narrow { max-width: 30rem; }
+.main-wide { max-width: 56rem; }
+
+/* The logo carries the name; the lightning under it is the site's divider. */
+.brand-header { position: relative; margin: 0 0 1.75rem; padding-bottom: 2.4rem; text-align: center; }
+.brand-logo { display: block; width: min(100%, 24rem); height: auto; margin: 0 auto; }
+.brand-logo + .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.brand-name { font-family: "Verteron Display", "Inter", sans-serif; font-size: 1.5rem; text-transform: uppercase; }
+.brand-tagline { margin: .25rem 0 0; color: var(--muted); }
+.brand-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: var(--beam-line);
+  clip-path: polygon(0 24px, 54% 8px, 47% 23px, 100% 4px, 100% 6px, 46.4% 26px, 53.2% 10.5px, 0 26px); }
+
+.page-title { margin: 0 0 .5rem; font: 400 1.6rem/1.25 "Verteron Display", "Inter", sans-serif; text-transform: uppercase;
+  letter-spacing: .04em; color: var(--beam-hover); text-wrap: balance; overflow-wrap: anywhere; }
+.page-lead, .page-account { margin: 0 0 1.25rem; color: var(--muted); overflow-wrap: anywhere; }
+h2, .step-title { margin: 0 0 .75rem; font-size: 1.05rem; font-weight: 600; }
+a { color: var(--sky); }
+a:hover { color: var(--beam-hover); }
+:focus-visible { outline: 2px solid var(--particle-hover); outline-offset: 3px; }
+
+/* Panels and buttons: plates with two cut corners; ::before is the edge, ::after the fill. */
+.card, .notice, .button, .secret-key, .code-item { --cut: 14px; --edge: var(--border); --fill: rgba(16, 20, 31, .88); position: relative; z-index: 0; }
+.card::before, .notice::before, .button::before, .secret-key::before, .code-item::before,
+.card::after, .notice::after, .button::after, .secret-key::after, .code-item::after { content: ""; position: absolute; z-index: -1;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.card::before, .notice::before, .button::before, .secret-key::before, .code-item::before { inset: 0; background: var(--edge); }
+.card::after, .notice::after, .button::after, .secret-key::after, .code-item::after { inset: 1px; background: linear-gradient(var(--fill), var(--fill)), var(--bg); }
+
+.card { padding: 1.4rem 1.5rem 1.5rem; margin: 0 0 1rem; }
+.notice { --cut: 10px; margin: 0 0 1rem; padding: .7rem 1.1rem; font-size: 14px; }
+.notice-error { --edge: rgba(239, 68, 68, .6); --fill: rgba(239, 68, 68, .1); color: #fecaca; }
+.notice-ok { --edge: rgba(16, 185, 129, .6); --fill: rgba(16, 185, 129, .1); color: #a7f3d0; }
+
+.field { display: block; margin: 0 0 1rem; font-size: 14px; }
+.field-label { color: var(--muted); }
+.field-input { display: block; width: 100%; margin-top: .3rem; padding: .6rem .75rem; font: inherit; font-size: 15px; color: var(--text);
+  background: var(--surface); border: 1px solid var(--edge-strong); border-radius: 2px; }
+.field-input:focus { outline: none; border-color: var(--beam); box-shadow: 0 0 0 3px rgba(245, 158, 11, .16); }
+#login-code, #setup-code { font-size: 1.4rem; letter-spacing: .35em; text-align: center; }
+.form-error { margin: 0 0 1rem; color: #fca5a5; font-size: 14px; }
+
+.button { --cut: 10px; --edge: var(--edge-strong); --fill: var(--surface); display: inline-flex; align-items: center; justify-content: center;
+  min-height: 42px; padding: .5rem 1.3rem; border: 0; background: none; color: var(--text); font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
+.button:hover { --edge: var(--particle-hover); --fill: var(--elevated); color: var(--text); }
+.button-primary { --edge: var(--beam); --fill: var(--beam); color: var(--bg); font-weight: 600; }
+.button-primary:hover { --edge: var(--beam-hover); --fill: var(--beam-hover); color: var(--bg); filter: drop-shadow(0 0 10px rgba(245, 158, 11, .55)); }
+.button:disabled { opacity: .55; cursor: wait; filter: none; }
+.button-row { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: space-between; margin-top: 1.25rem; }
+.button-row > .button-primary:only-child { flex: 1; }
+
+.recovery { margin: 0 0 1rem; font-size: 14px; }
+.recovery-summary { cursor: pointer; color: var(--sky); }
+.recovery .field { margin-top: .75rem; }
+
+.qr { margin: 0 0 1rem; }
+.qr svg { display: block; width: 12rem; height: 12rem; margin: 0 auto; background: #fff; }
+.qr-help { color: var(--muted); font-size: 14px; }
+.secret { text-align: center; }
+.secret-key { --cut: 8px; display: inline-block; padding: .4rem .9rem; font-size: 1rem; word-break: break-all; }
+.codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem; margin: 0 0 1.25rem; padding: 0; list-style: none; }
+.code-item { --cut: 8px; padding: .5rem .8rem; text-align: center; font-size: 1.05rem; }
+
+.page-footer { margin-top: 2rem; text-align: center; font-size: 13px; color: var(--muted); }
+.auth-origin, .language-switch { margin: 0 0 .25rem; }
+.language-current { color: var(--text); }
+
+@media (prefers-reduced-motion: no-preference) {
+  body::after { animation: drift 90s linear infinite; }
+  .brand-header::after { animation: charge 6s ease-in-out infinite; }
+  #main > :not(.brand-header) { animation: arrive .5s cubic-bezier(.2, .7, .2, 1) backwards; }
+  @keyframes drift { to { transform: translateX(-420px); } }
+  @keyframes charge { 0%, 88%, 100% { filter: drop-shadow(0 0 5px rgba(245, 158, 11, .5)); } 92% { filter: brightness(1.9) drop-shadow(0 0 12px rgba(245, 158, 11, .9)); } }
+  @keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
+}

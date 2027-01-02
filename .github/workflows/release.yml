@@ -3,7 +3,7 @@ name: Release
 # Pushing a tag vX.Y.Z[-pre] builds the web editor and the app service image and publishes a GitHub
 # release with the assets of the Installer's release contract (https://github.com/bbalazs2002/Installer,
 # docs/release-contract.md): deploy.json, docker-compose.deploy.yml, image.tar.gz (app service),
-# image-compiler.tar.gz (compiler service), migrations.txt and SHA256SUMS. The tag, server/package.json and the CMake project version must agree.
+# image-compiler.tar.gz (compiler service), auth-theme.tar.gz (the look of the sign-in pages), migrations.txt and SHA256SUMS. The tag, server/package.json and the CMake project version must agree.
 
 on:
   push:
@@ -75,10 +75,11 @@ jobs:
           mkdir -p dist
           cp deploy/deploy.json deploy/docker-compose.deploy.yml dist/
           cp server/migrations/migrations.txt dist/migrations.txt
+          node server/scripts/auth-theme.mjs dist/auth-theme.tar.gz
           docker save "verteron:${{ steps.version.outputs.version }}" | gzip > dist/image.tar.gz
           docker save "verteron-compiler:${{ steps.version.outputs.version }}" | gzip > dist/image-compiler.tar.gz
           cd dist
-          sha256sum deploy.json docker-compose.deploy.yml image.tar.gz image-compiler.tar.gz migrations.txt > SHA256SUMS
+          sha256sum deploy.json docker-compose.deploy.yml image.tar.gz image-compiler.tar.gz auth-theme.tar.gz migrations.txt > SHA256SUMS
           cat SHA256SUMS
           ls -l
       - name: Publish the release
@@ -97,4 +98,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" $flags --verify-tag --title "$title" \
             --notes-file notes.md \
             dist/deploy.json dist/docker-compose.deploy.yml dist/image.tar.gz dist/image-compiler.tar.gz \
-            dist/migrations.txt dist/SHA256SUMS
+            dist/auth-theme.tar.gz dist/migrations.txt dist/SHA256SUMS

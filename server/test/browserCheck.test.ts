@@ -29,7 +29,7 @@ describe("browser check", () => {
     });
 
     test("signed-in users can open it too", async () => {
-        const user = await Client.register(t.app);
+        const user = await Client.signedIn(t);
         const response = await user.request("GET", "/browser-check");
         assert.equal(response.statusCode, 200);
         assert.match(response.body, /id="browser-check"/);

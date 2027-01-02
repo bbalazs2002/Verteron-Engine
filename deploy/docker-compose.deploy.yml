@@ -1,5 +1,5 @@
-# Run by the Installer (https://github.com/bbalazs2002/Installer, 0.6.0 or newer): it sets APP_VERSION, PORT,
-# DB_NETWORK, DATA_DIR, APP_UID and APP_GID in shared/compose.env and links .env.production next to this file.
+# Run by the Installer (https://github.com/bbalazs2002/Installer, 1.3.0 or newer): it sets APP_VERSION, PORT,
+# DB_NETWORK, AUTH_NETWORK, DATA_DIR, APP_UID and APP_GID in shared/compose.env and links .env.production next to this file.
 # Nothing is compiled here: the images come with the release.
 #
 # Data lives in bind mounts below ${DATA_DIR} (<installation>/shared/data/<hostPath> in deploy.json, which the
@@ -7,7 +7,8 @@
 # user so that they can write there. An installation from before 0.7.1 used named volumes: the Installer
 # copies their data into these folders once, at the update.
 #
-# app: the web service (editor, accounts, projects, saves); the only service on the database network.
+# app: the web service (editor, accounts, projects, saves); the only service on the database network and on the
+# sign-in service's (http://auth:2591).
 # compiler: game code builds (optional service). It sits only on the internal `builder` network, which has
 # no route outside: no database, no internet, reachable only by the app (Bearer token COMPILER_SECRET).
 services:
@@ -23,7 +24,7 @@ services:
       - "127.0.0.1:${PORT}:${PORT}"
     volumes:
       - ${DATA_DIR}/blobs:/data/blobs
-    networks: [db, builder]
+    networks: [db, auth, builder]
     restart: unless-stopped
     stop_grace_period: 20s
   compiler:
@@ -33,6 +34,9 @@ services:
     environment:
       PORT: "2581"
       VERTERON_VERSION: "${APP_VERSION}"
+      # It compiles code people wrote: of the shared env file it must not see these.
+      DATABASE_URL: ""
+      AUTH_CLIENT_SECRET: ""
     volumes:
       - ${DATA_DIR}/compile_cache:/cache
     networks: [builder]
@@ -50,5 +54,8 @@ networks:
   db:
     external: true
     name: "${DB_NETWORK}"
+  auth:
+    external: true
+    name: "${AUTH_NETWORK}"
   builder:
     internal: true

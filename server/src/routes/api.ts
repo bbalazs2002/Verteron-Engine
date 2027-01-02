@@ -7,12 +7,13 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ProjectSave } from "../domain.js";
 import type { AppContext } from "../http/context.js";
 import { buildJson } from "../services/buildService.js";
-import { HttpError, badRequest } from "../services/errors.js";
+import { HttpError, badRequest, signInUnavailable } from "../services/errors.js";
 import { LIMITS } from "../services/limits.js";
 
 type Params = Record<string, string>;
 
 function userOf(request: FastifyRequest): string {
+    if (request.authUnknown) throw signInUnavailable();
     if (!request.auth) throw new HttpError(401, "Sign in first.", "unauthenticated");
     return request.auth.user.id;
 }
@@ -58,6 +59,9 @@ export async function apiRoutes(app: FastifyInstance, ctx: AppContext): Promise<
         return {
             id: auth.user.id,
             email: auth.user.email,
+            name: auth.user.name,
+            // For a page that outlived its session: it goes on with the one from a new sign-in in another tab.
+            csrfToken: auth.csrfToken,
             storageQuotaBytes: auth.user.storageQuotaBytes,
             usageBytes: await ctx.store.blobs.usageForUser(auth.user.id),
         };

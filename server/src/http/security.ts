@@ -4,7 +4,8 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 // Cross-origin isolation (COOP/COEP) is required by the editor's threads (SharedArrayBuffer); everything is
 // served from this origin, so it is set on every response. Pages other than the editor also get a strict CSP.
-export function setSecurityHeaders(reply: FastifyReply, strictCsp: boolean): void {
+// `formTarget`: the sign-in service's origin; the sign-out form is redirected there, which form-action covers too.
+export function setSecurityHeaders(reply: FastifyReply, strictCsp: boolean, formTarget = ""): void {
     reply.header("Cross-Origin-Opener-Policy", "same-origin");
     reply.header("Cross-Origin-Embedder-Policy", "require-corp");
     reply.header("Cross-Origin-Resource-Policy", "same-origin");
@@ -14,7 +15,7 @@ export function setSecurityHeaders(reply: FastifyReply, strictCsp: boolean): voi
     if (strictCsp) {
         reply.header(
             "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action ${`'self' ${formTarget}`.trim()}`,
         );
     }
 }

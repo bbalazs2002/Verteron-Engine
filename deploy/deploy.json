@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "verteron",
   "displayName": "Verteron Engine",
   "images": [
@@ -26,14 +26,34 @@
     "timeoutSeconds": 120,
     "versionField": "version"
   },
-  "database": {
-    "required": true,
-    "engine": "postgres",
-    "description": "Accounts, sessions, projects and the list of saves. The project files themselves live in the blobs volume.",
-    "urlEnv": "DATABASE_URL",
-    "urlTemplate": "postgresql://{user}:{password}@{host}:{port}/{database}",
-    "defaultDatabase": "verteron",
-    "defaultUser": "verteron"
+  "modules": {
+    "database": {
+      "required": true,
+      "engine": "postgres",
+      "description": "Accounts, sessions, projects and the list of saves. The project files themselves live in the blobs volume.",
+      "urlEnv": "DATABASE_URL",
+      "urlTemplate": "postgresql://{user}:{password}@{host}:{port}/{database}",
+      "defaultDatabase": "verteron",
+      "defaultUser": "verteron"
+    },
+    "auth": {
+      "required": true,
+      "minVersion": "1.3.0",
+      "description": "Verteron Engine",
+      "callbackPath": "/auth/callback",
+      "logoutPath": "/",
+      "access": "listed",
+      "branding": {
+        "theme": "auth-theme.tar.gz",
+        "logo": "logo.svg",
+        "base": "none",
+        "homepage": "/login",
+        "tagline": {
+          "en": "Web game engine",
+          "hu": "Webes játékmotor"
+        }
+      }
+    }
   },
   "migrations": {
     "listAsset": "migrations.txt"
@@ -42,13 +62,6 @@
     {
       "name": "NODE_ENV",
       "fixed": "production"
-    },
-    {
-      "name": "VERTERON_REGISTRATION",
-      "description": "open: anyone can create an account; closed: no new accounts",
-      "default": "open",
-      "validate": "^(open|closed)$",
-      "group": "basic"
     },
     {
       "name": "VERTERON_STORAGE_QUOTA_MB",
@@ -103,7 +116,8 @@
     "Apache: create the subdomain's VirtualHost :443 (certificate included) with the block above, then apache2ctl configtest && systemctl reload apache2.",
     "Check: https://<subdomain>/healthz answers status ok and the installed version.",
     "Game code builds run in the optional 'compiler' service (about 3 GB image, up to 1.5 GB RAM while compiling). Without it the editor works; game code then comes from the SDK (build/game.wasm in the project). Stop it with: installer service verteron compiler stop",
-    "Open https://<subdomain>/, create the first account, then set VERTERON_REGISTRATION=closed if the server is private."
+    "People sign in with the central auth module, and each needs an invitation to Verteron, the maintainer too: installer auth invite add verteron --email ADDRESS, then send them the printed link.",
+    "Updated from 0.8 or older: everybody signs in again. Projects of the earlier accounts are taken over on the Account page (Projects from an old account)."
   ],
   "keep": 3,
   "services": {
