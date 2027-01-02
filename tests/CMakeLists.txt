@@ -33,6 +33,7 @@ add_executable(tests_core
     render/ShadowAtlasTests.cpp
     render/ConemapTests.cpp
     render/ParticleSlicesTests.cpp
+    render/GpuLoadGovernorTests.cpp
     module/ModuleHeapTests.cpp
     module/ModuleLoaderTests.cpp
     script/ScriptHostTests.cpp

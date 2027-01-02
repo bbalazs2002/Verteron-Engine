@@ -309,14 +309,17 @@ void ParticleRenderer::Simulate(const wgpu::ComputePassEncoder& pass) {
 }
 
 void ParticleRenderer::Render(const wgpu::RenderPassEncoder& pass) const {
-    if (m_prepared.empty()) {
+    if (m_prepared.empty() || !(m_drawFraction > 0.0f)) {
         return;
     }
     pass.SetBindGroup(0, m_frameGroup);
     for (const Prepared& draw : m_prepared) {
+        const u32 count = m_drawFraction >= 1.0f
+                              ? draw.capacity
+                              : std::max(1u, static_cast<u32>(static_cast<f32>(draw.capacity) * m_drawFraction));
         pass.SetPipeline(draw.alpha ? m_alpha : m_additive);
         pass.SetBindGroup(1, m_drawGroup, 1, &draw.offset);
-        pass.Draw(6, draw.capacity);
+        pass.Draw(6, count);
     }
 }
 

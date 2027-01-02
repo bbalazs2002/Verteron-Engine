@@ -33,6 +33,7 @@
 #include "scene/CameraView.h"
 #include "ecs/World.h"
 #include "render/FrameUniforms.h"
+#include "render/GpuLoadGovernor.h"
 #include "scene/Hierarchy.h"
 #include "scene/SceneComponents.h"
 #include "ui/UiSystem.h"
@@ -226,6 +227,9 @@ public:
     // The Camera Preview panel's renderer (null in tests without a GPU).
     ICameraPreview* CameraPreview() { return m_cameraPreview; }
     void SetCameraPreview(ICameraPreview* preview) { m_cameraPreview = preview; }
+    // The GPU load protection (GPU Monitor panel; null in tests without a GPU).
+    GpuLoadGovernor* GpuLoad() { return m_gpuLoad; }
+    void SetGpuLoad(GpuLoadGovernor* load) { m_gpuLoad = load; }
     // The server project (null when the editor runs on its own).
     ProjectSession* Project() { return m_project; }
     void SetProject(ProjectSession* project) { m_project = project; }
@@ -284,6 +288,7 @@ private:
     std::optional<ActiveCamera> m_gameCamera;
     IViewportRenderer* m_viewport = nullptr;
     ICameraPreview* m_cameraPreview = nullptr;
+    GpuLoadGovernor* m_gpuLoad = nullptr;
     ScenePhysics m_scenePhysics;
     ScenePhysics m_playScenePhysics; // the settings from before Play
     u64 m_scenePhysicsRevision = 0;

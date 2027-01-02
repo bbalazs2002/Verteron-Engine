@@ -39,6 +39,7 @@
 #include "gpu/SceneRenderer.h"
 #include "gpu/ShaderCompiler.h"
 #include "platform/Application.h"
+#include "render/GpuLoadGovernor.h"
 #include "render/MaterialTable.h"
 #include "render/ShadingModel.h"
 #include "scene/LightSync.h"
@@ -148,6 +149,9 @@ private:
         u64 emittersChanged = 0;
         usize emitters = 0;
     } m_gpuDiagnostics;
+    // GPU load protection (render/GpuLoadGovernor.h; ?gpu=noprotection turns it off, ?gpu=adaptive starts the
+    // adaptive particle budget; both also in the GPU Monitor panel).
+    GpuLoadGovernor m_gpuLoad;
     UiFont m_uiFont;           // the game UI's font
     UiInputState m_uiInput;    // game UI state between Play frames
     UiDrawList m_uiDraws;      // as last handed to the renderer

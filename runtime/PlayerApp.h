@@ -39,6 +39,7 @@
 #include "scene/CurveDraws.h"
 #include "scene/PathFollowing.h"
 #include "scene/SweepSync.h"
+#include "render/GpuLoadGovernor.h"
 #include "render/MaterialTable.h"
 #include "render/ShadingModel.h"
 #include "scene/LightSync.h"
@@ -77,6 +78,7 @@ private:
     std::unique_ptr<World> m_world;
     std::unique_ptr<SceneSync> m_sync;
     std::unique_ptr<LightSync> m_lightSync;
+    GpuLoadGovernor m_gpuLoad; // lighter rendering before the GPU gets reset (render/GpuLoadGovernor.h)
     MaterialTable m_materials;
     BlinnPhongShadingModel m_shadingModel;
 

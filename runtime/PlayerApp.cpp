@@ -422,6 +422,14 @@ void PlayerApp::ResetScene() {
 }
 
 void PlayerApp::RenderFrame(const FrameInfo& frame, f32 delta) {
+    // GPU load protection: no new work while earlier frames are still queued, lighter rendering after slow ones.
+    if (!UpdateGpuLoad(m_gpuLoad, *m_resources)) {
+        m_lastTime = frame.timeSeconds; // the game still advanced this frame
+        return;
+    }
+    m_lightSync->SetDirectionalOnly(!m_gpuLoad.LocalLightsAllowed());
+    m_lightSync->SetShadowsEnabled(m_gpuLoad.ShadowsAllowed());
+    m_renderer->SetParticleFraction(m_gpuLoad.ParticleFraction());
     m_renderer->Geometry().Sync(m_geometry);
     m_sweeps->Update(*m_world, m_geometry); // before the scene upload: it may point MeshRenderers at new meshes
     const SceneSyncStats stats = m_sync->Sync();

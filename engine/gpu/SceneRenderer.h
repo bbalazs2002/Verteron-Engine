@@ -95,6 +95,7 @@ public:
     void SetParticleDraws(std::span<const ParticleEmitterDraw> draws) { m_particles->Prepare(draws, m_frameUniforms); }
     // Drops every particle (Play stopped, a new scene).
     void ResetParticles() { m_particles->Reset(); }
+    void SetParticleFraction(f32 fraction) { m_particles->SetDrawFraction(fraction); }
     // The curves the next Render draws as lines.
     void SetCurveDraws(std::span<const CurveDraw> draws) { m_curveDraws.assign(draws.begin(), draws.end()); }
     ConemapLibrary& Conemaps() { return *m_conemaps; }

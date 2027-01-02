@@ -79,6 +79,14 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       out (`@view-transition { navigation: none; }`), skips the transition in `pagereveal` (in `<head>`) and
       ignores such aborts.
 
+- [x] **GPU load protection, particle overdraw limit, GPU Monitor (user, 2027-01-02):** the Intel Iris Xe TDRs
+      (the user's dump analysis: 0x141 in igdkmdn64.sys, chrome.exe, a `DMA_RENDER_RCS_UMD_DX_COMPUTE` buffer; no
+      pass named). The user: losing the GPU must not be allowed while the engine runs; stalling or a reload is
+      acceptable. Particles: at most 35% of the viewport height, fade out near the camera (draw.wgsl).
+      `render/GpuLoadGovernor` + submission timing in `GpuResources` (editor and player): at most 3 unfinished
+      submissions, a submission over 250 ms lowers the rendering one level (fewer particles, none, no shadows,
+      directional only), calm raises it back. GPU Monitor panel with the adaptive particle budget (diagnostic).
+      Honest limit: work cannot be cancelled once submitted; one submission jumping over 2 s at once is not caught.
 - [ ] **Shader safety fixes (user, 2027-01-02: noted as an opportunity, not now):** found while reviewing loops
       for a NaN or huge bound during the Intel GPU timeouts; none of them runs in Spire Play.
       - `geometry/nurbs.wgsl`, `curve_eval.wgsl`, `surface_eval.wgsl`: `j <= degree` loops have no constant cap

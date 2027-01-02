@@ -38,6 +38,8 @@ public:
     // Drops every particle (every emitter starts with an empty slice at the next Prepare).
     void Reset();
     bool HasDraws() const { return !m_prepared.empty(); }
+    // Share of each emitter's particles drawn (0..1; the GPU load protection lowers it). All are simulated.
+    void SetDrawFraction(f32 fraction) { m_drawFraction = fraction; }
     void Simulate(const wgpu::ComputePassEncoder& pass);
     void Render(const wgpu::RenderPassEncoder& pass) const;
     u32 LiveCapacity() const { return m_total; } // particles of the emitters drawn (statistics)
@@ -56,6 +58,7 @@ private:
     void EnsureBindGroups();
 
     GpuResources& m_resources;
+    f32 m_drawFraction = 1.0f;
     wgpu::BindGroupLayout m_simulateLayout;
     wgpu::BindGroupLayout m_frameLayout;
     wgpu::BindGroupLayout m_drawLayout;

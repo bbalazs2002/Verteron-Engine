@@ -634,9 +634,12 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
 
     FakeViewport viewport;
     context.SetViewport(&viewport);
+    GpuLoadGovernor gpuLoad; // the GPU Monitor panel
+    gpuLoad.OnCompleted(0.4, 0.0);
+    context.SetGpuLoad(&gpuLoad);
     PanelRegistry panels;
     RegisterBuiltinPanels(panels, log);
-    EXPECT_EQ(panels.Entries().size(), 13u);
+    EXPECT_EQ(panels.Entries().size(), 14u);
     // The Animation panel with a keyed clip on the selection.
     AnimationLibrary clips;
     AnimationEditor animation(clips, catalog);
@@ -660,7 +663,7 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     inputMap.actions["Wave"] = InputAction{};
     context.ResetInputMap(inputMap);
     context.SetInputUsage(ScanInputUsage({{"src/game.cpp", "auto a = game.Action(\"Jump\"); auto b = game.Action(\"Fly\");"}}));
-    for (const char* id : {"settings", "uploads", "physics", "input"}) { // closed by default; drawn here too
+    for (const char* id : {"settings", "uploads", "physics", "input", "gpumonitor"}) { // closed by default; drawn here too
         ASSERT_NE(panels.Find(id), nullptr) << id;
         panels.Find(id)->open = true;
     }
@@ -703,6 +706,7 @@ TEST_F(EditorFixture, ShellDrawsEveryPanelHeadlessly) {
     }
     panels.Clear();
     context.SetViewport(nullptr);
+    context.SetGpuLoad(nullptr);
     context.SetAnimation(nullptr);
     ImGui_ImplNullRender_Shutdown();
     ImGui_ImplNullPlatform_Shutdown();

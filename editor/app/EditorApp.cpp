@@ -1,6 +1,7 @@
 #include "app/EditorApp.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -133,6 +134,8 @@ bool EditorApp::CreateEditor() {
     diagnostics.noLights = option("nolights");
     diagnostics.noShadows = option("noshadows");
     diagnostics.noOcclusion = option("noocclusion");
+    m_gpuLoad.SetEnabled(!option("noprotection"));
+    m_gpuLoad.SetAdaptiveParticles(option("adaptive"));
     if (!diagnostics.options.empty()) {
         VT_LOG_WARN("GPU diagnostics: ?gpu={} (particles {}, point and spot lights {}, shadows {}, occlusion culling {})",
                     diagnostics.options, diagnostics.noParticles ? "off" : "on", diagnostics.noLights ? "off" : "on",
@@ -176,6 +179,7 @@ bool EditorApp::CreateEditor() {
     m_context->SetViewport(m_viewport.get());
     m_cameraPreview = std::make_unique<CameraPreviewRenderer>(*m_resources, *m_renderer, m_gpu.SurfaceFormat());
     m_context->SetCameraPreview(m_cameraPreview.get());
+    m_context->SetGpuLoad(&m_gpuLoad);
     m_context->SetGeometry(m_geometryEditor.get());
     m_animationEditor = std::make_unique<AnimationEditor>(m_animations, m_catalog);
     m_context->SetAnimation(m_animationEditor.get());
@@ -818,6 +822,11 @@ std::string EditorApp::LossContext() const {
     const auto ago = [&](u64 at) { return at == 0 ? std::string("never") : std::to_string(d.frame - at) + " frames ago"; };
     text += " Last changes: drawn meshes " + ago(d.renderablesChanged) + ", lights " + ago(d.lightsChanged) +
             ", particle emitters " + ago(d.emittersChanged) + " (" + std::to_string(d.emitters) + " drawn).";
+    char load[160];
+    std::snprintf(load, sizeof(load), " GPU load protection: %s, level '%s', slowest submission %.0f ms, %llu slow.",
+                  m_gpuLoad.Enabled() ? "on" : "off", GpuLoadLevelName(m_gpuLoad.Level()), m_gpuLoad.MaxSeconds() * 1000.0,
+                  static_cast<unsigned long long>(m_gpuLoad.SlowCount()));
+    text += load;
     text += d.options.empty() ? " Diagnostics: ?gpu=noparticles, nolights, noshadows or noocclusion in the URL turns that part off."
                               : " Diagnostics: ?gpu=" + d.options + ".";
     if (const std::string page = PageLossContext(); !page.empty()) {
@@ -906,6 +915,12 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     const VisibilityView view = m_context->Mode() == EditorMode::Edit ? VisibilityView::Editor : VisibilityView::Game;
     m_sync->SetVisibilityView(view);
     const SceneSyncStats stats = m_sync->Sync();
+    // GPU load protection: lighter rendering after slow GPU submissions, and no new work while earlier frames
+    // are still queued (the frame is then skipped after the UI, see below).
+    const bool gpuMaySubmit = UpdateGpuLoad(m_gpuLoad, *m_resources);
+    m_lights->SetDirectionalOnly(m_gpuDiagnostics.noLights || !m_gpuLoad.LocalLightsAllowed());
+    m_lights->SetShadowsEnabled(!m_gpuDiagnostics.noShadows && m_gpuLoad.ShadowsAllowed());
+    m_renderer->SetParticleFraction(m_gpuDiagnostics.noParticles ? 0.0f : m_gpuLoad.ParticleFraction());
     const bool lightsChanged = m_lights->Sync(*m_sync);
     ++m_gpuDiagnostics.frame;
     if (lightsChanged) {
@@ -944,6 +959,10 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     m_shell->SaveLayoutIfNeeded();
 
     // GPU: the viewport image (if anything changed), then the UI into the surface.
+    if (!gpuMaySubmit) {
+        RequestRedraw(1); // the GPU is still busy with earlier frames
+        return true;
+    }
     const wgpu::Texture target = m_gpu.AcquireSurfaceTexture();
     if (!target) {
         RequestRedraw(1);
@@ -1180,6 +1199,7 @@ void EditorApp::Shutdown() {
     m_sweeps.reset(); // releases the sweep meshes while the mesh pool is alive
     if (m_context) {
         m_context->SetCameraPreview(nullptr);
+        m_context->SetGpuLoad(nullptr);
     }
     m_cameraPreview.reset();
     m_viewport.reset();

@@ -432,6 +432,11 @@ részecskék. Tervben: skinning; a fejlett, Jolttal csatolt szimulációk az M9-
   (egy lövés torkolattüze) nem hoznak létre GPU-puffert, és a többiek részecskéit sem nullázzák (v0.8.8 előtt
   minden változás új puffert kért: a GPU-lefagyásos lövések közös pontja). Egy képkocka második renderje
   (Camera Preview) csak rajzol.
+- **Overdraw-korlát** (2027-01-02): egy négyzet legfeljebb a viewport magasságának 35%-a lehet (közelebb a
+  világbeli mérete zsugorodik), és a kamerához a fél méretének 4-szeresénél közelebbi részecske elhalványul,
+  1-szeresénél (vagy a kamera mögött) egyáltalán nem rajzolódik (`particles/draw.wgsl`). Így egy közvetlenül a
+  kamera előtti kitörés sem fedi le százszor a képernyőt. A GPU-terhelésvédelem a rajzolt hányadot csökkentheti
+  (`ParticleRenderer::SetDrawFraction`; mind szimulálódik).
 - **Szerkesztő:** *Create > Particle emitter* (az Outliner menüjében is). Edit módban csak a kijelölt kibocsátók
   futnak előnézetként (a többi nem látszik, így a tétlen szerkesztő tétlen marad), Play-ben mind, Pause
   megállítja, Play és Stop üresen indul. A játékkód `vt::ParticleEmitter`-ként éri el (SDK 0.7.0).
@@ -884,6 +889,16 @@ jelenetben megmaradnak (`PendingComponent`), és a típus regisztrálásakor vis
   kiírja, hány képkockával előtte változtak utoljára a rajzolt mesh-ek, a fények és a részecske-emitterek.
   Diagnosztikához a `?gpu=` URL-paraméter (vesszővel: `noparticles`, `nolights` – pont- és spotfények,
   `noshadows`, `noocclusion`) kikapcsolja a renderelés adott részét.
+- **GPU-terhelésvédelem** (`render/GpuLoadGovernor`, 2027-01-02; szerkesztő és lejátszó): a Windows kb. 2 s után
+  alaphelyzetbe állítja a be nem fejeződő GPU-t (TDR), a böngésző ekkor elveszti az eszközt. A WebGPU a beküldött
+  munkát nem tudja megszakítani, ezért a védelem előtte lép: a `GpuResources` minden beküldés idejét méri (a
+  beküldéstől az `OnSubmittedWorkDone`-ig); legfeljebb 3 befejezetlen beküldés lehet, különben a képkocka kimarad
+  (nincs növekvő sor); egy 250 ms-nál lassabb (vagy még mindig futó) beküldés után egy szinttel könnyít:
+  kevesebb részecske (25%), nincs részecske, nincs árnyék, csak irányfény. 10 s nyugalom (ismételt könnyítés
+  után hosszabb) után egy szinttel visszaáll. A váltás a naplóba kerül, az állapot a GPU-vesztés szövegébe is.
+  Egyetlen, egyből 2 s fölé ugró beküldésen nem segít. `?gpu=noprotection` kikapcsolja. **GPU Monitor panel**
+  (Window menü, diagnosztika): beküldési idők grafikonja, befejezetlen és kimaradt képkockák, a szint, a védelem
+  kapcsolója és az **adaptív részecskekeret** (`?gpu=adaptive`): 33 ms fölött kevesebb, alatta több részecske.
 
 ---
 

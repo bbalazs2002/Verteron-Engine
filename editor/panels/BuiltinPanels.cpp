@@ -6,6 +6,7 @@
 #include "panels/ComputePassesPanel.h"
 #include "panels/ContentBrowserPanel.h"
 #include "panels/DetailsPanel.h"
+#include "panels/GpuMonitorPanel.h"
 #include "panels/OutlinerPanel.h"
 #include "panels/InputPanel.h"
 #include "panels/OutputLogPanel.h"
@@ -20,6 +21,7 @@ void RegisterBuiltinPanels(PanelRegistry& registry, std::shared_ptr<LogBuffer> l
     registry.Register<OutlinerPanel>();
     registry.Register<ComputePassesPanel>();
     registry.Register<CameraPreviewPanel>();
+    registry.Register<GpuMonitorPanel>();
     registry.Register<ViewportPanel>();
     registry.Register<ContentBrowserPanel>();
     registry.Register<OutputLogPanel>(std::move(log));
