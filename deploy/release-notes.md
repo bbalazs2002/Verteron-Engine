@@ -1,6 +1,6 @@
-Install or update with the [Installer](https://github.com/bbalazs2002/Installer) (0.6.1 or newer since
-Verteron 0.7.1): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
-`image-compiler.tar.gz`, `migrations.txt` and `SHA256SUMS`.
+Install or update with the [Installer](https://github.com/bbalazs2002/Installer) (1.3.0 or newer with its `auth`
+module 1.3.0 since Verteron 0.9.0): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
+`image-compiler.tar.gz`, `auth-theme.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
 ## New in 0.9.0: Central sign-in
 
