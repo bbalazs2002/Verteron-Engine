@@ -114,8 +114,11 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       No game lights hung twice in three runs. The common factor of every hang: particle emitters that come
       and go (the muzzle flash and explosion copies). ParticleRenderer created a new particle buffer (and new
       bind groups, resetting every particle) at each such change, several times a second while shooting.
-      Fixed: one growing pool (GpuBufferArena) with stable per-emitter slices; a new slice is cleared by its
-      first dispatch. Waiting for the user's test on the next release.
+      Fixed: one pool with stable per-emitter slices (render/ParticleSlices, unit-tested): slices only for
+      drawn emitters, best-fit reuse of freed ranges, repacking before growing, a smaller pool when at most a
+      quarter is used, released after ~600 frames without emitters (the user asked for no wasted memory and
+      no early reservation); a new slice is cleared by its first dispatch. Waiting for the user's test on the
+      next release.
 - [x] **Spire menu not on Escape (user, 2027-01-01):** Escape kept failing (the browser keeps it while the
       pointer is locked). The menu is on P (P resumes too), the HUD shows "P  Menu" in the lower right corner,
       the guide and Spire.md say why; button clicks are logged.

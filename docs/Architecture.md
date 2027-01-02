@@ -422,12 +422,17 @@ részecskék. Tervben: skinning; a fejlett, Jolttal csatolt szimulációk az M9-
   helyeken (dinamikus offset). Szimuláció az első compute menetben (kibocsátónként egy dispatch, részecskénként
   egy szál: születés PCG-hash véletlenekkel a képkockán belül szétszórva, majd gyorsulás, közegellenállás,
   mozgás); rajzolás a forward után, a görbevonalak előtt a HDR képbe: részecskénként kamera felé forduló
-  négyzet, puha korong, premultiplikált szín, mélységteszttel, írás nélkül. A puffer egy csak növekvő pool
-  (`GpuBufferArena`, növeléskor a részecskéket átmásolja): a kibocsátó a szeletét megtartja, amíg rajzolódik;
-  új (vagy átméretezett) kibocsátó szabad tartományt kap, amelyet az első dispatch kiürít (`ids.z`, friss
-  szelet). Így a jövő-menő kibocsátók (egy lövés torkolattüze) nem hoznak létre GPU-puffert, és a többiek
-  részecskéit sem nullázzák (v0.8.8 előtt minden változás új puffert kért: a GPU-lefagyásos lövések közös
-  pontja). Egy képkocka második renderje (Camera Preview) csak rajzol.
+  négyzet, puha korong, premultiplikált szín, mélységteszttel, írás nélkül. A részecskék egy közös poolban
+  vannak; az elhelyezést a CPU-n a `render/ParticleSlices` dönti el: szeletet csak a rajzolt kibocsátó kap (egy
+  rejtett sablon vagy egy később megjelenő kibocsátó addig nem foglal helyet), és megtartja, amíg rajzolódik; új
+  (vagy átméretezett) kibocsátó a legjobban illeszkedő szabad tartományt kapja (a felszabadultak összeolvadnak),
+  amelyet az első dispatch kiürít (`ids.z`, friss szelet). Ha nincs elég nagy szabad tartomány, az élő szeletek
+  egymás mellé tömörülnek, és a pool csak akkor nő, ha így sem férnek el; ha a szeletek legfeljebb a negyedét
+  használják, kisebb poolba tömörülnek (legalább 4096 részecske). Tömörítéskor a renderelő új puffert kér, és
+  a szeleteket átmásolja; kibocsátó nélkül ~600 képkocka után a poolt elengedi. Így a jövő-menő kibocsátók
+  (egy lövés torkolattüze) nem hoznak létre GPU-puffert, és a többiek részecskéit sem nullázzák (v0.8.8 előtt
+  minden változás új puffert kért: a GPU-lefagyásos lövések közös pontja). Egy képkocka második renderje
+  (Camera Preview) csak rajzol.
 - **Szerkesztő:** *Create > Particle emitter* (az Outliner menüjében is). Edit módban csak a kijelölt kibocsátók
   futnak előnézetként (a többi nem látszik, így a tétlen szerkesztő tétlen marad), Play-ben mind, Pause
   megállítja, Play és Stop üresen indul. A játékkód `vt::ParticleEmitter`-ként éri el (SDK 0.7.0).
