@@ -1104,16 +1104,13 @@ erDiagram
   A szerkesztőben *File > Import project (.zip)...* a nyitott projekt fájljait cseréli a zip tartalmára:
   figyelmeztet, előbb kézi mentést készít („Before import”, a *Saves...* visszahozza), és ha az nem sikerül,
   semmit nem cserél; a cserét visszaállításként tölti újra, és autosave-ként menti.
-- Betöltőképernyő: a logó két animált WebP (`verteron-logo-dark-intro.webp`, egyszer lejátszva, 7,2 s;
-  `verteron-logo-dark-loop.webp`, hézagmentes 6,4 s-os ciklus), az animált SVG-ből renderelve (*Loader logo*
-  workflow, csak kézzel indítva, `tools/logo/render_loader_webp.mjs`; 1,5×, 25 fps, q55, átlátszó; a változatok összehasonlítása
-  alapján választva). A motor
-  `main()`-je kb. fél másodpercig blokkolja a főszálat; az SVG-animáció ilyenkor megáll (mérés: 0.8.1, egy
-  480 ms-os long task), az animált kép tovább játszik, ezért a `main()` azonnal indul. Csak az intróról a
-  ciklusra váltás főszálas időzítő; ha késik, az intró utolsó képe áll addig. Az intró csak teljes letöltés
-  után kerül az `<img>`-be (`fetch` → blob URL, az előtöltés `as="fetch"`): a Chrome a félig letöltött animált
-  képet is lejátssza, és lassú letöltésnél az intró a V kirajzolása előtt újraindult. `prefers-reduced-motion` mellett
-  az álló logó látszik. Mérés: a szerkesztő URL-je `?trace=loader`-rel a
+- Betöltőképernyő: az animált SVG logó (`verteron-logo-dark-animated.svg`, előtöltve, `fetchpriority="high"`),
+  éles minőségben és azonnal. A motor `main()`-je megvárja, hogy a logó betöltődjön és kirajzolódjon
+  (legfeljebb 1,5 s), utána indul. A `main()` kb. fél másodpercig blokkolja a főszálat, az SVG-animáció
+  ilyenkor egy pillanatra megállhat: ezt a felhasználó elfogadta (2027-01-02) a WebP-változat helyett
+  (v0.8.1–0.8.9: két animált WebP, intro + ciklus; a letöltés előtt üres kép látszott, és az animáció
+  akkor is megakadt). A WebP-fájlok és a *Loader logo* workflow megmaradt, a szerkesztő nem használja őket.
+  `prefers-reduced-motion` mellett az SVG saját szabálya állítja meg a ciklust. Mérés: a szerkesztő URL-je `?trace=loader`-rel a
   konzolba írja az indulás idővonalát (letöltések, `preRun`, WASM kész, projektfájlok, első képkocka), a
   főszál long taskjait és a képkocka-kimaradásokat (ahol az animáció megállt).
 - GPU-eszköz elvesztésekor a hibaoldal a böngésző okát is kiírja; ha utána nincs adapter, a böngésző

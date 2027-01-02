@@ -127,6 +127,11 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       build alone would have helped is not known. Fixed: the module stamp
       (`build/game.engine`, rebuilt on open when it differs from the running engine), the engine version in the
       compiler's cache key, *File > Force rebuild*. Whether the particle pool was also needed is open; it stays.
+- [x] **Loader back to the SVG logo (user, v0.8.9, 2027-01-02):** the WebP loader showed a broken-image
+      placeholder before the intro arrived and still stuttered. The user asked for the original: the animated
+      SVG (sharp, shown at once, preloaded), accepting a short pause during start-up. The shell is the 242b94a
+      loader again (main() waits until the logo is painted, at most 1.5 s) with the later view-transition
+      handling kept; the WebP files and the Loader logo workflow stay, unused.
 - [x] **No typing in the code editor (user, v0.8.8, 2027-01-02):** Backspace and Ctrl+Z worked, characters
       did not. Monaco takes text through Chrome's EditContext API: the focused element is a plain div, so the
       engine's keydown handler did not see a text field and prevented the default action, which stops the text.
