@@ -100,7 +100,9 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
         defeats the early exit and scans the full map (N^3): a certain timeout, at model load only.
       - `forward.wgsl:163` (`cluster_count` read from a buffer), `shadows.wgsl:59` (`count` from the light buffer),
         `light_clusters.wgsl:46` (`light_count`), relief `steps`: bounded in practice, no `min()` with a constant.
-- [ ] **GPU device lost in Spire Play (user, v0.8.0, Chrome 159 on Windows):** pressing Play with Spire loaded
+- [ ] **GPU device lost in Spire Play (user, v0.8.0, Chrome 159 on Windows):** (user 2027-01-02, local environment with the
+      GPU load protection, overdraw limit and split submissions: "solved for now"; the cause is not confirmed.)
+      Pressing Play with Spire loaded
       loses the device and afterwards `requestAdapter()` returns null until the browser restarts (the GPU
       process crashed); the demo scene is fine. Not reproduced yet; waiting for the console line
       "WebGPU device lost (...)" / the page's reason and `chrome://gpu` Log Messages. Suspects: what Spire
