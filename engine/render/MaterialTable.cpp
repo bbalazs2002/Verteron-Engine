@@ -1,5 +1,6 @@
 #include "render/MaterialTable.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "core/Assert.h"
@@ -57,7 +58,7 @@ void MaterialTable::Update(u32 id, const MaterialDesc& desc) {
 void MaterialTable::SetReliefLayer(u32 id, u32 layer, u32 steps) {
     VT_ASSERT(id < m_entries.size(), "unknown material id");
     m_entries[id].reliefLayer = layer;
-    m_entries[id].reliefSteps = steps;
+    m_entries[id].reliefSteps = std::clamp(steps, 1u, kMaxReliefSteps); // the shader's RELIEF_MAX_STEPS
     m_dirty = true;
 }
 

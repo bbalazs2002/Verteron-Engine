@@ -292,6 +292,7 @@ describe("app service", () => {
         assert.ok(page.body.indexOf("window.verteronProject") < page.body.indexOf("/editor-app/index.js"));
         assert.ok(page.body.includes('href="/editor-app/brand/verteron-icon.svg"'));
         assert.ok(!page.body.includes("</script><b>"), "the project name is escaped inside the script");
+        assert.ok(page.body.includes('"browserCheckUrl":"/browser-check"'), "the error page can link the browser check");
         assert.ok(page.body.includes(user.csrf));
         const anonymous = await t.app.inject({ method: "GET", url: `/editor/${project.id}` });
         assert.equal(anonymous.statusCode, 302);

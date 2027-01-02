@@ -26,11 +26,12 @@ fn sample_curve(@builtin(global_invocation_id) id : vec3u) {
     }
     let f = f32(id.x) / f32(max(params.samples - 1u, 1u));
     let t = mix(params.start, params.end, f);
-    let span = nurbs_find_span(params.count, params.degree, t, 0u);
-    let n = nurbs_basis(span, t, params.degree, 0u);
+    let degree = nurbs_safe_degree(params.degree);
+    let span = nurbs_find_span(params.count, degree, t, 0u);
+    let n = nurbs_basis(span, t, degree, 0u);
     var a = vec4f(0.0);
-    for (var j = 0u; j <= params.degree; j = j + 1u) {
-        a = a + n[j] * nurbs_points[span - params.degree + j];
+    for (var j = 0u; j <= degree; j = j + 1u) {
+        a = a + n[j] * nurbs_points[span - degree + j];
     }
     curve_samples[id.x] = vec4f(a.xyz / a.w, 1.0);
 }

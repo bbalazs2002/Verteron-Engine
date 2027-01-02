@@ -11,6 +11,9 @@ struct Params {
     max_height : f32,  // the tallest texel of the map (early-exit bound)
 }
 
+// At most this many rings around a texel (its own bound, whatever the parameters; layers are 256 texels).
+const CONEMAP_MAX_RINGS : i32 = 2048;
+
 @group(0) @binding(0) var<uniform> params : Params;
 @group(0) @binding(1) var heights : texture_2d<f32>;
 @group(0) @binding(2) var output : texture_storage_2d<rgba16float, write>;
@@ -36,7 +39,8 @@ fn main(@builtin(global_invocation_id) id : vec3u) {
         if (params.conservative != 0u) {
             half_diagonal = sqrt(2.0) / (2.0 * f32(max(w - 1, h - 1)));
         }
-        for (var r = 1; r < max(w, h); r = r + 1) {
+        let rings = min(max(w, h), CONEMAP_MAX_RINGS);
+        for (var r = 1; r < rings; r = r + 1) {
             let ring_distance = max(0.0, f32(r) * min(scale.x, scale.y) - half_diagonal);
             if (fx >= params.max_height || ring_distance / (params.max_height - fx) > min_tan) {
                 break;

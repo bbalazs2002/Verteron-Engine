@@ -2,6 +2,7 @@
 // Shading-model independent lighting data: lights, materials and light sampling.
 // Layouts: engine/scene/LightSync.h (Light), engine/render/MaterialTable.h (Material).
 
+const MAX_LIGHTS : u32 = 256u; // LightSync's kMaxLights
 const LIGHT_DIRECTIONAL : u32 = 0u;
 const LIGHT_POINT : u32 = 1u;
 const LIGHT_SPOT : u32 = 2u;

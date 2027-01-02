@@ -156,7 +156,7 @@ fn fs_main(input : VertexOut) -> @location(0) vec4f {
     let distance = dot(input.world_position - frame.camera_position.xyz, camera_forward(frame));
     let cluster = cluster_index(input.clip_position.xy, frame.viewport.xy, distance, frame.projection.z,
                                 frame.projection.w) * CLUSTER_STRIDE;
-    let cluster_count = clusters[cluster];
+    let cluster_count = min(clusters[cluster], CLUSTER_MAX_LIGHTS); // a buffer value: bounded by a constant
     if (frame.debug.x != DEBUG_NONE) {
         return vec4f(debug_view(surface, has_relief, relief_hit, cluster_count), 1.0);
     }

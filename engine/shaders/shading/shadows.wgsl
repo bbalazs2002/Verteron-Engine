@@ -6,6 +6,7 @@
 const SHADOW_SPOT : u32 = 0u;
 const SHADOW_CASCADE : u32 = 1u;
 const SHADOW_POINT : u32 = 2u; // one view per cube face: +X -X +Y -Y +Z -Z
+const SHADOW_MAX_VIEWS : u32 = 6u; // per light: 6 cube faces, at most 4 cascades (ShadowPlanner)
 
 // Cube face whose view covers `direction` (from the light): the major axis.
 fn cube_face(direction : vec3f) -> u32 {
@@ -43,8 +44,9 @@ struct ShadowView {
 // The including shader declares `shadow_views` (array<ShadowView>), `shadow_atlas` (texture_depth_2d) and
 // `shadow_compare` (sampler_comparison) at module scope (WGSL core has no storage pointer parameters).
 #ifdef SHADOW_SAMPLING
-fn shadow_factor(first : u32, count : u32, frame : Frame, position : vec3f, normal : vec3f, to_light : vec3f,
+fn shadow_factor(first : u32, view_count : u32, frame : Frame, position : vec3f, normal : vec3f, to_light : vec3f,
                  bias_texels : f32) -> f32 {
+    let count = min(view_count, SHADOW_MAX_VIEWS); // a buffer value: bounded by a constant
     if (count == 0u) {
         return 1.0;
     }

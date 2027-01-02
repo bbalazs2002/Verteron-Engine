@@ -1,6 +1,7 @@
 #include "gpu/ConemapLibrary.h"
 
 #include <algorithm>
+#include <cmath>
 #include <bit>
 #include <cstring>
 
@@ -123,9 +124,16 @@ void ConemapLibrary::EnsureLayers(const wgpu::CommandEncoder& encoder, u32 count
     ++m_generation;
 }
 
-u32 ConemapLibrary::Add(const wgpu::CommandEncoder& encoder, const std::vector<f32>& heights,
+u32 ConemapLibrary::Add(const wgpu::CommandEncoder& encoder, const std::vector<f32>& rawHeights,
                         const ConemapOptions& options) {
-    VT_ASSERT(heights.size() == static_cast<usize>(m_layerSize) * m_layerSize, "height data must match the layer size");
+    VT_ASSERT(rawHeights.size() == static_cast<usize>(m_layerSize) * m_layerSize, "height data must match the layer size");
+    // The generation shader's early exit needs finite heights in 0..1 and a finite cone limit: a NaN there would
+    // make every texel scan the whole map (one long dispatch, a GPU reset). Shaders may assume no NaN, so the
+    // values are cleaned here.
+    std::vector<f32> heights(rawHeights.size());
+    std::transform(rawHeights.begin(), rawHeights.end(), heights.begin(),
+                   [](f32 h) { return std::isfinite(h) ? std::clamp(h, 0.0f, 1.0f) : 0.0f; });
+    const f32 maxTangent = std::isfinite(options.maxTangent) ? std::clamp(options.maxTangent, 0.0f, 4.0f) : 1.0f;
     u32 layer = 0;
     if (!m_freeLayers.empty()) {
         layer = m_freeLayers.back();
@@ -160,7 +168,7 @@ u32 ConemapLibrary::Add(const wgpu::CommandEncoder& encoder, const std::vector<f
     } params{m_layerSize,
              m_layerSize,
              options.conservative ? 1u : 0u,
-             options.maxTangent,
+             maxTangent,
              options.wrap ? 1u : 0u,
              *std::max_element(heights.begin(), heights.end()),
              {0, 0}};

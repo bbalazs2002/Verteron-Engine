@@ -91,7 +91,9 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       (each compute stage too) is its own labelled submission in the editor, and the device-lost text lists the last
       16 submissions with their times, so the unfinished one names the pass. `?gpu=onesubmit` turns it off; the
       player keeps one submission and logs the list. Frames in flight are now counted by frame-end submissions.
-- [ ] **Shader safety fixes (user, 2027-01-02: noted as an opportunity, not now):** found while reviewing loops
+- [x] **Shader safety fixes (user, 2027-01-02; done the same day):** every loop below now has a constant bound;
+      GpuGeometry refuses NURBS the GPU cannot evaluate (degree > 15, too few points, wrong knot count) and
+      ConemapLibrary cleans NaN / out-of-range heights and `maxTangent` before generating. Found while reviewing loops
       for a NaN or huge bound during the Intel GPU timeouts; none of them runs in Spire Play.
       - `geometry/nurbs.wgsl`, `curve_eval.wgsl`, `surface_eval.wgsl`: `j <= degree` loops have no constant cap
         (the arrays hold 16 = NURBS_MAX_DEGREE + 1); `nurbs_find_span` with 0 control points has
@@ -274,9 +276,14 @@ Anything that fails is fixed and released as 0.6.n; 1.0.0 follows when the list 
 
 ### Open items (continued)
 
-- [ ] Editor follow-ups: Profiler and WGSL Preview panels; project shaders (loading, hot reload); dropzone
-      target areas drawn by ImGui (today an HTML overlay); upload pause and cancel.
-- [ ] Optional: link the editor shell's error page to `/browser-check` when served by the app service.
+- [ ] **Next round (user, 2027-01-02):** Profiler and WGSL Preview panels, possibly as an extension of the GPU
+      Monitor.
+- [ ] Editor follow-ups: project shaders (loading, hot reload); dropzone target areas drawn by ImGui (today an
+      HTML overlay); upload pause and cancel.
+- [ ] Later (user, 2027-01-02: the editor loads fast enough now): shorter editor start-up (see above).
+- [x] The editor shell's error page links `/browser-check` when served by the app service (bootstrap
+      `browserCheckUrl`; done 2027-01-02).
+- Manual verification of the 1.0.0 plan: done by the user (2027-01-02).
 - M10 (Architecture 20, 22; discuss first; a collection point to be split later): material editor;
   configurable skybox; game code services
   (persistent storage, audio, rotation lock and character controller, overlap/shape queries); 2D mode (2D scenes,

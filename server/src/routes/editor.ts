@@ -48,6 +48,7 @@ export async function editorRoutes(app: FastifyInstance, ctx: AppContext): Promi
             limits: { directBlobBytes: LIMITS.directBlobBytes, maxBlobBytes: LIMITS.maxBlobBytes, chunkBytes: LIMITS.chunkBytes },
             manualSaveLimit: ctx.config.manualSaveLimit,
             projectsUrl: `${base}/projects`,
+            browserCheckUrl: `${base}/browser-check`,
             playerBase: `${base}/player-app`,
             version: ctx.config.version,
         };

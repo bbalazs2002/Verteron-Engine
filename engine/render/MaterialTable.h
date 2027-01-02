@@ -39,6 +39,8 @@ public:
     u32 Add(const MaterialDesc& desc);
     void Update(u32 id, const MaterialDesc& desc);
     // Attaches a cone map layer (ConemapLibrary) to the material; kNoRelief detaches it.
+    // `steps` is clamped to 1..kMaxReliefSteps (shaders/relief RELIEF_MAX_STEPS).
+    static constexpr u32 kMaxReliefSteps = 256;
     void SetReliefLayer(u32 id, u32 layer, u32 steps = 24);
     // The id is reused by a later Add; draws that still reference it show the new material.
     void Remove(u32 id);

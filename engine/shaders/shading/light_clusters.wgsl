@@ -43,7 +43,8 @@ fn main(@builtin(global_invocation_id) id : vec3u) {
     }
     let base = cluster * CLUSTER_STRIDE;
     var count = 0u;
-    for (var l = 0u; l < params.light_count && count < CLUSTER_MAX_LIGHTS; l = l + 1u) {
+    let light_count = min(params.light_count, MAX_LIGHTS); // bounded by a constant (LightSync's kMaxLights)
+    for (var l = 0u; l < light_count && count < CLUSTER_MAX_LIGHTS; l = l + 1u) {
         let light = lights[l];
         var touches = light.kind == LIGHT_DIRECTIONAL;
         if (!touches) {

@@ -15,8 +15,16 @@ fn nurbs_knot(offset : u32, i : u32) -> f32 {
     return nurbs_knots[offset + i];
 }
 
+// The degree the arrays below can hold (GpuGeometry refuses higher ones; this keeps every loop bounded anyway).
+fn nurbs_safe_degree(degree : u32) -> u32 {
+    return min(degree, NURBS_MAX_DEGREE);
+}
+
 // The span i with U[i] <= t < U[i + 1], clamped to [degree, count - 1].
 fn nurbs_find_span(count : u32, degree : u32, t : f32, offset : u32) -> u32 {
+    if (count <= degree) {
+        return degree; // not a valid curve (GpuGeometry refuses it): no wrap-around of count - 1
+    }
     let last = count - 1u;
     if (t >= nurbs_knot(offset, last + 1u)) {
         return last;

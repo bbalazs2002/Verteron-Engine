@@ -1305,7 +1305,7 @@ Cél: az M8 után alapfunkciókkal kiadható **1.0.0**; utána finomítás. Az M
 
 - Mobil böngészők; WebGL2 tartalék; teljes Firefox- és Safari-támogatás; natív segédprogram a
   fájlszinkronhoz; node-alapú vizuális szerkesztő.
-- OAuth-bejelentkezés (GitHub, Google); saját szerkesztőpanelek a játékmodulokból; microfacet és PBR árnyalás.
+- Saját szerkesztőpanelek a játékmodulokból; microfacet és PBR árnyalás.
 - **CSM és tesszeláció dinamikus váltása:** távol tesszeláció (CBT), közel cone step mapping vagy más
   ray marching.
 - Képkockánkénti feltöltési ring a `queue.writeBuffer` helyett, ha mérés szerint az a szűk keresztmetszet.

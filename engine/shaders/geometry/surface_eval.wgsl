@@ -27,8 +27,8 @@ struct SurfacePoint {
 }
 
 fn evaluate(u : f32, v : f32) -> SurfacePoint {
-    let pu = params.degree.x;
-    let pv = params.degree.y;
+    let pu = nurbs_safe_degree(params.degree.x);
+    let pv = nurbs_safe_degree(params.degree.y);
     let span_u = nurbs_find_span(params.count.x, pu, u, 0u);
     let span_v = nurbs_find_span(params.count.y, pv, v, params.knot_offset_v);
     let bu = nurbs_basis_derivatives(span_u, u, pu, 0u);

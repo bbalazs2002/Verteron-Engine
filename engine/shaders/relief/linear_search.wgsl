@@ -7,12 +7,13 @@
 // than a step.
 fn linear_search_mapping(uv : vec2f, view_tangent : vec3f, layer : u32, scale : f32, steps : u32) -> ReliefHit {
     let v = vec3f(-view_tangent.xy / max(view_tangent.z, 0.05) * scale, -1.0);
-    let step = v / f32(max(steps, 1u));
+    let count = clamp(steps, 1u, RELIEF_MAX_STEPS);
+    let step = v / f32(count);
     var above = vec3f(uv, 1.0);
     var below = above;
     var hit = false;
     var taken = 0u;
-    for (var i = 0u; i < steps; i = i + 1u) {
+    for (var i = 0u; i < count; i = i + 1u) {
         taken = taken + 1u;
         below = above + step;
         if (below.z <= relief_height(below.xy, layer)) {

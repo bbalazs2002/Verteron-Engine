@@ -25,7 +25,8 @@ fn cone_step_mapping(uv : vec2f, view_tangent : vec3f, layer : u32, scale : f32,
     let horizontal = length(v.xy);
     var point = vec3f(uv, 1.0);
     var taken = 0u;
-    for (var i = 0u; i < steps; i = i + 1u) {
+    let count = min(steps, RELIEF_MAX_STEPS);
+    for (var i = 0u; i < count; i = i + 1u) {
         let height = relief_height(point.xy, layer);
         if (point.z <= height) {
             break;

@@ -1,4 +1,7 @@
 #pragma once
+
+// Upper bound of the per-pixel ray steps (the material's count is clamped to it; MaterialTable clamps too).
+const RELIEF_MAX_STEPS : u32 = 256u;
 // Relief mapping on ordinary meshes (Architecture 7.6), shared by cone_step.wgsl and linear_search.wgsl.
 // Tangent space: the mesh surface is the top of the relief volume (z = 1) and the view ray marches down
 // into it; heights are 0..1, horizontal distances in uv units. The tangent frame comes from screen-space

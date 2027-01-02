@@ -162,9 +162,26 @@ void GpuGeometry::ReleaseSurface(SurfaceEntry& entry) {
     }
 }
 
+namespace {
+
+// What the GPU evaluation (shaders/geometry/nurbs.wgsl) can take: degree <= NURBS_MAX_DEGREE (15), more control
+// points than the degree, a full knot vector. Anything else would index past the shader's basis arrays.
+constexpr u32 kGpuMaxNurbsDegree = 15;
+bool GpuEvaluable(u32 degree, usize points, usize knots) {
+    return degree <= kGpuMaxNurbsDegree && points > degree && knots == points + degree + 1;
+}
+
+} // namespace
+
 void GpuGeometry::UploadCurve(CurveEntry& entry, const CurveAsset& asset) {
     ReleaseCurve(entry);
     const NurbsCurve& nurbs = asset.nurbs;
+    if (!GpuEvaluable(nurbs.degree, nurbs.points.size(), nurbs.knots.size())) {
+        VT_LOG_ERROR("geometry: {}: degree {} with {} control points and {} knots cannot be evaluated on the GPU "
+                     "(degree at most {}, more points than the degree)",
+                     asset.name, nurbs.degree, nurbs.points.size(), nurbs.knots.size(), kGpuMaxNurbsDegree);
+        return;
+    }
     const std::vector<f32> knots = ToFloats(nurbs.knots);
     const std::vector<glm::vec4> points = ToFloats(nurbs.points);
     const CurveParamsGpu params{nurbs.degree, static_cast<u32>(points.size()), asset.data.samples, 0,
@@ -191,6 +208,14 @@ void GpuGeometry::UploadCurve(CurveEntry& entry, const CurveAsset& asset) {
 
 void GpuGeometry::UploadSurface(SurfaceEntry& entry, const SurfaceAsset& asset) {
     const NurbsSurface& nurbs = asset.nurbs;
+    const glm::uvec2 counts = nurbs.size;
+    if (!GpuEvaluable(nurbs.degree.x, counts.x, nurbs.knotsU.size()) ||
+        !GpuEvaluable(nurbs.degree.y, counts.y, nurbs.knotsV.size()) ||
+        nurbs.points.size() != usize{counts.x} * counts.y) {
+        VT_LOG_ERROR("geometry: {}: degree {}x{} with {}x{} control points cannot be evaluated on the GPU", asset.name,
+                     nurbs.degree.x, nurbs.degree.y, counts.x, counts.y);
+        return;
+    }
     const glm::uvec2 resolution = asset.data.resolution;
     const BoundingSphere bounds = SurfaceBounds(asset.data);
     if (entry.resolution != resolution) {

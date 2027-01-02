@@ -11,6 +11,8 @@ export interface Bootstrap {
     limits: { directBlobBytes: number; maxBlobBytes: number; chunkBytes: number };
     manualSaveLimit: number;
     projectsUrl: string;
+    /** The app's browser check page, linked from the editor's error page. */
+    browserCheckUrl?: string;
     playerBase: string; // the player files for game exports, e.g. "/player-app"
     version: string;    // the editor version (written into exported games)
 }
