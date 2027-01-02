@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(Verteron
-    VERSION 0.9.0
+    VERSION 1.0.0
     DESCRIPTION "Web-based 2D/3D game engine and editor (C++ / WebAssembly / WebGPU)"
     LANGUAGES C CXX)
 
