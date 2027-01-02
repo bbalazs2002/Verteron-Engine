@@ -110,7 +110,12 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       the others survived once; lights had not changed for 4062 frames). The user's idea: Spire variants, each
       without one feature. *File > Load demo > Spire GPU tests*: No particles, No game lights, No relief (no
       cone step ray march), No shot effects, Minimal; the editor rewrites the copied scene/materials and the HUD
-      names the variant. Waiting for the user's runs.
+      names the variant. Results (v0.8.7): Minimal, No shot effects, No relief, No particles played through;
+      No game lights hung twice in three runs. The common factor of every hang: particle emitters that come
+      and go (the muzzle flash and explosion copies). ParticleRenderer created a new particle buffer (and new
+      bind groups, resetting every particle) at each such change, several times a second while shooting.
+      Fixed: one growing pool (GpuBufferArena) with stable per-emitter slices; a new slice is cleared by its
+      first dispatch. Waiting for the user's test on the next release.
 - [x] **Spire menu not on Escape (user, 2027-01-01):** Escape kept failing (the browser keeps it while the
       pointer is locked). The menu is on P (P resumes too), the HUD shows "P  Menu" in the lower right corner,
       the guide and Spire.md say why; button clicks are logged.

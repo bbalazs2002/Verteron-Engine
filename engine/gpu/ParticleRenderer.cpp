@@ -13,6 +13,7 @@ namespace {
 constexpr u32 kEmitterStride = 256; // minUniformBufferOffsetAlignment
 constexpr u32 kParticleBytes = 32;  // `Particle` in particles/particle_types.wgsl
 constexpr u32 kWorkgroup = 64;
+constexpr u32 kInitialPoolParticles = 16384; // 512 KiB; grows (doubling) when the slices need more
 
 // Matches `Emitter` in engine/shaders/particles/particle_types.wgsl (192 bytes).
 struct EmitterGpu {
@@ -24,7 +25,7 @@ struct EmitterGpu {
     f32 ranges[4];       // lifetime min, max, speed min, max
     f32 motion[4];       // drag
     u32 slice[4];        // first particle, capacity, spawn start, spawn count
-    u32 ids[4];          // seed, blend
+    u32 ids[4];          // seed, blend, fresh (clear the slice first)
 };
 static_assert(sizeof(EmitterGpu) == 192 && sizeof(EmitterGpu) <= kEmitterStride);
 
@@ -51,7 +52,9 @@ wgpu::BindGroupLayout MakeLayout(const wgpu::Device& device, const char* label,
 
 ParticleRenderer::ParticleRenderer(GpuResources& resources, ShaderCompiler& shaders, wgpu::TextureFormat colorFormat,
                                    wgpu::TextureFormat depthFormat)
-    : m_resources(resources) {
+    : m_resources(resources),
+      m_pool(std::make_unique<GpuBufferArena>(resources, "particles", wgpu::BufferUsage::Storage,
+                                              u64{kInitialPoolParticles} * kParticleBytes)) {
     const wgpu::Device& device = m_resources.Device();
     {
         wgpu::BindGroupLayoutEntry entries[2] = {
@@ -129,78 +132,112 @@ ParticleRenderer::~ParticleRenderer() {
     m_drawGroup = nullptr;
     m_frameGroup = nullptr;
     m_resources.Retire(std::move(m_emitterBuffer));
-    m_resources.Retire(std::move(m_particleBuffer));
+    m_pool.reset(); // retires its buffer
 }
 
-void ParticleRenderer::EnsureBuffers(u32 emitters, u32 particles) {
-    const wgpu::Device& device = m_resources.Device();
-    if (emitters > m_emitterCapacity || !m_emitterBuffer) {
-        m_emitterCapacity = std::max(8u, std::bit_ceil(emitters));
-        m_resources.Retire(std::move(m_emitterBuffer));
-        wgpu::BufferDescriptor descriptor;
-        descriptor.label = "particle emitters";
-        descriptor.size = u64{m_emitterCapacity} * kEmitterStride;
-        descriptor.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
-        m_emitterBuffer = device.CreateBuffer(&descriptor);
+void ParticleRenderer::FreeSlot(const Slot& slot) {
+    m_pool->Free(u64{slot.first} * kParticleBytes, u64{slot.capacity} * kParticleBytes);
+    m_allocated -= slot.capacity;
+}
+
+void ParticleRenderer::Reset() {
+    for (const auto& [key, slot] : m_slots) {
+        FreeSlot(slot);
     }
-    // A new buffer for every new layout: WebGPU zero-fills it, so every particle starts dead.
-    m_particleCapacity = std::max(1024u, std::bit_ceil(particles));
-    m_resources.Retire(std::move(m_particleBuffer));
+    m_slots.clear();
+    m_prepared.clear();
+    m_preparedSlots.clear();
+    m_simulatePending = false;
+    m_total = 0;
+}
+
+void ParticleRenderer::EnsureEmitterBuffer(u32 emitters) {
+    if (emitters <= m_emitterCapacity && m_emitterBuffer) {
+        return;
+    }
+    m_emitterCapacity = std::max(8u, std::bit_ceil(emitters));
+    m_resources.Retire(std::move(m_emitterBuffer));
     wgpu::BufferDescriptor descriptor;
-    descriptor.label = "particles";
-    descriptor.size = u64{m_particleCapacity} * kParticleBytes;
-    descriptor.usage = wgpu::BufferUsage::Storage;
-    m_particleBuffer = device.CreateBuffer(&descriptor);
-    {
-        const wgpu::BindGroupEntry entries[] = {{.binding = 0, .buffer = m_emitterBuffer, .size = sizeof(EmitterGpu)},
-                                                {.binding = 1, .buffer = m_particleBuffer}};
-        wgpu::BindGroupDescriptor group;
-        group.entryCount = 2;
-        group.entries = entries;
-        group.label = "particle simulate";
-        group.layout = m_simulateLayout;
-        m_simulateGroup = device.CreateBindGroup(&group);
-        group.label = "particle draw";
-        group.layout = m_drawLayout;
-        m_drawGroup = device.CreateBindGroup(&group);
+    descriptor.label = "particle emitters";
+    descriptor.size = u64{m_emitterCapacity} * kEmitterStride;
+    descriptor.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
+    m_emitterBuffer = m_resources.Device().CreateBuffer(&descriptor);
+}
+
+void ParticleRenderer::EnsureBindGroups() {
+    if (m_simulateGroup && m_groupEmitters == m_emitterBuffer.Get() && m_groupPool == m_pool->Buffer().Get()) {
+        return;
     }
+    const wgpu::BindGroupEntry entries[] = {{.binding = 0, .buffer = m_emitterBuffer, .size = sizeof(EmitterGpu)},
+                                            {.binding = 1, .buffer = m_pool->Buffer()}};
+    wgpu::BindGroupDescriptor group;
+    group.entryCount = 2;
+    group.entries = entries;
+    group.label = "particle simulate";
+    group.layout = m_simulateLayout;
+    m_simulateGroup = m_resources.Device().CreateBindGroup(&group);
+    group.label = "particle draw";
+    group.layout = m_drawLayout;
+    m_drawGroup = m_resources.Device().CreateBindGroup(&group);
+    m_groupEmitters = m_emitterBuffer.Get();
+    m_groupPool = m_pool->Buffer().Get();
 }
 
 void ParticleRenderer::Prepare(std::span<const ParticleEmitterDraw> draws, const wgpu::Buffer& frameUniforms) {
     m_prepared.clear();
+    m_preparedSlots.clear();
     m_simulatePending = false;
+    m_total = 0;
     if (!IsValid()) {
         return;
     }
-    // The slices: emitters in order until the total limit.
-    std::vector<Slice> layout;
-    std::vector<const ParticleEmitterDraw*> kept;
-    u32 total = 0;
+    ++m_frame;
+    // Emitters that keep their size keep their slice; the others' slices go first, so that their room is free
+    // for the new ones.
+    for (const ParticleEmitterDraw& draw : draws) {
+        const auto it = m_slots.find(draw.key);
+        if (it != m_slots.end() && it->second.capacity == draw.capacity) {
+            it->second.frame = m_frame;
+        }
+    }
+    for (auto it = m_slots.begin(); it != m_slots.end();) {
+        if (it->second.frame != m_frame) {
+            FreeSlot(it->second);
+            it = m_slots.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    std::vector<std::pair<const ParticleEmitterDraw*, Slot*>> kept;
     for (const ParticleEmitterDraw& draw : draws) {
         if (draw.capacity == 0) {
             continue;
         }
-        if (total + draw.capacity > kMaxTotalParticles) {
-            if (!m_warnedFull) {
-                VT_LOG_WARN("particles: more than {} particles in all emitters; the rest are not drawn", kMaxTotalParticles);
-                m_warnedFull = true;
+        auto it = m_slots.find(draw.key);
+        if (it == m_slots.end()) {
+            if (m_allocated + draw.capacity > kMaxTotalParticles) {
+                if (!m_warnedFull) {
+                    VT_LOG_WARN("particles: more than {} particles in all emitters; the rest are not drawn",
+                                kMaxTotalParticles);
+                    m_warnedFull = true;
+                }
+                continue;
             }
-            continue;
+            Slot slot;
+            slot.first = static_cast<u32>(m_pool->Allocate(u64{draw.capacity} * kParticleBytes, kParticleBytes) /
+                                          kParticleBytes);
+            slot.capacity = draw.capacity;
+            slot.frame = m_frame;
+            m_allocated += draw.capacity;
+            it = m_slots.emplace(draw.key, slot).first;
         }
-        layout.push_back({draw.key, draw.capacity});
-        kept.push_back(&draw);
-        total += draw.capacity;
+        kept.emplace_back(&draw, &it->second);
     }
     if (kept.empty()) {
-        m_layout.clear();
-        m_total = 0;
         return;
     }
-    if (layout != m_layout || !m_particleBuffer) {
-        EnsureBuffers(static_cast<u32>(kept.size()), total);
-        m_layout = std::move(layout);
-    }
-    m_total = total;
+    EnsureEmitterBuffer(static_cast<u32>(kept.size()));
+    EnsureBindGroups();
     if (!m_frameGroup || m_frameGroupSource != frameUniforms.Get()) {
         const wgpu::BindGroupEntry entry{.binding = 0, .buffer = frameUniforms};
         wgpu::BindGroupDescriptor group;
@@ -213,9 +250,9 @@ void ParticleRenderer::Prepare(std::span<const ParticleEmitterDraw> draws, const
     }
 
     std::vector<u8> staging(kept.size() * kEmitterStride, 0);
-    u32 first = 0;
     for (usize i = 0; i < kept.size(); ++i) {
-        const ParticleEmitterDraw& draw = *kept[i];
+        const ParticleEmitterDraw& draw = *kept[i].first;
+        Slot& slot = *kept[i].second;
         const ParticleEmitter& p = draw.params;
         EmitterGpu gpu{};
         std::memcpy(gpu.world, &draw.world[0][0], sizeof(gpu.world));
@@ -234,16 +271,18 @@ void ParticleRenderer::Prepare(std::span<const ParticleEmitterDraw> draws, const
         gpu.ranges[2] = p.speedMin;
         gpu.ranges[3] = p.speedMax;
         gpu.motion[0] = p.drag;
-        gpu.slice[0] = first;
+        gpu.slice[0] = slot.first;
         gpu.slice[1] = draw.capacity;
         gpu.slice[2] = draw.spawnStart % draw.capacity;
         gpu.slice[3] = std::min(draw.spawnCount, draw.capacity);
         gpu.ids[0] = draw.seed;
         gpu.ids[1] = p.blend;
+        gpu.ids[2] = slot.fresh ? 1u : 0u;
         std::memcpy(staging.data() + i * kEmitterStride, &gpu, sizeof(gpu));
         m_prepared.push_back({static_cast<u32>(i) * kEmitterStride, draw.capacity,
                               p.blend == static_cast<u32>(ParticleBlend::Alpha)});
-        first += draw.capacity;
+        m_preparedSlots.push_back(&slot);
+        m_total += draw.capacity;
     }
     m_resources.Queue().WriteBuffer(m_emitterBuffer, 0, staging.data(), staging.size());
     m_simulatePending = true;
@@ -258,6 +297,9 @@ void ParticleRenderer::Simulate(const wgpu::ComputePassEncoder& pass) {
     for (const Prepared& draw : m_prepared) {
         pass.SetBindGroup(0, m_simulateGroup, 1, &draw.offset);
         pass.DispatchWorkgroups((draw.capacity + kWorkgroup - 1) / kWorkgroup);
+    }
+    for (Slot* slot : m_preparedSlots) {
+        slot->fresh = false; // cleared by this dispatch
     }
 }
 
