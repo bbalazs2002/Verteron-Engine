@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 
 #include "core/Assert.h"
 #include "core/Log.h"
@@ -23,11 +24,11 @@ GpuResources::~GpuResources() {
     m_releases.ReleaseAll();
 }
 
-u64 GpuResources::Submit(const wgpu::CommandBuffer* commands, usize count) {
+u64 GpuResources::Submit(const wgpu::CommandBuffer* commands, usize count, const char* label, bool frameEnd) {
     m_queue.Submit(count, commands);
     const u64 serial = ++m_submitted;
     std::shared_ptr<Tracking> tracking = m_tracking;
-    tracking->pending.emplace_back(serial, Now());
+    tracking->pending.push_back({serial, label, Now(), -1.0, frameEnd, false});
     m_queue.OnSubmittedWorkDone(wgpu::CallbackMode::AllowSpontaneous,
                                 [tracking, serial](wgpu::QueueWorkDoneStatus status, wgpu::StringView) {
                                     // Cancelled on shutdown/device loss: nothing will use the objects again.
@@ -37,16 +38,60 @@ u64 GpuResources::Submit(const wgpu::CommandBuffer* commands, usize count) {
                                     }
                                     tracking->completed = std::max(tracking->completed, serial);
                                     const f64 now = Now();
+                                    const bool success = status == wgpu::QueueWorkDoneStatus::Success;
                                     // Submissions finish in order: every earlier one is done too.
-                                    while (!tracking->pending.empty() && tracking->pending.front().first <= serial) {
-                                        if (status == wgpu::QueueWorkDoneStatus::Success &&
-                                            tracking->finished.size() < 256) {
-                                            tracking->finished.push_back({tracking->pending.front().second, now});
-                                        }
+                                    while (!tracking->pending.empty() && tracking->pending.front().serial <= serial) {
+                                        Submission done = tracking->pending.front();
                                         tracking->pending.pop_front();
+                                        done.finished = now;
+                                        done.cancelled = !success;
+                                        if (success && tracking->finished.size() < 256) {
+                                            tracking->finished.push_back({done.submitted, now});
+                                        }
+                                        tracking->recent.push_back(done);
+                                        if (tracking->recent.size() > kRecent) {
+                                            tracking->recent.pop_front();
+                                        }
                                     }
                                 });
     return serial;
+}
+
+u64 GpuResources::InFlightFrames() const {
+    return static_cast<u64>(std::count_if(m_tracking->pending.begin(), m_tracking->pending.end(),
+                                          [](const Submission& s) { return s.frameEnd; }));
+}
+
+std::string GpuResources::DescribeRecentSubmissions(usize count) const {
+    std::vector<const Submission*> list;
+    for (const Submission& s : m_tracking->recent) {
+        list.push_back(&s);
+    }
+    for (const Submission& s : m_tracking->pending) {
+        list.push_back(&s);
+    }
+    const usize first = list.size() > count ? list.size() - count : 0;
+    const f64 now = Now();
+    std::string text;
+    for (usize i = first; i < list.size(); ++i) {
+        const Submission& s = *list[i];
+        char item[160];
+        if (s.finished < 0.0) {
+            std::snprintf(item, sizeof(item), "'%s' unfinished after %.0f ms", s.label, (now - s.submitted) * 1000.0);
+        } else if (s.cancelled) {
+            std::snprintf(item, sizeof(item), "'%s' cancelled after %.0f ms", s.label, (s.finished - s.submitted) * 1000.0);
+        } else {
+            std::snprintf(item, sizeof(item), "'%s' %.1f ms", s.label, (s.finished - s.submitted) * 1000.0);
+        }
+        if (!text.empty()) {
+            text += ", ";
+        }
+        text += item;
+        if (s.frameEnd && i + 1 < list.size()) {
+            text += " |"; // frame boundary
+        }
+    }
+    return text.empty() ? "none" : text;
 }
 
 u64 GpuResources::CompletedSerial() const {
@@ -63,7 +108,7 @@ f64 GpuResources::Now() {
 }
 
 f64 GpuResources::OldestPendingSubmitted() const {
-    return m_tracking->pending.empty() ? Now() : m_tracking->pending.front().second;
+    return m_tracking->pending.empty() ? Now() : m_tracking->pending.front().submitted;
 }
 
 std::vector<GpuResources::Completion> GpuResources::TakeCompletions() {
@@ -77,7 +122,7 @@ bool UpdateGpuLoad(GpuLoadGovernor& governor, GpuResources& resources) {
         governor.OnCompleted(completion.finished, completion.submitted);
     }
     const bool maySubmit =
-        governor.BeginFrame(GpuResources::Now(), resources.InFlight(), resources.OldestPendingSubmitted());
+        governor.BeginFrame(GpuResources::Now(), resources.InFlightFrames(), resources.OldestPendingSubmitted());
     if (const std::optional<std::string> change = governor.TakeChange()) {
         VT_LOG_WARN("GPU load protection: {}", *change);
     }

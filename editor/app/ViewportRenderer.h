@@ -38,7 +38,7 @@ public:
     bool IsValid() const { return m_pickPipeline && m_gridPipeline && m_outlinePipeline; }
 
     // Records the viewport image into `encoder` if anything changed. Returns true if it recorded work.
-    bool Render(const wgpu::CommandEncoder& encoder, const EditorContext& context, const ViewportFrame& frame);
+    bool Render(wgpu::CommandEncoder& encoder, const EditorContext& context, const ViewportFrame& frame);
     // After the encoder was submitted: starts the asynchronous readbacks (pick, statistics).
     void AfterSubmit();
     // After the UI frame that used the previous image was submitted.

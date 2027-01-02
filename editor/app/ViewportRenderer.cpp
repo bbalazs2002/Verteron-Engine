@@ -225,7 +225,7 @@ void ViewportRenderer::EnsureTargets() {
     m_invalidated = true;
 }
 
-bool ViewportRenderer::Render(const wgpu::CommandEncoder& encoder, const EditorContext& context,
+bool ViewportRenderer::Render(wgpu::CommandEncoder& encoder, const EditorContext& context,
                               const ViewportFrame& frame) {
     if (!IsValid()) {
         return false;

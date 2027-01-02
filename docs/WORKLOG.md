@@ -87,6 +87,10 @@ design (Hungarian) is [Architecture.md](Architecture.md); its section numbers ar
       submissions, a submission over 250 ms lowers the rendering one level (fewer particles, none, no shadows,
       directional only), calm raises it back. GPU Monitor panel with the adaptive particle budget (diagnostic).
       Honest limit: work cannot be cancelled once submitted; one submission jumping over 2 s at once is not caught.
+- [x] **Split submissions with labels (user, 2027-01-02):** suggested by the user's dump analysis; each scene pass
+      (each compute stage too) is its own labelled submission in the editor, and the device-lost text lists the last
+      16 submissions with their times, so the unfinished one names the pass. `?gpu=onesubmit` turns it off; the
+      player keeps one submission and logs the list. Frames in flight are now counted by frame-end submissions.
 - [ ] **Shader safety fixes (user, 2027-01-02: noted as an opportunity, not now):** found while reviewing loops
       for a NaN or huge bound during the Intel GPU timeouts; none of them runs in Spire Play.
       - `geometry/nurbs.wgsl`, `curve_eval.wgsl`, `surface_eval.wgsl`: `j <= degree` loops have no constant cap

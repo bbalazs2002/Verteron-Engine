@@ -134,7 +134,16 @@ std::vector<RenderPassInfo> SceneRenderer::DescribePasses() const {
     };
 }
 
-void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView& view,
+void SceneRenderer::EndPass(wgpu::CommandEncoder& encoder, const char* label) {
+    if (!m_splitSubmissions) {
+        return;
+    }
+    const wgpu::CommandBuffer commands = encoder.Finish();
+    m_resources.Submit(&commands, 1, label);
+    encoder = m_resources.Device().CreateCommandEncoder();
+}
+
+void SceneRenderer::Render(wgpu::CommandEncoder& encoder, const RenderView& view,
                            const wgpu::TextureView& target) {
     EnsureTargets(view.width, view.height);
     const FrameUniforms uniforms = FrameUniforms::Make(
@@ -150,8 +159,32 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
 
     m_lines->Prepare(m_curveDraws, *m_geometry, m_frameUniforms);
     m_ui->Prepare(m_uiDraws, view.width, view.height, m_uiOcclude);
-    {
-        const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
+    if (m_splitSubmissions) {
+        // One compute pass and submission per stage (the same order as below).
+        const auto stage = [&](const char* label, auto&& record) {
+            wgpu::ComputePassDescriptor descriptor;
+            descriptor.label = label;
+            const wgpu::ComputePassEncoder compute = encoder.BeginComputePass(&descriptor);
+            record(compute);
+            compute.End();
+            EndPass(encoder, label);
+        };
+        stage("compute: geometry, transforms", [&](const wgpu::ComputePassEncoder& compute) {
+            m_geometry->Evaluate(compute);
+            m_scene->Propagate(compute);
+        });
+        stage("compute: particle simulation", [&](const wgpu::ComputePassEncoder& compute) { m_particles->Simulate(compute); });
+        if (shadows) {
+            stage("compute: shadow setup", [&](const wgpu::ComputePassEncoder& compute) { m_shadows->Setup(compute); });
+        }
+        if (lights) {
+            stage("compute: light clusters", [&](const wgpu::ComputePassEncoder& compute) { m_clusters->Build(compute); });
+        }
+        stage("compute: culling", [&](const wgpu::ComputePassEncoder& compute) { m_drawQueue->Cull(compute, shadows); });
+    } else {
+        wgpu::ComputePassDescriptor descriptor;
+        descriptor.label = "scene compute";
+        const wgpu::ComputePassEncoder compute = encoder.BeginComputePass(&descriptor);
         m_geometry->Evaluate(compute);
         m_scene->Propagate(compute);
         m_particles->Simulate(compute);
@@ -166,6 +199,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
     }
     if (shadows) {
         m_shadows->Render(encoder, *m_drawQueue, *m_meshes);
+        EndPass(encoder, "shadow maps");
     }
 
     // The UI layer first: opaque UI rectangles take the near plane in the depth, so the 3D passes below skip the
@@ -183,6 +217,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&uiPass);
         m_ui->RenderOccluders(render);
         render.End();
+        EndPass(encoder, "ui occluders");
     }
 
     // Early pass: what was visible last frame (everything in the frustum without occlusion culling).
@@ -206,14 +241,18 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&pass);
         m_forward->Render(render, *m_drawQueue, *m_meshes, 0);
         render.End();
+        EndPass(encoder, "forward early (with the browser's indirect draw validation)");
     }
 
     if (m_drawQueue->OcclusionEnabled()) {
         {
-            const wgpu::ComputePassEncoder compute = encoder.BeginComputePass();
+            wgpu::ComputePassDescriptor descriptor;
+            descriptor.label = "compute: hi-z, late culling";
+            const wgpu::ComputePassEncoder compute = encoder.BeginComputePass(&descriptor);
             m_hiz->Build(compute);
             m_drawQueue->CullLate(compute);
             compute.End();
+            EndPass(encoder, "compute: hi-z, late culling");
         }
         // Late pass: what became visible, on top of the early pass.
         color.loadOp = wgpu::LoadOp::Load;
@@ -223,6 +262,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&pass);
         m_forward->Render(render, *m_drawQueue, *m_meshes, m_drawQueue->LateView());
         render.End();
+        EndPass(encoder, "forward late");
     }
     if (m_particles->HasDraws()) {
         wgpu::RenderPassColorAttachment particleColor;
@@ -241,6 +281,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&particlePass);
         m_particles->Render(render);
         render.End();
+        EndPass(encoder, "particles");
     }
     if (m_lines->HasDraws()) {
         wgpu::RenderPassColorAttachment lineColor;
@@ -259,6 +300,7 @@ void SceneRenderer::Render(const wgpu::CommandEncoder& encoder, const RenderView
         const wgpu::RenderPassEncoder render = encoder.BeginRenderPass(&linePass);
         m_lines->Render(render);
         render.End();
+        EndPass(encoder, "curve lines");
     }
     if (m_statisticsRequested) {
         m_drawQueue->RequestVisibleCount(encoder);

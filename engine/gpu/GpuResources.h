@@ -6,10 +6,12 @@
 // finished, objects retired before it are destroyed explicitly (Destroy() frees GPU memory now; the
 // JavaScript garbage collector is never relied upon). Destroying a buffer that a pending submission still
 // reads would be a validation error, hence the delay.
-// It also times submissions (made -> reported finished), for the GPU load protection (render/GpuLoadGovernor.h).
+// It also times submissions (made -> reported finished) under a label (the pass they hold), for the GPU load
+// protection (render/GpuLoadGovernor.h) and for the device-lost report (which submission never finished).
 
 #include <deque>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include <webgpu/webgpu_cpp.h>
@@ -29,8 +31,9 @@ public:
     const wgpu::Device& Device() const { return m_device; }
     const wgpu::Queue& Queue() const { return m_queue; }
 
-    // Submits command buffers and starts tracking their completion. Returns the submission serial.
-    u64 Submit(const wgpu::CommandBuffer* commands, usize count);
+    // Submits command buffers and starts tracking their completion. Returns the submission serial. `label` (a
+    // string literal) names what it holds; `frameEnd` marks a frame's last submission (frames in flight).
+    u64 Submit(const wgpu::CommandBuffer* commands, usize count, const char* label = "other", bool frameEnd = false);
     // Destroys retired objects whose submissions completed. Call once per frame.
     void CollectGarbage();
 
@@ -52,16 +55,30 @@ public:
     };
     static f64 Now(); // a monotonic clock
     u64 InFlight() const { return m_submitted - CompletedSerial(); }
+    u64 InFlightFrames() const; // unfinished frame-end submissions
     f64 OldestPendingSubmitted() const; // when the oldest unfinished submission was made (Now() if none)
     std::vector<Completion> TakeCompletions(); // finished since the last call, oldest first
+    // The last `count` submissions, oldest first, with their labels and times ("'shadow maps' 3.1 ms, 'forward
+    // early' unfinished after 2150 ms"): after a device loss, the unfinished or very slow one is the suspect.
+    std::string DescribeRecentSubmissions(usize count = 16) const;
 
 private:
+    struct Submission {
+        u64 serial;
+        const char* label;
+        f64 submitted;
+        f64 finished; // < 0: not finished
+        bool frameEnd;
+        bool cancelled;
+    };
     // Shared with completion callbacks, which may run after this object is gone (device loss/shutdown).
     struct Tracking {
         u64 completed = 0;
-        std::deque<std::pair<u64, f64>> pending; // serial, submit time
+        std::deque<Submission> pending;
+        std::deque<Submission> recent; // finished, newest last (at most kRecent)
         std::vector<Completion> finished;
     };
+    static constexpr usize kRecent = 32;
 
     wgpu::Device m_device;
     wgpu::Queue m_queue;

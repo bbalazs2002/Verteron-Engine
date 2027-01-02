@@ -112,7 +112,12 @@ public:
     // Uploads the frame's changes. `lights` may be re-planned (shadow tiles are written into it).
     void Update(const SceneSync& sync, LightSync& lights, MaterialTable& materials, bool lightsChanged,
                 const RenderView& view);
-    void Render(const wgpu::CommandEncoder& encoder, const RenderView& view, const wgpu::TextureView& target);
+    void Render(wgpu::CommandEncoder& encoder, const RenderView& view, const wgpu::TextureView& target);
+    // Split submissions (diagnostics, on in the editor): Render submits each pass (each compute stage too) on its
+    // own, labelled, and continues in a new `encoder`; after a device loss the unfinished one names the pass
+    // (GpuResources::DescribeRecentSubmissions). Off: the caller submits the whole frame at once.
+    void SetSplitSubmissions(bool split) { m_splitSubmissions = split; }
+    bool SplitSubmissions() const { return m_splitSubmissions; }
     // After the encoder passed to Render was submitted: starts pending statistics readbacks.
     void AfterSubmit();
 
@@ -128,6 +133,8 @@ public:
     const IShadingModel& ShadingModel() const { return m_forward->ShadingModel(); }
 
 private:
+    // Split submissions: submits what `encoder` holds as `label` and starts a new encoder.
+    void EndPass(wgpu::CommandEncoder& encoder, const char* label);
     void EnsureTargets(u32 width, u32 height);
 
     GpuResources& m_resources;
@@ -146,6 +153,7 @@ private:
     std::unique_ptr<GpuGeometry> m_geometry;
     std::unique_ptr<CurveLineRenderer> m_lines;
     std::unique_ptr<ParticleRenderer> m_particles;
+    bool m_splitSubmissions = false;
     std::vector<CurveDraw> m_curveDraws;
     std::unique_ptr<UiRenderer> m_ui;
     UiDrawList m_uiDraws;

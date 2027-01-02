@@ -3,7 +3,7 @@
 // Keeps the GPU's work short enough that the operating system never resets the device (Windows resets a GPU that
 // has not finished a piece of work in about 2 seconds, TDR; the browser then loses the WebGPU device). WebGPU
 // cannot cancel submitted work, so this acts before: it
-//   - lets at most `maxInFlight` submissions wait on the GPU (a slow GPU never gets a growing queue);
+//   - lets at most `maxInFlight` frames wait on the GPU (a slow GPU never gets a growing queue);
 //   - measures how long each submission took until the GPU reported it finished (queue OnSubmittedWorkDone);
 //   - when a submission took, or still takes, longer than `slowSeconds`, turns the renderer's heaviest optional
 //     parts off one level at a time (fewer particles, no particles, no shadows, only directional lights), and
@@ -37,7 +37,7 @@ struct GpuLoadSettings {
     f64 slowSeconds = 0.25;     // a submission slower than this lowers the level
     f64 fastSeconds = 0.05;     // submissions faster than this count as calm
     f64 recoverSeconds = 10.0;  // calm this long raises the level by one (longer after repeated lowering)
-    u32 maxInFlight = 3;        // unfinished submissions allowed before a frame waits (about two frames)
+    u32 maxInFlight = 2;        // unfinished frames allowed before a frame waits
     f32 fewerParticles = 0.25f; // share of particles drawn at FewerParticles
 };
 
@@ -49,8 +49,8 @@ public:
     void SetEnabled(bool enabled);
     bool Enabled() const { return m_enabled; }
 
-    // Before a frame renders. `inFlight`: submissions not finished yet; `oldestPendingSubmitted`: when the oldest
-    // of them was made (ignored when none). Returns false when this frame must not submit GPU work.
+    // Before a frame renders. `inFlight`: frames not finished yet; `oldestPendingSubmitted`: when the oldest
+    // unfinished submission was made (ignored when `inFlight` is 0). Returns false when this frame must not submit.
     bool BeginFrame(f64 now, u64 inFlight, f64 oldestPendingSubmitted);
     // A submission made at `submitted` finished at `now`.
     void OnCompleted(f64 now, f64 submitted);

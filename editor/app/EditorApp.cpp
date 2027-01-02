@@ -136,6 +136,7 @@ bool EditorApp::CreateEditor() {
     diagnostics.noOcclusion = option("noocclusion");
     m_gpuLoad.SetEnabled(!option("noprotection"));
     m_gpuLoad.SetAdaptiveParticles(option("adaptive"));
+    const bool oneSubmission = option("onesubmit"); // the scene passes in one submission (as the player does)
     if (!diagnostics.options.empty()) {
         VT_LOG_WARN("GPU diagnostics: ?gpu={} (particles {}, point and spot lights {}, shadows {}, occlusion culling {})",
                     diagnostics.options, diagnostics.noParticles ? "off" : "on", diagnostics.noLights ? "off" : "on",
@@ -150,6 +151,8 @@ bool EditorApp::CreateEditor() {
     if (!m_renderer->IsValid()) {
         return false;
     }
+    // Each scene pass in its own labelled submission: after a device loss the report names the unfinished pass.
+    m_renderer->SetSplitSubmissions(!oneSubmission);
     m_uploader = std::make_unique<ModelUploader>(m_renderer->Meshes(), m_materials, m_renderer->Conemaps());
     DemoSceneOptions options;
     options.verifyConemap = false; // the runtime CI checks cover these; keeps the editor start fast
@@ -827,6 +830,10 @@ std::string EditorApp::LossContext() const {
                   m_gpuLoad.Enabled() ? "on" : "off", GpuLoadLevelName(m_gpuLoad.Level()), m_gpuLoad.MaxSeconds() * 1000.0,
                   static_cast<unsigned long long>(m_gpuLoad.SlowCount()));
     text += load;
+    if (m_resources) {
+        text += std::string(" GPU submissions before the loss (oldest first, '|' ends a frame): ") +
+                m_resources->DescribeRecentSubmissions() + ".";
+    }
     text += d.options.empty() ? " Diagnostics: ?gpu=noparticles, nolights, noshadows or noocclusion in the URL turns that part off."
                               : " Diagnostics: ?gpu=" + d.options + ".";
     if (const std::string page = PageLossContext(); !page.empty()) {
@@ -998,7 +1005,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
         m_renderer->SetUiDraws(m_uiDraws, m_uiOccluding);
     }
 
-    const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
+    wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
     ViewportFrame viewportFrame;
     viewportFrame.seconds = static_cast<f32>(frame.timeSeconds);
     viewportFrame.delta = frame.deltaSeconds;
@@ -1020,7 +1027,7 @@ bool EditorApp::Frame(const FrameInfo& frame) {
     ImGui_ImplWGPU_RenderDrawData(ImGui::GetDrawData(), ui.Get());
     ui.End();
     const wgpu::CommandBuffer commands = encoder.Finish();
-    m_resources->Submit(&commands, 1);
+    m_resources->Submit(&commands, 1, "editor: tone map, overlays, UI", true);
     m_viewport->AfterSubmit();
     m_viewport->EndFrame();
     RenderCameraPreview(viewportFrame);
@@ -1241,10 +1248,10 @@ void EditorApp::RenderCameraPreview(const ViewportFrame& frame) {
     BuildUiDraws(*m_world, LayoutUi(*m_world, screen, VisibilityView::Game), screen, &m_uiFont, gameUi);
     m_renderer->SetCurveDraws(gameCurves);
     m_renderer->SetUiDraws(gameUi, true);
-    const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
+    wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
     m_cameraPreview->Render(encoder, frame.seconds, frame.delta);
     const wgpu::CommandBuffer commands = encoder.Finish();
-    m_resources->Submit(&commands, 1);
+    m_resources->Submit(&commands, 1, "camera preview: tone map");
     // Back to the viewport's lists for the next viewport render.
     m_renderer->SetCurveDraws(m_curveDraws);
     m_renderer->SetUiDraws(m_uiDraws, m_uiOccluding);

@@ -60,7 +60,7 @@ bool CameraPreviewRenderer::Prepare(const World& world, u32 width, u32 height, b
     return true;
 }
 
-void CameraPreviewRenderer::Render(const wgpu::CommandEncoder& encoder, f32 seconds, f32 delta) {
+void CameraPreviewRenderer::Render(wgpu::CommandEncoder& encoder, f32 seconds, f32 delta) {
     m_view.seconds = seconds;
     m_view.delta = delta;
     m_view.frameIndex = m_frameIndex++;

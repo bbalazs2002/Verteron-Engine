@@ -310,6 +310,10 @@ bool PlayerApp::Frame(const FrameInfo& frame) {
     case GpuState::Lost:
         if (!m_failureReported) {
             m_failureReported = true;
+            if (m_gpu.State() == GpuState::Lost && m_resources) {
+                VT_LOG_ERROR("GPU device lost; submissions before it (oldest first): {}",
+                             m_resources->DescribeRecentSubmissions());
+            }
             ShowPageError(m_gpu.State() == GpuState::Lost ? GpuLostMessage(m_gpu.LostReason()) : m_gpu.FailureReason());
         }
         return true; // keep the page alive so the message stays visible
@@ -487,10 +491,10 @@ void PlayerApp::RenderFrame(const FrameInfo& frame, f32 delta) {
     if (m_frameIndex == 30) {
         m_renderer->RequestStatistics();
     }
-    const wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
+    wgpu::CommandEncoder encoder = m_gpu.Device().CreateCommandEncoder();
     m_renderer->Render(encoder, view, target.CreateView());
     const wgpu::CommandBuffer commands = encoder.Finish();
-    m_resources->Submit(&commands, 1);
+    m_resources->Submit(&commands, 1, "frame", true);
     m_renderer->AfterSubmit();
     if (!m_loggedVisible && m_renderer->LastVisibleCount()) {
         m_loggedVisible = true;

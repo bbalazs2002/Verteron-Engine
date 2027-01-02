@@ -892,13 +892,21 @@ jelenetben megmaradnak (`PendingComponent`), és a típus regisztrálásakor vis
 - **GPU-terhelésvédelem** (`render/GpuLoadGovernor`, 2027-01-02; szerkesztő és lejátszó): a Windows kb. 2 s után
   alaphelyzetbe állítja a be nem fejeződő GPU-t (TDR), a böngésző ekkor elveszti az eszközt. A WebGPU a beküldött
   munkát nem tudja megszakítani, ezért a védelem előtte lép: a `GpuResources` minden beküldés idejét méri (a
-  beküldéstől az `OnSubmittedWorkDone`-ig); legfeljebb 3 befejezetlen beküldés lehet, különben a képkocka kimarad
+  beküldéstől az `OnSubmittedWorkDone`-ig); legfeljebb 2 befejezetlen képkocka lehet, különben a képkocka kimarad
   (nincs növekvő sor); egy 250 ms-nál lassabb (vagy még mindig futó) beküldés után egy szinttel könnyít:
   kevesebb részecske (25%), nincs részecske, nincs árnyék, csak irányfény. 10 s nyugalom (ismételt könnyítés
   után hosszabb) után egy szinttel visszaáll. A váltás a naplóba kerül, az állapot a GPU-vesztés szövegébe is.
   Egyetlen, egyből 2 s fölé ugró beküldésen nem segít. `?gpu=noprotection` kikapcsolja. **GPU Monitor panel**
   (Window menü, diagnosztika): beküldési idők grafikonja, befejezetlen és kimaradt képkockák, a szint, a védelem
   kapcsolója és az **adaptív részecskekeret** (`?gpu=adaptive`): 33 ms fölött kevesebb, alatta több részecske.
+- **Passonkénti beküldés** (szerkesztő, 2027-01-02): a `SceneRenderer` minden passt (a compute lépéseket is
+  külön: geometria és transzformációk, részecske-szimuláció, árnyék-előkészítés, fényklaszterek, culling, Hi-Z és
+  késői culling; árnyéktérképek, forward early/late, részecskék, görbék) címkézett, külön beküldésben ad át
+  (`SetSplitSubmissions`); a `GpuResources` az utolsó 32 beküldést címkével és idővel tartja. GPU-vesztéskor a
+  hibaoldal és a napló felsorolja az utolsó 16-ot („'shadow maps' 3.1 ms, 'forward early …' unfinished after
+  2150 ms”, `|` a képkocka vége): a befejezetlen vagy nagyon lassú a gyanús pass. A forward early beküldése a
+  böngésző saját indirekt rajzolás-ellenőrző compute lépését is tartalmazza. `?gpu=onesubmit` egy beküldésben
+  hagyja (ahogy a lejátszó; az a naplóba írja a listát).
 
 ---
 

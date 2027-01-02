@@ -32,7 +32,7 @@ public:
     // `width` x `height` is the viewport's size (the scene renderer's current target size).
     bool Prepare(const World& world, u32 width, u32 height, bool sceneChanged, bool playing, RenderDebugMode mode);
     // Records the image prepared above. The caller hands the scene renderer the game's curves and UI first.
-    void Render(const wgpu::CommandEncoder& encoder, f32 seconds, f32 delta);
+    void Render(wgpu::CommandEncoder& encoder, f32 seconds, f32 delta);
 
 private:
     GpuResources& m_resources;
