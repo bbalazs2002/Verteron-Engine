@@ -15,9 +15,10 @@ only need [a web server](export-and-hosting.md).
 
 ## Install
 
-The releases are made for the [Installer](https://github.com/bbalazs2002/Installer) (1.3.0 or newer, with its `auth` module 1.3.0 or newer). It downloads
-a release, checks it, asks for the settings, prepares the database and starts the services. Its README describes
-the first setup.
+The releases are made for the [Installer](https://github.com/bbalazs2002/Installer) (1.3.0 or newer, with its `auth`
+module 1.3.0 or newer). It downloads a release, checks it, asks for the settings, prepares the database and starts
+the services. Its README describes the first setup, including the sign-in service, which comes first. Verteron then
+needs its own public address (`--auth-public-url https://<subdomain>`): the sign-in leads back there.
 
 After the installation:
 
@@ -52,8 +53,9 @@ docker exec verteron-app-1 node dist/src/admin.js claim OLD_EMAIL CENTRAL_ID    
 docker exec verteron-app-1 node dist/src/admin.js accounts remove ID --confirm ID  # a deleted central account
 ```
 
-`installer auth user show EMAIL` prints the central id. If the `auth` module was older than 1.3.0 when accounts were made in
-it, check their addresses first (`installer auth user list`): it treats them as confirmed even if the person changed them.
+`installer auth user show EMAIL` prints the central id. If accounts were made while the `auth` module was older than
+1.3.0, check their addresses first (`installer auth user list`): it treats them as confirmed even if the person
+changed them.
 
 ## Settings
 

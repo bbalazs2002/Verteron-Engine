@@ -78,6 +78,9 @@ Rules to keep:
 - [x] The sign-in pages' logo runs only its idle loop (user, 2027-01-02): with the intro the form looked like a loading
       screen. `verteron-logo-dark-loop.svg`, made from the animated logo by `tools/logo/make_loop_svg.mjs`; a server
       test keeps the two in step. Reaches the sign-in pages with the next release (`auth-theme.tar.gz`).
+- [x] The site's texts and the guide checked against 0.9.0 (user, 2027-01-02): entity clipboard, Code Editor panel,
+      *Force rebuild*, the rebuild after an engine update, an expired session while editing, sign-out everywhere, the
+      public address at installation, browser versions as in the browser check.
 
 ### Released in 0.9.0 (pull request 7)
 

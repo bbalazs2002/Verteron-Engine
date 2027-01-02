@@ -14,8 +14,8 @@ only when its release notes say so. With an experimental version:
 
 ## Install
 
-1. Download the newest `sdk-v…` release from
-   [GitHub Releases](https://github.com/bbalazs2002/Verteron-Engine/releases) and unpack it.
+1. Get the newest SDK from the site's **Download** page, or a `sdk-v…` release from
+   [GitHub Releases](https://github.com/bbalazs2002/Verteron-Engine/releases), and unpack it.
 2. Install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html), exactly the version named in
    the SDK's `emsdk-version` file:
 

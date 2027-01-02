@@ -39,5 +39,5 @@ the game as it is. Compressing `index.wasm`, `index.js` and `game.pak` makes the
 
 ## Players' browsers
 
-Players need a browser with WebGPU: a current Chrome, Edge or other Chromium-based browser, or a recent
-Firefox or Safari. Without WebGPU the page explains what is missing.
+Players need a browser with WebGPU: Chrome, Edge or another Chromium-based browser from version 113, Firefox 141 or
+newer on Windows, or Safari 26 or newer. Without WebGPU the page explains what is missing.
