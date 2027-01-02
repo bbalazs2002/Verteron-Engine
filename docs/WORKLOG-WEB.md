@@ -73,7 +73,7 @@ Rules to keep:
       a warp start, lightning and slanted dividers, cut panels, arrival animations. Rules: VisualDesign.md section 4; code:
       `client/space/`, `site.css`. The landing page no longer promises 2D games (2D mode is M10).
 
-### In review (pull request from `web`, for the release after 0.9.0)
+### Merged for the release after 0.9.0 (pull request 8)
 
 - [x] The sign-in pages' logo runs only its idle loop (user, 2027-01-02): with the intro the form looked like a loading
       screen. `verteron-logo-dark-loop.svg`, made from the animated logo by `tools/logo/make_loop_svg.mjs`; a server
