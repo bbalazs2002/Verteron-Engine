@@ -12,6 +12,13 @@
 namespace vt::editor {
 
 void CameraPreviewPanel::OnGui(EditorContext& context) {
+    // While the game runs (Play or Pause) the game view already shows the active camera: no second scene render.
+    if (context.Mode() != EditorMode::Edit) {
+        ImGui::PushStyleColor(ImGuiCol_Text, Palette::TextDim);
+        ImGui::TextWrapped("The preview is off while the game runs: the game view shows the active camera.");
+        ImGui::PopStyleColor();
+        return;
+    }
     World& world = context.GetWorld();
     const Entity selected = context.GetSelection().Primary();
     Entity camera = kNullEntity;

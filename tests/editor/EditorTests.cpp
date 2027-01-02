@@ -601,6 +601,17 @@ TEST_F(EditorFixture, CameraPreviewShowsTheSelectedOrTheActiveCamera) {
     EXPECT_EQ(EntityTypeName(world, second, false, nullptr), "Camera");
     draw();
     EXPECT_EQ(preview.requested, second); // the new camera is selected
+    // Play (and Pause): no image requested, so no second scene render.
+    preview.requested = kNullEntity;
+    context.Play();
+    draw();
+    EXPECT_TRUE(preview.requested.IsNull());
+    context.Pause();
+    draw();
+    EXPECT_TRUE(preview.requested.IsNull());
+    context.Stop();
+    draw();
+    EXPECT_FALSE(preview.requested.IsNull());
     context.SetCameraPreview(nullptr);
     ImGui_ImplNullRender_Shutdown();
     ImGui_ImplNullPlatform_Shutdown();

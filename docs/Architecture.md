@@ -990,7 +990,8 @@ jelenet, a kamera, a kijelölés, a nézet vagy a méret változott. Play módba
 - **Camera Preview panel:** a kijelölt kamera, különben a jelenet aktív kamerájának képe. A közös
   `SceneRenderer` rajzolja a képkocka fő beküldése után, külön beküldésben, a viewport méretében (így a
   célpufferek és a Hi-Z nem méreteződnek oda-vissza), a játék görbéivel és UI-jával. Lusta: csak akkor renderel,
-  ha a panel látszik, és a kamera, a jelenet, a méret vagy a nézet változott, illetve Play módban. *Create > Camera*
+  ha a panel látszik, és a kamera, a jelenet, a méret vagy a nézet változott. Play és Pause módban nem renderel
+  (a játéknézet úgyis az aktív kamerát mutatja; 2027-01-02, a GPU-lefagyások kizárásos vizsgálatának első lépése). *Create > Camera*
   a szerkesztő kamerájának helyén és irányában hoz létre kamerát (inaktívat, ha már van aktív).
 - **Physics panel:** a jelenet fizikai beállításai ([6.4](#64-fizika)).
 - **Window menü:** minden szerkesztőablak (panel) innen nyitható, ábécérendben; megnyitáskor előtérbe kerül.
