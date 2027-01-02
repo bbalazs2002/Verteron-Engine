@@ -4,7 +4,7 @@ Games are written in C++20 against the Verteron SDK (`#include <verteron/sdk.h>`
 loaded into the running engine. The code lives in the project's `src/` folder; a new project has a commented
 example in `src/game.cpp`.
 
-> The SDK is **experimental**: see [SDK status](sdk.md#status-experimental).
+> The SDK is **stable** since 1.0.0: see [SDK status](sdk.md#status).
 
 ## Components and systems
 

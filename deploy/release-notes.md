@@ -2,6 +2,30 @@ Install or update with the [Installer](https://github.com/bbalazs2002/Installer)
 module 1.3.0 since Verteron 0.9.0): the release carries `deploy.json`, `docker-compose.deploy.yml`, `image.tar.gz`,
 `image-compiler.tar.gz`, `auth-theme.tar.gz`, `migrations.txt` and `SHA256SUMS`.
 
+## New in 1.0.0: the first stable release
+
+Verteron 1.0.0 is the first stable release. The basic feature set is considered stable: the editor, 2D/3D rendering
+with WebGPU, game code in C++ compiled on the server, physics, keyframe animation, game UI, GPU particles, input,
+export of playable games and central sign-in. The project and scene formats and the game API stay compatible within
+1.x (the engine follows SemVer: only a new major version breaks). The SDK is 1.0.0 (stable), with the same API and
+module ABI 8 as 0.8.1; games built with SDK 0.8.x keep working.
+
+Changes since 0.9.0:
+
+- The sign-in pages show the finished logo at once (no intro animation).
+- The user guide was checked against the current version.
+- The release-notes intro names Installer 1.3.0 with its `auth` module 1.3.0, and `auth-theme.tar.gz` among the
+  release files.
+
+Updating from 0.9.0:
+
+- No new settings or migrations; the same Installer requirement as 0.9.0 (Installer 1.3.0 with its `auth` module
+  1.3.0).
+- A project on engine 0.9.x moves to 1.0.0 with *Change engine version* on the *Projects* page. 1.0.0 is a new major
+  version, so the move asks to confirm and first keeps the project's latest save as its system save (replacing an
+  older system save), so you can go back to it.
+- Stored game code built by an older engine is rebuilt when the project is opened.
+
 ## New in 0.9.0: Central sign-in
 
 A minor release, because updating needs new input; the SDK (0.8.1, module ABI 8) is unchanged.
