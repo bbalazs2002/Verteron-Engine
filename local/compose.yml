@@ -12,6 +12,7 @@ services:
       context: ..
       dockerfile: local/Dockerfile
     image: verteron-local:dev
+    pull_policy: build
     environment:
       DATABASE_URL: postgresql://verteron:verteron@db:5432/verteron
       # The sign-in stand-in shares this container's network (see auth): localhost:2590 is the same address
@@ -37,7 +38,8 @@ services:
 
   # Any email signs in (no password); an account's id comes from its email, so projects survive restarts.
   auth:
-    image: verteron-local:dev
+    image: verteron-local:dev # built by app
+    pull_policy: never
     depends_on: [app]
     network_mode: "service:app"
     environment:
@@ -69,6 +71,7 @@ services:
       context: ..
       dockerfile: server/Dockerfile.compiler
     image: verteron-local-compiler:dev
+    pull_policy: build
     environment:
       PORT: "2581"
       COMPILER_SECRET: ${COMPILER_SECRET:-}

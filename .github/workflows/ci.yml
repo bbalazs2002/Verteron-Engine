@@ -361,7 +361,8 @@ jobs:
           curl -fs -o /dev/null http://127.0.0.1:8080/player-app/index.wasm
       - name: Sign in through the stand-in, create a project, open the editor page
         run: |
-          node server/scripts/e2e-session.mjs http://127.0.0.1:8080 > session.env
+          # localhost, as in the browser: the sign-in returns to the redirect address http://localhost:8080.
+          node server/scripts/e2e-session.mjs http://localhost:8080 > session.env
           . ./session.env
           curl -fs -o /dev/null -H "cookie: $COOKIE" "$EDITOR_URL"
       - name: Logs
